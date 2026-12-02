@@ -34,10 +34,11 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
- * @param {string} [opsi.direktoriApp]         folder hasil build PWA (app/dist) yang disajikan di `/`
+ * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
+ * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -90,7 +91,7 @@ export async function buatAplikasi(opsi = {}) {
     siarkan(p);
   }
 
-  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, alat, batasLangkah, batasRiwayat });
+  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, alat, batasLangkah, batasRiwayat, masaIzinMs });
 
   // Server mati saat tugas berjalan: tidak ada agen yang melanjutkannya, jadi tutup dengan galat
   // supaya semua klien tidak melihat "bekerja" selamanya.
@@ -184,6 +185,14 @@ export async function buatAplikasi(opsi = {}) {
   app.post('/tugas/:id/hentikan', { preHandler: wajib('kendali') }, async (req, reply) => {
     const { id } = /** @type {{ id: string }} */ (req.params);
     if (!agen.hentikan('pengguna', id)) return reply.code(404).send({ galat: 'tugas tidak ditemukan atau sudah selesai' });
+    return { ok: true };
+  });
+
+  app.post('/izin/:id', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const { id } = /** @type {{ id: string }} */ (req.params);
+    const b = z.object({ keputusan: z.enum(['ya', 'tidak']) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: "keputusan harus 'ya' atau 'tidak'" });
+    if (!agen.putuskanIzin(id, b.data.keputusan, 'hp')) return reply.code(404).send({ galat: 'izin tidak ditemukan atau sudah diputuskan' });
     return { ok: true };
   });
 

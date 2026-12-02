@@ -26,6 +26,8 @@ export const PESAN_GAGAL_PRIVAT = 'Tugas dihentikan.';
 export function saring(p, lingkup, privat) {
   if (lingkup === 'kendali') return p;
   if (!BOLEH_LIHAT.has(p.jenis)) return null;
+  // `pratinjau` (isi yang akan ditulis) hanya untuk yang memutuskan izin; layar eksternal tidak pernah menerimanya.
+  if (p.jenis === 'izin.minta') { const { pratinjau, ...sisa } = p.data ?? {}; p = { ...p, data: sisa }; }
   if (!privat) return p;
   const d = p.data ?? {};
   switch (p.jenis) {
@@ -48,7 +50,8 @@ export function saring(p, lingkup, privat) {
  * @returns {Keadaan}
  */
 export function saringKeadaan(k, lingkup, privat) {
-  if (lingkup === 'kendali' || !privat) return k;
+  if (lingkup === 'kendali') return k;
+  if (!privat) return { ...k, izin: k.izin.map(({ pratinjau, ...sisa }) => sisa) };
   return {
     ...k,
     tugas: k.tugas && {
@@ -56,7 +59,7 @@ export function saringKeadaan(k, lingkup, privat) {
       judul: 'Tugas',
       langkah: k.tugas.langkah.map((l, i) => l && { ...l, judul: `Langkah ${i + 1}` }),
     },
-    izin: k.izin.map(({ rinci, ...sisa }) => ({ ...sisa, judul: JUDUL_IZIN_PRIVAT })),
+    izin: k.izin.map(({ rinci, pratinjau, ...sisa }) => ({ ...sisa, judul: JUDUL_IZIN_PRIVAT })),
     jejak: k.jejak.map((j) => ({ panggilId: j.panggilId, alat: 'alat', ...(j.ok !== undefined ? { ok: j.ok } : {}) })),
   };
 }

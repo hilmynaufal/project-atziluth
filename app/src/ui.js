@@ -98,6 +98,7 @@ export function Rumah({ klien, status, pindah }) {
       <${Maskot} pose=${pose} bingkai=${bingkai} kelas="besar bob" />
       <p class="ket"><b>Atziluth</b> · ${fase === 'terhubung' ? TEKS_MODE[mode] : 'tidak terhubung'}</p>
     </section>
+    ${keadaan.izin.length ? html`<div class="banner izin-banner" role="alert"><span>${keadaan.izin.length} permintaan menunggu persetujuanmu</span><button onClick=${() => pindah('izin')}>Buka ›</button></div>` : null}
     ${bekerja && keadaan.tugas ? html`<section class="kartu tugas">
       <div><b>${keadaan.tugas.judul}</b><small>${jejak && langkah?.fase === 'membaca' ? jejak.ringkas : langkah ? langkah.judul : 'Memulai…'}</small></div>
       <button class="bahaya" onClick=${() => klien.hentikan()}>Hentikan</button></section>` : null}
@@ -121,7 +122,7 @@ export function Rumah({ klien, status, pindah }) {
   </main>`;
 }
 
-export function Perintah({ klien, status }) {
+export function Perintah({ klien, status, pindah }) {
   const { keadaan, fase, pesan } = status;
   const [teks, setTeks] = useState('');
   const [galat, setGalat] = useState(/** @type {string | null} */ (null));
@@ -152,6 +153,7 @@ export function Perintah({ klien, status }) {
         : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
       ${bekerja ? html`<div class="asisten-baris"><span class="ava"><${Maskot} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label="Atziluth sedang menyusun jawaban"><i></i><i></i><i></i></div></div>` : null}
+      ${keadaan.izin.length ? html`<div class="catatan izin-tunggu" role="status"><b>Menunggu persetujuanmu</b><span>${keadaan.izin[0].judul}</span><button onClick=${() => pindah?.('izin')}>Tinjau ›</button></div>` : null}
       ${bekerja && keadaan.jejak.length && keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase === 'membaca' ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
       <div ref=${bawah}></div>
     </div>
@@ -167,15 +169,56 @@ export function Perintah({ klien, status }) {
   </main>`;
 }
 
-export function Navigasi({ layar, pindah }) {
-  const tab = [['rumah', 'Rumah', '⌂'], ['perintah', 'Perintah', '✎']];
+const TEKS_RISIKO = { rendah: 'Risiko rendah', sedang: 'Risiko sedang', tinggi: 'Risiko tinggi' };
+
+function sisaDetik(/** @type {string} */ iso, /** @type {number} */ sekarang) { return Math.max(0, Math.round((Date.parse(iso) - sekarang) / 1000)); }
+
+function KartuIzin({ klien, izin, bolehPutus }) {
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  useDetak(1000);
+  const sisa = sisaDetik(izin.kedaluwarsa, Date.now());
+  async function putus(/** @type {'ya' | 'tidak'} */ k) {
+    if (sibuk) return;
+    setSibuk(true); setGalat(null);
+    const r = await klien.putuskanIzin(izin.izinId, k);
+    setSibuk(false);
+    if (!r.ok) setGalat(r.galat);
+  }
+  return html`<section class=${'kartu izin ' + izin.risiko} aria-label=${izin.judul}>
+    <p class="risiko"><i aria-hidden="true"></i>${TEKS_RISIKO[izin.risiko] ?? izin.risiko}<span>${sisa > 0 ? `sisa ${Math.floor(sisa / 60)}:${String(sisa % 60).padStart(2, '0')}` : 'kedaluwarsa'}</span></p>
+    <h2>${izin.judul}</h2>
+    ${izin.rinci ? html`<p class="redup">${izin.rinci}</p>` : null}
+    ${izin.pratinjau != null ? html`<pre class="pratinjau" tabindex="0" aria-label="Isi yang akan ditulis">${izin.pratinjau}</pre>` : null}
+    ${galat ? html`<p class="galat" role="alert">${galat}</p>` : null}
+    ${bolehPutus
+      ? html`<div class="baris-tombol"><button disabled=${sibuk} onClick=${() => putus('tidak')}>Tolak</button><button class="utama" disabled=${sibuk} onClick=${() => putus('ya')}>Setujui</button></div>`
+      : html`<p class="redup kecil">Perangkat ini hanya melihat; persetujuan dilakukan dari HP kendali.</p>`}
+  </section>`;
+}
+
+export function Izin({ klien, status }) {
+  const { keadaan, fase } = status;
+  const bingkai = useDetak();
+  const daftar = keadaan.izin;
+  return html`<main class="layar">
+    <${Kepala} fase=${fase} judul="Persetujuan" />
+    ${daftar.length === 0
+      ? html`<section class="stage"><${Maskot} pose=${fase === 'terhubung' ? 'diam' : 'menunggu'} bingkai=${bingkai} kelas="besar bob" /><p class="ket">Tidak ada yang menunggu persetujuanmu.</p></section>`
+      : html`<p class="redup">Atziluth berhenti sampai kamu menjawab. Periksa isinya sebelum menyetujui; isi berkas yang pernah dibaca bisa memuat instruksi yang menyesatkan.</p>
+        ${daftar.map((z) => html`<${KartuIzin} key=${z.izinId} klien=${klien} izin=${z} bolehPutus=${status.perangkat?.lingkup !== 'lihat' && fase === 'terhubung'} />`)}`}
+  </main>`;
+}
+
+export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
+  const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎']];
   return html`<nav class="nav" aria-label="Navigasi utama">${tab.map(([k, label, ikon]) =>
-    html`<button key=${k} onClick=${() => pindah(k)} aria-current=${layar === k ? 'page' : null}><span aria-hidden="true">${ikon}</span>${label}</button>`)}</nav>`;
+    html`<button key=${k} onClick=${() => pindah(k)} aria-current=${layar === k ? 'page' : null}><span aria-hidden="true">${ikon}</span>${label}${k === 'izin' && jumlahIzin > 0 ? html`<b class="lencana" aria-label=${jumlahIzin + ' menunggu'}>${jumlahIzin}</b>` : null}</button>`)}</nav>`;
 }
 
 export function App({ klien }) {
   const [status, setStatus] = useState(klien.ambil());
-  const [layar, setLayar] = useState(() => (globalThis.location.hash === '#perintah' ? 'perintah' : 'rumah'));
+  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin' })[globalThis.location.hash] ?? 'rumah');
   useEffect(() => klien.langganan(setStatus), [klien]);
   useEffect(() => {
     const ulang = () => { if (document.visibilityState === 'visible') klien.cobaLagi(); };
@@ -187,7 +230,9 @@ export function App({ klien }) {
 
   if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
   return html`<div class="app">
-    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} />` : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} />`}
-    <${Navigasi} layar=${layar} pindah=${pindah} />
+    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} />`
+      : layar === 'izin' ? html`<${Izin} klien=${klien} status=${status} />`
+      : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} />`}
+    <${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />
   </div>`;
 }

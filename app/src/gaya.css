@@ -23,7 +23,7 @@ h1 { font-size: 24px; font-weight: 700; margin: 8px 0 6px; letter-spacing: -.01e
 /* kerangka */
 .app { max-width: 520px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; }
 .layar { flex: 1; overflow-y: auto; overflow-x: hidden; padding: calc(10px + env(safe-area-inset-top)) 18px 18px; overscroll-behavior: contain; }
-.nav { flex: none; display: grid; grid-template-columns: repeat(2, 1fr); padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--kartu); border-top: 1px solid var(--gar); }
+.nav { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--kartu); border-top: 1px solid var(--gar); }
 .nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; justify-content: center; font-size: 11px; font-weight: 700; color: var(--mut); position: relative; border-radius: 14px; }
 .nav button span { font-size: 20px; line-height: 1; }
 .nav button[aria-current="page"] { color: var(--aksen); }
@@ -100,3 +100,18 @@ button.utama { margin-top: 14px; min-height: 50px; border-radius: 99px; backgrou
 button.utama:disabled { opacity: .45; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) { canvas.bob, .mengetik i { animation: none; } .batang i { transition: none; } }
+
+/* Izin (persetujuan dari HP) */
+.lencana { position: absolute; top: 2px; right: calc(50% - 26px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--aksen); color: var(--aksen-tx); font-size: 11px; line-height: 18px; text-align: center; }
+.kartu.izin { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.kartu.izin h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.kartu.izin .risiko { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 800; }
+.kartu.izin .risiko i { width: 10px; height: 10px; border-radius: 50%; background: var(--tunggu); }
+.kartu.izin.tinggi .risiko i { background: var(--gagal); }
+.kartu.izin .risiko span { margin-left: auto; color: var(--mut); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kartu.izin.tinggi { border-color: color-mix(in srgb, var(--gagal) 55%, var(--gar)); }
+.pratinjau { margin: 0; max-height: 40vh; overflow: auto; padding: 10px 12px; border-radius: 14px; background: var(--lembut); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.baris-tombol .utama { background: var(--aksen); color: var(--aksen-tx); }
+.baris-tombol button:disabled { opacity: .5; }
+.catatan.izin-tunggu { display: flex; flex-direction: column; gap: 4px; align-items: center; border-radius: 18px; background: color-mix(in srgb, var(--tunggu) 22%, var(--kartu)); color: var(--tx); }
+.catatan.izin-tunggu button { font-weight: 800; text-decoration: underline; min-height: 32px; }

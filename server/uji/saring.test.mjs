@@ -34,7 +34,7 @@ test('klien lihat tidak menerima jenis yang tidak dikenal (daftar putih)', () =>
 });
 
 test('klien lihat, privat mati: isi lengkap diteruskan', () => {
-  for (const e of peristiwaSensitif) assert.equal(saring(e, 'lihat', false), e);
+  for (const e of peristiwaSensitif) assert.deepEqual(saring(e, 'lihat', false), e);
 });
 
 test('klien lihat, privat nyala: tidak ada isi sensitif yang lolos', () => {
@@ -75,6 +75,6 @@ test('saringKeadaan: privat nyala membuang isi sensitif dari snapshot', () => {
   assert.equal(privat.mode, 'izin');
   assert.equal(privat.izin[0].risiko, 'sedang');
   assert.equal(privat.tugas.langkah[1].fase, 'menunggu');
-  assert.equal(saringKeadaan(keadaan, 'lihat', false), keadaan);
+  assert.deepEqual(saringKeadaan(keadaan, 'lihat', false), keadaan);
   assert.equal(saringKeadaan(keadaan, 'kendali', true), keadaan);
 });

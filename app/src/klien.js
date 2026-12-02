@@ -64,6 +64,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       case 'tugas.gagal': return { seq: p.seq, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
       case 'alat.panggil': return { seq: p.seq, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
       case 'alat.hasil': return { seq: p.seq, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
+      case 'izin.minta': return { seq: p.seq, d: 'info', teks: 'Menunggu persetujuanmu: ' + String(p.data?.judul ?? 'izin'), t };
+      case 'izin.putus': return { seq: p.seq, d: 'alat', teks: '→ ' + ({ ya: 'Disetujui', tidak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa' }[/** @type {string} */ (p.data?.keputusan)] ?? 'Diputuskan'), t };
       case 'tugas.dihentikan': return { seq: p.seq, d: 'info', teks: 'Tugas dihentikan.', t };
       default: return null;
     }
@@ -192,6 +194,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Menghentikan tugas yang sedang berjalan (atau semuanya bila tidak diketahui). */
     hentikan() { const id = s.keadaan.tugas?.id; return panggil(id && (s.keadaan.mode === 'jalan' || s.keadaan.mode === 'izin') ? `/tugas/${id}/hentikan` : '/berhenti-darurat'); },
     berhentiDarurat: () => panggil('/berhenti-darurat'),
+    /** Menyetujui atau menolak izin yang menunggu. @param {string} izinId @param {'ya' | 'tidak'} keputusan */
+    putuskanIzin: (izinId, keputusan) => panggil(`/izin/${encodeURIComponent(izinId)}`, { keputusan }),
 
     /** Melepas perangkat ini dari laptop (hanya di sisi HP; pencabutan di server lewat CLI atau REST). */
     keluar() { cabutLokal(null); },

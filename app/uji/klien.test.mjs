@@ -186,3 +186,61 @@ test('jejak alat tampil di obrolan: panggilan dan hasilnya, termasuk saat dimuat
   await tunggu(k2, (st) => st.pesan.length === 4);
   assert.deepEqual(k2.ambil().pesan.map((m) => m.d), ['pengguna', 'alat', 'alat', 'asisten']);
 });
+
+test('izin: klien melihat permintaan lengkap dengan pratinjau, menyetujui lewat putuskanIzin, berkas tertulis', async (t) => {
+  const { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buatAlatBerkas } = await import('../../server/src/alat/berkas.js');
+  const dasar = mkdtempSync(join(tmpdir(), 'atz-klien-izin-'));
+  t.after(() => rmSync(dasar, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const akar = join(dasar, 'ruang'); mkdirSync(akar);
+  const llm = llmPalsu((_a, n) => (n === 1
+    ? { teks: '', pemakaian: null, panggilan: [{ id: 'w', nama: 'tulis_berkas', argumenMentah: JSON.stringify({ jalur: 'a.md', isi: 'halo dari HP' }) }] }
+    : { teks: 'Sudah.', pemakaian: null }));
+  const s = await nyalakan(t, { llm, alat: buatAlatBerkas({ akar }) });
+  const { k } = klienUji(t, s);
+  await k.pasangkan(kodeBaru(s), 'HP');
+  await tunggu(k, (st) => st.fase === 'terhubung', 'tidak tersambung');
+  await k.kirim('tulis a.md');
+  await tunggu(k, (st) => st.keadaan.izin.length === 1, 'izin tidak muncul');
+  const iz = k.ambil().keadaan.izin[0];
+  assert.equal(iz.pratinjau, 'halo dari HP');
+  assert.equal(k.ambil().keadaan.mode, 'izin');
+  assert.ok(k.ambil().pesan.some((m) => m.d === 'info' && /Menunggu persetujuanmu/.test(m.teks)));
+  assert.equal(existsSync(join(akar, 'a.md')), false);
+  assert.deepEqual(await k.putuskanIzin(iz.izinId, 'ya'), { ok: true, galat: null });
+  await tunggu(k, (st) => st.keadaan.mode === 'selesai', 'tugas tidak selesai');
+  assert.equal(readFileSync(join(akar, 'a.md'), 'utf8'), 'halo dari HP');
+  assert.ok(k.ambil().pesan.some((m) => m.d === 'alat' && m.teks === '→ Disetujui'));
+  const lagi = await k.putuskanIzin(iz.izinId, 'tidak');
+  assert.equal(lagi.ok, false);
+  assert.match(lagi.galat, /sudah diputuskan/);
+});
+
+test('izin: perangkat lihat tidak menerima pratinjau dan ditolak saat memutuskan', async (t) => {
+  const { mkdtempSync, mkdirSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buatAlatBerkas } = await import('../../server/src/alat/berkas.js');
+  const dasar = mkdtempSync(join(tmpdir(), 'atz-klien-izin2-'));
+  t.after(() => rmSync(dasar, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const akar = join(dasar, 'ruang'); mkdirSync(akar);
+  const llm = llmPalsu((_a, n) => (n === 1
+    ? { teks: '', pemakaian: null, panggilan: [{ id: 'w', nama: 'tulis_berkas', argumenMentah: JSON.stringify({ jalur: 'b.md', isi: 'RAHASIA-LIHAT' }) }] }
+    : { teks: 'ok', pemakaian: null }));
+  const s = await nyalakan(t, { llm, alat: buatAlatBerkas({ akar }) });
+  const { k: kendali } = klienUji(t, s);
+  const { k: lihat } = klienUji(t, s);
+  await kendali.pasangkan(kodeBaru(s), 'HP');
+  await lihat.pasangkan(kodeBaru(s, 'lihat'), 'Layar');
+  await tunggu(kendali, (st) => st.fase === 'terhubung', 'kendali tidak tersambung');
+  await tunggu(lihat, (st) => st.fase === 'terhubung', 'lihat tidak tersambung');
+  await kendali.kirim('tulis');
+  await tunggu(lihat, (st) => st.keadaan.izin.length === 1, 'lihat tidak melihat izin');
+  assert.ok(!JSON.stringify(lihat.ambil().keadaan).includes('RAHASIA-LIHAT'));
+  const r = await lihat.putuskanIzin(lihat.ambil().keadaan.izin[0].izinId, 'ya');
+  assert.equal(r.ok, false);
+  await kendali.putuskanIzin(kendali.ambil().keadaan.izin[0].izinId, 'tidak');
+  await tunggu(kendali, (st) => st.keadaan.mode === 'selesai', 'tugas tidak selesai');
+});

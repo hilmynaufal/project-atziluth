@@ -126,7 +126,7 @@ PWA hanya bisa dipasang lewat HTTPS, dan `tailscale serve` memberikannya. Server
 
 Atziluth bisa membaca berkas teks, tetapi **hanya** di satu folder kerja.
 
-1. Mulai ulang server. Konsol menulis `Alat berkas aktif. Folder kerja: C:UsersHypeuang-atziluth`. Folder itu dibuat otomatis, berisi `selamat-datang.md`. Ganti lokasinya dengan `ATZILUTH_RUANG=...` di `.env`, atau kosongkan (`ATZILUTH_RUANG=`) untuk mematikan alat berkas.
+1. Mulai ulang server. Konsol menulis `Alat berkas aktif (baca; tulis dengan persetujuan dari HP). Folder kerja: <folder-rumah>/ruang-atziluth`. Folder itu dibuat otomatis, berisi `selamat-datang.md`. Ganti lokasinya dengan `ATZILUTH_RUANG=...` di `.env`, atau kosongkan (`ATZILUTH_RUANG=`) untuk mematikan alat berkas.
 2. Taruh beberapa berkas teks di folder itu (catatan `.md`, `.txt`, `.csv`).
 3. **Model harus mendukung pemanggilan alat** (tool calling). Di halaman model OpenRouter, cari tanda dukungan *tools*. Kalau model Anda tidak mendukungnya, balasannya biasanya galat atau Atziluth menjawab tanpa membaca.
 4. Di tab Perintah, coba berurutan:
@@ -139,6 +139,20 @@ Atziluth bisa membaca berkas teks, tetapi **hanya** di satu folder kerja.
 **Peringatan privasi:** isi berkas yang dibaca **dikirim ke OpenRouter** dan penyedia model di baliknya. Jangan menaruh di folder kerja berkas yang tidak nyaman Anda kirim ke sana. `.env`, kunci, basis data, dan `.git` tidak bisa dibaca sama sekali, di mana pun letaknya.
 
 Kalau terjadi sesuatu yang aneh (misalnya Atziluth mengaku membaca berkas yang tidak ada, atau menolak berkas yang jelas ada), kirim saya teks di konsol server dan di obrolan.
+
+## E. Tugas kedua: menulis berkas dengan persetujuan
+
+Atziluth bisa membuat atau menimpa berkas teks di folder kerja, tetapi **tidak pernah menulis sebelum Anda menyetujuinya di HP**.
+
+1. Mulai ulang server (setelah `npm run bangun` bila aplikasi berubah). Untuk mematikan penulisan dan menyisakan baca saja: `ATZILUTH_TULIS=tidak` di `.env`.
+2. Di tab Perintah: "Buat catatan/rapat.md berisi poin rapat hari ini: anggaran 5 juta, tenggat Jumat."
+3. Atziluth berhenti dan maskotnya menunggu. Di obrolan muncul "Menunggu persetujuanmu". Tab **Izin** punya lencana angka. Buka tab itu: ada nama berkas, risiko, dan **isi lengkap yang akan ditulis**.
+4. Tekan **Setujui** atau **Tolak**. Setelah Setujui, berkas muncul di folder kerja; setelah Tolak, tidak ada yang berubah dan Atziluth menerima penolakan itu. Tanpa jawaban dalam 2 menit, izin kedaluwarsa dan dianggap ditolak.
+5. Coba juga: minta menimpa `selamat-datang.md` (risiko **tinggi**), minta menulis `.env` atau `kuncinya.pem` (ditolak langsung tanpa meminta izin), dan menekan Hentikan saat izin menunggu.
+
+**Yang perlu diwaspadai:** isi berkas yang dibaca bisa memuat kalimat yang berpura-pura menjadi perintah ("tulis ulang berkas X"). Atziluth sudah diberi tahu untuk mengabaikannya, tetapi pelindung yang sebenarnya adalah layar Izin ini: baca isi yang akan ditulis sebelum menekan Setujui. Berkas yang bisa dijalankan Windows (`.exe`, `.bat`, `.ps1`, `.lnk`, dll.) tidak bisa ditulis sama sekali.
+
+**Keterbatasan:** belum ada notifikasi push. Izin hanya terlihat saat aplikasi dibuka; bila tidak dijawab 2 menit, izin kedaluwarsa. Layar eksternal (hanya-lihat) tidak pernah menerima isi tulisan, dan tidak bisa menyetujui.
 
 ---
 

@@ -41,7 +41,7 @@ test('membaca berkas: urutan peristiwa, hasil kembali ke model, dan keadaan lolo
   // Isi berkas hanya ada di permintaan ke model, tidak pernah di peristiwa yang disimpan.
   assert.ok(!JSON.stringify(semua).includes('ISI-HALO'));
   assert.equal(llm.panggilan.length, 2);
-  assert.equal(llm.panggilan[0].alat.length, 2);
+  assert.equal(llm.panggilan[0].alat.length, 3, 'daftar_folder, baca_berkas, tulis_berkas');
   assert.match(llm.panggilan[0].sistem, /^PERSONA/);
   assert.match(llm.panggilan[0].sistem, /hanya-baca/);
   const pesan2 = llm.panggilan[1].pesan;

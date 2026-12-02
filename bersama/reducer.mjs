@@ -6,7 +6,7 @@
  * @typedef {{ v: number, seq?: number, t: string, asisten?: string, tugas?: string, jenis: string, data?: any }} Peristiwa
  * @typedef {{ judul: string, fase: string }} Langkah
  * @typedef {{ id: string, judul: string, langkahTotal: number, idx: number, langkah: Langkah[] }} Tugas
- * @typedef {{ izinId: string, risiko: string, judul: string, rinci?: string, kedaluwarsa?: string }} Izin
+ * @typedef {{ izinId: string, risiko: string, judul: string, rinci?: string, pratinjau?: string, kedaluwarsa?: string }} Izin
  * @typedef {{ panggilId: string, alat: string, ringkas?: string, ok?: boolean, hasil?: string }} Jejak
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
  * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'galat' | 'selesai'} Pose
@@ -61,7 +61,7 @@ export function terapkan(keadaan, p) {
     case 'alat.hasil':
       return { ...k, jejak: k.jejak.map(j => j.panggilId === d.panggilId ? { ...j, ok: d.ok, hasil: d.ringkas } : j) };
     case 'izin.minta':
-      return { ...k, mode: 'izin', izin: [...k.izin, bersih({ izinId: d.izinId, risiko: d.risiko, judul: d.judul, rinci: d.rinci, kedaluwarsa: d.kedaluwarsa })] };
+      return { ...k, mode: 'izin', izin: [...k.izin, bersih({ izinId: d.izinId, risiko: d.risiko, judul: d.judul, rinci: d.rinci, pratinjau: d.pratinjau, kedaluwarsa: d.kedaluwarsa })] };
     case 'izin.putus': {
       if (!k.izin.some(i => i.izinId === d.izinId)) return k;   // keputusan kedua diabaikan
       const izin = k.izin.filter(i => i.izinId !== d.izinId);

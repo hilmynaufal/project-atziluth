@@ -125,9 +125,122 @@ test('ringkas panggilan tidak memuat karakter kontrol dan dipotong; definisi ala
   assert.equal(alat.ringkasPanggilan('daftar_folder', {}), 'Melihat folder .');
   assert.ok(alat.ringkasPanggilan('baca_berkas', { jalur: 'a\nb\u0000c'.padEnd(500, 'z') }).length < 100);
   assert.ok(!/[\u0000-\u001f]/.test(alat.ringkasPanggilan('baca_berkas', { jalur: 'a\nb' })));
-  assert.deepEqual(alat.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas']);
+  assert.deepEqual(alat.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas']);
+  assert.equal(alat.ringkasPanggilan('tulis_berkas', { jalur: 'a/b.md' }), 'Menulis a/b.md');
 });
 
 test('folder kerja yang tidak ada ditolak sejak awal', () => {
   assert.throws(() => buatAlatBerkas({ akar: join(tmpdir(), 'atz-tidak-ada-' + Date.now()) }));
+});
+
+// ---------- Menulis (butuh persetujuan) ----------
+import { existsSync, readFileSync, readdirSync, rmdirSync } from 'node:fs';
+
+const rencana = (a, jalur, isi = 'isi baru') => a.rencana('tulis_berkas', { jalur, isi });
+
+test('menulis berkas baru: rencana tidak menyentuh disk, terapkan baru menulis', (t) => {
+  const { alat, akar } = siapkan(t);
+  const r = rencana(alat, 'catatan/baru.md', 'halo');
+  assert.equal(r.ok, true);
+  assert.equal(r.izin.risiko, 'sedang');
+  assert.equal(r.izin.judul, 'Membuat catatan/baru.md?');
+  assert.match(r.izin.rinci, /^catatan\/baru\.md · berkas baru · isi 4 B$/);
+  assert.equal(r.izin.pratinjau, 'halo');
+  assert.equal(existsSync(join(akar, 'catatan', 'baru.md')), false, 'belum boleh ada sebelum disetujui');
+  const h = r.terapkan();
+  assert.deepEqual(h, { ok: true, teks: 'Berkas ditulis: catatan/baru.md (4 B).', ringkas: 'dibuat (4 B)' });
+  assert.equal(readFileSync(join(akar, 'catatan', 'baru.md'), 'utf8'), 'halo');
+});
+
+test('menulis membuat folder bersarang di dalam folder kerja', (t) => {
+  const { alat, akar } = siapkan(t);
+  assert.equal(rencana(alat, 'a/b/c.md', 'x').terapkan().ok, true);
+  assert.equal(readFileSync(join(akar, 'a', 'b', 'c.md'), 'utf8'), 'x');
+  assert.equal(rencana(alat, 'catatan/../d.md', 'y').izin.judul, 'Membuat d.md?', 'jalur dinormalkan');
+});
+
+test('menimpa berkas: risiko tinggi, tidak meninggalkan berkas sementara', (t) => {
+  const { alat, akar } = siapkan(t);
+  const r = rencana(alat, 'halo.txt', 'BARU');
+  assert.equal(r.izin.risiko, 'tinggi');
+  assert.match(r.izin.rinci, /menimpa berkas 20 B/);
+  assert.ok(readFileSync(join(akar, "halo.txt"), "utf8").startsWith("Halo dunia"), "belum berubah sebelum disetujui");
+  assert.equal(r.terapkan().ringkas, 'ditimpa (4 B)');
+  assert.equal(readFileSync(join(akar, 'halo.txt'), 'utf8'), 'BARU');
+  assert.ok(!readdirSync(akar).some((n) => n.endsWith('.tmp')), 'berkas sementara dibersihkan');
+});
+
+test('isi yang tidak terlihat utuh di pratinjau dianggap risiko tinggi dan ditandai dipotong', (t) => {
+  const { alat } = siapkan(t);
+  const r = rencana(alat, 'panjang.md', 'x'.repeat(5000));
+  assert.equal(r.izin.risiko, 'tinggi');
+  assert.match(r.izin.pratinjau, /dipotong; total 5000 karakter/);
+  assert.ok(r.izin.pratinjau.length < 3100);
+});
+
+test('jalankan() langsung tidak pernah menulis: harus lewat rencana dan persetujuan', (t) => {
+  const { alat, akar } = siapkan(t);
+  const h = alat.jalankan('tulis_berkas', { jalur: 'langsung.md', isi: 'x' });
+  assert.equal(h.ok, false);
+  assert.equal(existsSync(join(akar, 'langsung.md')), false);
+  assert.equal(alat.perluIzin('tulis_berkas'), true);
+  assert.equal(alat.perluIzin('baca_berkas'), false);
+});
+
+test('penulisan ke luar folder kerja, berkas sensitif, dan berkas yang bisa dijalankan ditolak sejak rencana', (t) => {
+  const { alat, akar, dasar } = siapkan(t);
+  symlinkSync(join(dasar, 'luar'), join(akar, 'tautan-luar'), 'junction');
+  const serangan = [
+    '../keluar.txt', '..\\keluar.txt', 'catatan/../../keluar.txt', join(dasar, 'keluar.txt'), 'C:\\keluar.txt', '\\\\srv\\s\\x.txt',
+    'halo.txt:ads', 'con', 'NUL.txt', 'x.txt.', '', '.', 'tautan-luar/baru.txt', 'tautan-luar',
+    '.env', '.ENV', 'catatan/.env', '.git/config', 'kunci.pem', 'sub/id_rsa', 'data.db',
+    'jahat.exe', 'a/jahat.BAT', 'x.ps1', 'x.lnk', 'x.dll', 'x.vbs', 'x.reg',
+  ];
+  for (const j of serangan) {
+    const r = rencana(alat, j);
+    assert.equal(r.ok, false, `harus ditolak: ${JSON.stringify(j)}`);
+    assert.ok(!r.hasil.teks.includes(dasar), 'tidak membocorkan jalur nyata');
+  }
+  assert.equal(existsSync(join(dasar, 'keluar.txt')), false);
+  assert.equal(readFileSync(join(akar, '.env'), 'utf8'), 'OPENROUTER_API_KEY=sk-RAHASIA', '.env tidak tersentuh');
+  assert.ok(!existsSync(join(dasar, 'luar', 'baru.txt')));
+});
+
+test('argumen tulis yang aneh, terlalu besar, atau memuat NUL ditolak', (t) => {
+  const { alat } = siapkan(t, { maksTulis: 100 });
+  for (const a of [null, undefined, 5, {}, { jalur: 'a.txt' }, { isi: 'x' }, { jalur: 5, isi: 'x' }, { jalur: 'a.txt', isi: 5 }, { jalur: 'a.txt', isi: 'x'.repeat(101) }, { jalur: 'a.txt', isi: 'a\u0000b' }]) {
+    assert.equal(alat.rencana('tulis_berkas', a).ok, false, JSON.stringify(a)?.slice(0, 40));
+  }
+  assert.equal(alat.rencana('tulis_berkas', { jalur: 'a.txt', isi: 'x'.repeat(100) }).ok, true, 'tepat di batas boleh');
+  assert.equal(rencana(alat, 'biner.dat').ok, false, 'tidak menimpa berkas biner');
+  assert.equal(rencana(alat, 'catatan').ok, false, 'tidak menimpa folder');
+  assert.equal(rencana(alat, 'halo.txt/di-dalam.txt').ok, false, 'bagian jalur yang berupa berkas bukan folder');
+});
+
+test('keadaan berubah antara rencana dan penulisan: ditolak, tidak menimpa apa pun', (t) => {
+  const { alat, akar, dasar } = siapkan(t);
+
+  // 1. Berkas baru ternyata sudah dibuat orang lain setelah rencana.
+  const r1 = rencana(alat, 'balapan.md', 'dari agen');
+  writeFileSync(join(akar, 'balapan.md'), 'MILIK-ORANG-LAIN');
+  assert.equal(r1.terapkan().ok, false);
+  assert.equal(readFileSync(join(akar, 'balapan.md'), 'utf8'), 'MILIK-ORANG-LAIN');
+
+  // 2. Folder tujuan diganti junction ke luar folder kerja setelah rencana.
+  mkdirSync(join(akar, 'tujuan'));
+  const r2 = rencana(alat, 'tujuan/baru.md', 'bocor');
+  rmdirSync(join(akar, 'tujuan'));
+  symlinkSync(join(dasar, 'luar'), join(akar, 'tujuan'), 'junction');
+  assert.equal(r2.terapkan().ok, false);
+  assert.ok(!existsSync(join(dasar, 'luar', 'baru.md')));
+});
+
+test('tanpa izin tulis (bolehTulis=false): alat tulis tidak ditawarkan dan tidak ada', (t) => {
+  const { alat, akar } = siapkan(t, { bolehTulis: false });
+  assert.deepEqual(alat.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas']);
+  assert.equal(alat.perluIzin('tulis_berkas'), false);
+  assert.equal(rencana(alat, 'x.md').ok, false);
+  assert.equal(existsSync(join(akar, 'x.md')), false);
+  const dengan = siapkan(t).alat;
+  assert.deepEqual(dengan.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas']);
 });

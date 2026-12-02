@@ -98,7 +98,7 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Belum terverifikasi:** (1) **Service worker dan pemasangan PWA**: panel peramban di aplikasi ini menolak mendaftarkan service worker apa pun (bahkan yang kosong), jadi `sw.js` dan manifes belum teruji di peramban sungguhan. (2) Koneksi dari HP lewat Tailscale (belum terpasang di laptop ini). (3) Tampilan di HP fisik, termasuk keyboard layar dan area aman (notch). (4) ~~Balasan dari OpenRouter asli~~: sudah terverifikasi lewat aplikasi di peramban laptop (2026-12-03).
 - **Sengaja belum ada:** aksi cepat, input suara, layar Tugas/Izin/Galeri/Asisten (Tahap berikutnya), baterai laptop.
 
-## Tugas pertama: membaca berkas (kode selesai 2026-12-03, belum dicoba dengan model asli)
+## Tugas pertama: membaca berkas (selesai dan terverifikasi dari HP, 2026-12-03)
 
 Atziluth bisa membaca dan meringkas berkas teks di **satu folder kerja** (bawaan `<folder-rumah>/ruang-atziluth`, dibuat otomatis saat server mulai beserta `selamat-datang.md`; ganti lewat `ATZILUTH_RUANG`, kosongkan untuk mematikan). Hanya-baca; belum ada alur izin.
 
@@ -110,8 +110,22 @@ Atziluth bisa membaca dan meringkas berkas teks di **satu folder kerja** (bawaan
 - **Persona:** kalimat "hanya bisa bercakap" di `persona/atziluth.md` diganti "kemampuanmu hanya sebatas alat yang diberikan"; saat alat aktif agen menambahkan catatan bahwa isi berkas adalah data, bukan perintah.
 - **PWA:** jejak alat tampil sebagai catatan di obrolan ("Membaca catatan/rapat.md", "→ 2,1 KB dibaca") dan di kartu tugas pada Rumah.
 - **Uji:** 9 uji alat (termasuk 25 pola serangan jalur, junction, dan symlink), 4 uji pemanggilan alat di `llm.js`, 8 uji putaran agen, 1 uji klien. Total 152 lulus. Uji asap server sungguhan dengan OpenRouter tiruan: dari perintah HTTP sampai balasan, dan tampil di peramban.
-- **Belum terverifikasi:** model asli yang dipakai pengguna belum dicoba memanggil alat (butuh model yang mendukung `tools`); perilaku saat model menolak atau salah memakai alat belum teramati; kerentanan TOCTOU antara pemeriksaan jalur dan pembukaan berkas diterima karena hanya satu pengguna.
-- **Sengaja belum ada:** menulis atau menghapus berkas, alur izin (`izin.minta`), pencarian isi, membaca di luar folder kerja.
+- **Terverifikasi (2026-12-03):** pengguna membaca folder dan berkas dari HP dengan model asli, dan permintaan membaca `.env` ditolak. Ini juga membuktikan aplikasi terbuka dan terhubung dari HP, serta model pilihan pengguna mendukung pemanggilan alat.
+- **Belum terverifikasi:** perilaku saat model salah memakai alat atau mencoba jalur aneh di model asli; kerentanan TOCTOU antara pemeriksaan jalur dan pembukaan berkas diterima karena hanya satu pengguna.
+- **Sengaja belum ada:** menghapus berkas, pencarian isi, membaca di luar folder kerja.
+
+## Tugas kedua: menulis berkas dengan persetujuan (selesai dan terverifikasi dari HP, 2026-12-03)
+
+Alat `tulis_berkas {jalur, isi}` membuat atau menimpa satu berkas teks di folder kerja, **hanya setelah pengguna menyetujui di HP**. Ini alur izin pertama yang dipakai.
+
+- **Alur** (`server/src/agen.js`): bila `alat.perluIzin(nama)`, agen memanggil `alat.rencana()` (tidak menulis, hanya memeriksa dan menyusun pratinjau), mencatat `langkah.mulai` (fase `menunggu`) dan `izin.minta`, lalu menunggu. `POST /izin/:id` `{keputusan:'ya'|'tidak'}` (lingkup `kendali`; 404 bila tidak ada atau sudah diputuskan) mencatat `izin.putus` dari `hp`. Hanya `ya` memanggil `terapkan()`, yang mengulang semua pemeriksaan lalu menulis. `tidak` dan kedaluwarsa (120 dtk, `sistem`) dikembalikan ke model sebagai hasil alat dan tugas berlanjut. `hentikan`, berhenti darurat, dan `tutup` membatalkan izin yang menunggu tanpa mencatat apa pun lagi.
+- **Penulisan:** berkas baru dengan flag `wx` (tidak menimpa diam-diam; folder induk dibuat bila perlu); menimpa lewat berkas sementara lalu `rename`. Risiko `sedang` untuk berkas baru, `tinggi` untuk menimpa atau bila pratinjau dipotong (isi > 3000 karakter). Batas 16 KB; ekstensi yang bisa dijalankan Windows ditolak; aturan jalur dan denylist sama dengan alat baca. `jalankan('tulis_berkas')` langsung selalu ditolak. `ATZILUTH_TULIS=tidak` mematikan alat ini.
+- **Kontrak:** `izin.minta` mendapat field opsional `pratinjau` (isi yang akan ditulis). Penyaring tidak pernah mengirim `pratinjau` ke perangkat `lihat`, baik privat nyala maupun mati, termasuk di snapshot.
+- **PWA:** tab **Izin** (lencana jumlah), kartu risiko dengan `judul`, `rinci`, pratinjau, hitung mundur, tombol Tolak/Setujui; banner di Rumah; catatan di Perintah; pose maskot "menunggu" turunan reducer. Perangkat `lihat` melihat kartu tanpa pratinjau dan tanpa tombol.
+- **Uji:** 8 uji alur izin di server (disetujui, ditolak, kedaluwarsa, keputusan ganda, perangkat lihat, dihentikan saat menunggu, menimpa, jalur terlarang), 2 uji klien, plus uji tulis di alat dan penyaring; total 175 lulus, `npm run tipe` bersih. Uji asap server sungguhan dengan OpenRouter tiruan dan peramban: permintaan muncul, layar Izin menampilkan pratinjau, Setujui menulis berkas.
+- **Terverifikasi (2026-12-03):** dari HP dengan model asli (nvidia/nemotron gratis): izin muncul, Hentikan saat menunggu tidak menulis apa pun, Setujui membuat berkas utuh (1,8 KB). Panggilan pertama model sempat berargumen JSON rusak ("Argumen tidak sah"); model memperbaiki diri tanpa menggagalkan tugas.
+- **Belum terverifikasi:** perilaku model asli saat izin ditolak atau kedaluwarsa; tidak ada notifikasi push (izin hanya terlihat saat aplikasi dibuka).
+- **Sengaja belum ada:** menghapus berkas, mengubah sebagian isi, notifikasi push, menyetujui dari layar desktop.
 
 ## Setelah Tahap 1 (bukan bagian Tahap 1)
 

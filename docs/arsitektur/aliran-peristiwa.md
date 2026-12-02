@@ -42,7 +42,7 @@ Satu aliran peristiwa dari server laptop dipakai oleh semua klien: aplikasi HP, 
 | `langkah.mulai` | `idx`, `judul`, `fase` | Agen memulai langkah baru |
 | `alat.panggil` | `panggilId`, `alat`, `ringkas`, `rinci?` | Agen memanggil alat |
 | `alat.hasil` | `panggilId`, `ok`, `ringkas`, `rinci?` | Alat mengembalikan hasil |
-| `izin.minta` | `izinId`, `risiko`, `judul`, `rinci?`, `kedaluwarsa` | Aksi butuh persetujuan |
+| `izin.minta` | `izinId`, `risiko`, `judul`, `rinci?`, `pratinjau?`, `kedaluwarsa` | Aksi butuh persetujuan. `pratinjau` (isi yang akan ditulis) hanya untuk perangkat `kendali` |
 | `izin.putus` | `izinId`, `keputusan`, `dari` | Disetujui, ditolak, atau kedaluwarsa |
 | `tugas.selesai` | `ringkasan`, `berkas?` | Tugas berhasil |
 | `tugas.gagal` | `kode`, `pesan` | Tugas gagal |
@@ -73,7 +73,7 @@ Dikirim lewat REST (`POST /perintah/...`) atau pesan WebSocket dengan bentuk `{"
 | `aksi.cepat` | `aksi`, `argumen?` | Aksi tanpa agen: screenshot, kunci layar, buka halaman |
 | `privat.setel` | `nyala` | Mengubah mode privat untuk klien hanya-lihat |
 
-**Bentuk REST yang sudah ada (T3):** `POST /perintah` dengan `{ "teks": "..." }` (1–4000 karakter) membalas `202 { "tugas": "tg_..." }`, `409` bila masih ada tugas berjalan, `503` bila LLM belum dikonfigurasi. `POST /tugas/:id/hentikan` dan `POST /berhenti-darurat` menghentikan tugas dan memutus panggilan ke penyedia LLM. Ketiganya butuh lingkup `kendali`. `izin.putuskan` dan `aksi.cepat` belum ada (Tahap 4).
+**Bentuk REST yang sudah ada (T3):** `POST /perintah` dengan `{ "teks": "..." }` (1–4000 karakter) membalas `202 { "tugas": "tg_..." }`, `409` bila masih ada tugas berjalan, `503` bila LLM belum dikonfigurasi. `POST /tugas/:id/hentikan` dan `POST /berhenti-darurat` menghentikan tugas dan memutus panggilan ke penyedia LLM. Ketiganya butuh lingkup `kendali`. `izin.putuskan` kini berbentuk REST: `POST /izin/:id` dengan `{ "keputusan": "ya" | "tidak" }` (lingkup `kendali`; `400` bila bentuk salah, `404` bila izin tidak ada atau sudah diputuskan), yang mencatat `izin.putus` dengan `dari: "hp"`. `aksi.cepat` belum ada (Tahap 4).
 
 ## Menurunkan keadaan dan pose
 
@@ -96,7 +96,7 @@ Keadaan hasil reducer:
 ```
 { mode: 'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti',
   tugas: { id, judul, langkahTotal, idx, langkah: [{judul, fase}] } | null,
-  izin: [{ izinId, risiko, judul, rinci?, kedaluwarsa }],
+  izin: [{ izinId, risiko, judul, rinci?, pratinjau?, kedaluwarsa }],
   jejak: [{ panggilId, alat, ringkas, ok? }],      // 5 terakhir
   pose, seqTerakhir }
 ```
