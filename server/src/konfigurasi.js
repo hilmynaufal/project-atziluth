@@ -20,4 +20,6 @@ export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY ?? '').trim();
 export const MODEL = (process.env.ATZILUTH_MODEL ?? '').trim();
 // Opsional: alamat dasar lain (proksi, atau server tiruan saat uji). Kosong = OpenRouter resmi.
 export const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL ?? '').trim() || undefined;
+// Folder hasil build PWA (`npm run bangun`). Bila belum ada, server hanya menyajikan API.
+export const DIREKTORI_APP = resolve(process.env.ATZILUTH_APP ?? dariAkar('app/dist'));
 export const BERKAS_PERSONA = resolve(process.env.ATZILUTH_PERSONA ?? dariAkar('persona/atziluth.md'));

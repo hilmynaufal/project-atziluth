@@ -9,6 +9,15 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["bersama/**/*.mjs", "server/**/*.js", "server/**/*.mjs"],
-  "exclude": ["node_modules", "**/uji/**"]
+  "include": [
+    "bersama/**/*.mjs",
+    "server/**/*.js",
+    "server/**/*.mjs",
+    "app/src/klien.js",
+    "app/skrip/**/*.mjs"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/uji/**"
+  ]
 }

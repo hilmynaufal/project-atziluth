@@ -77,12 +77,26 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Keputusan:** judul tugas dan langkah dibuat generik ("Menjawab pesan"); isi obrolan hanya ada di `pesan.*`, supaya tidak bocor ke layar eksternal. `OPENROUTER_BASE_URL` opsional untuk proksi atau server tiruan. `persona/atziluth.md` adalah **draf** yang perlu Anda sunting.
 - **Belum terverifikasi:** format API OpenRouter ditulis dari pengetahuan, belum dicocokkan dengan dokumentasi atau panggilan nyata. **Kriteria "balasan nyata dari OpenRouter" belum terpenuhi** sampai ada kunci dan model di `.env`.
 
-### T4. PWA minimal
+### T4. PWA minimal (kode selesai 2026-12-02, belum dipasang di HP)
 - Layar **Rumah** dan **Perintah** dari mockup HP, dihubungkan ke aliran peristiwa lewat reducer bersama. Maskot memakai pose hasil `turunkanPose`.
 - Layar pairing (masukkan kode), indikator "Laptop terputus", sambung ulang dengan jeda 1, 2, 4, 8 detik (maks 30).
 - Manifest dan service worker supaya bisa dipasang ke layar utama.
 - **HTTPS wajib:** service worker dan pemasangan PWA hanya berjalan di konteks aman. Gunakan `tailscale serve` (sertifikat HTTPS otomatis untuk nama MagicDNS) di depan server.
 - **Selesai bila:** dipasang di HP dan seluruh kriteria "Selesai bila" di atas terpenuhi.
+
+**Status (2026-12-02): kode selesai, belum dipasang di HP.** `npm test` 130 dari 130 lulus, `npm run tipe` bersih.
+- **Susunan:** `app/` (Vite + Preact + htm, tanpa tahap kompilasi JSX), `bersama/maskot.mjs` (mesin sprite dipindahkan dari `docs/maskot/set-pose.html` agar dipakai bersama), `app/src/klien.js` (logika tanpa DOM), `app/src/ui.js` (layar), `app/src/gaya.css` (terang/gelap otomatis mengikuti HP).
+- **Klien** (`klien.js`): pairing, `POST /tiket` lalu `/ws?tiket=&sejak=`, keadaan lewat `terapkan` bersama, sambung ulang 1, 2, 4, 8, 16, 30 detik, deteksi senyap (tidak ada pesan 7 detik, karena peramban tidak melihat ping), riwayat obrolan dimuat lewat `/peristiwa` tanpa duplikat, `tugas.gagal` dan `tugas.dihentikan` tampil sebagai catatan di obrolan. Token dicabut → kembali ke layar pairing dengan penjelasan.
+- **Layar:** Pairing, Rumah (maskot, status CPU/memori/disk laptop, tugas berjalan + Hentikan, percakapan terakhir, Berhenti darurat, Lepas perangkat), Perintah (obrolan, indikator menyusun jawaban, tombol kirim berubah jadi hentikan saat bekerja).
+- **Penyajian:** server menyajikan `app/dist` dari asal yang sama dengan API (`npm run bangun`, lalu `npm start -w server`). Mode pengembangan: `npm run app` (Vite :5173 meneruskan ke server :4747).
+- **Uji:** 11 uji klien terhadap server sungguhan (`app/uji/klien.test.mjs`), 4 uji penyajian berkas statis termasuk path traversal dan Origin, 3 uji sprite. Uji manual di peramban (mobile 375x812) dengan server sungguhan dan OpenRouter tiruan: pairing → Rumah menampilkan status laptop asli → kirim pesan → indikator → balasan tampil.
+- **Cara memakai dari HP:**
+  1. Pasang Tailscale di laptop dan HP, aktifkan MagicDNS dan HTTPS.
+  2. `npm run bangun`, lalu isi `ATZILUTH_ASAL=https://<nama-laptop>.<tailnet>.ts.net` di `.env` (tanpa ini server menolak permintaan dari alamat itu: 403).
+  3. `npm start -w server`, lalu `tailscale serve --bg 4747` (periksa dengan `tailscale serve status`; sintaks perintah bisa berbeda antarversi).
+  4. Buka alamat HTTPS itu di HP, masukkan kode pairing dari konsol, lalu "Tambahkan ke layar utama".
+- **Belum terverifikasi:** (1) **Service worker dan pemasangan PWA**: panel peramban di aplikasi ini menolak mendaftarkan service worker apa pun (bahkan yang kosong), jadi `sw.js` dan manifes belum teruji di peramban sungguhan. (2) Koneksi dari HP lewat Tailscale (belum terpasang di laptop ini). (3) Tampilan di HP fisik, termasuk keyboard layar dan area aman (notch). (4) Balasan dari OpenRouter asli (lihat T3).
+- **Sengaja belum ada:** aksi cepat, input suara, layar Tugas/Izin/Galeri/Asisten (Tahap berikutnya), baterai laptop.
 
 ## Setelah Tahap 1 (bukan bagian Tahap 1)
 

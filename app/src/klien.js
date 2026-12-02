@@ -1,0 +1,204 @@
+// Klien PWA tanpa DOM: pairing, tiket WebSocket, sambung ulang, keadaan (lewat reducer bersama),
+// riwayat obrolan, dan perintah. Semua ketergantungan peramban (fetch, WebSocket, penyimpanan,
+// pewaktu) bisa diganti, sehingga seluruh logika diuji terhadap server asli di Node.
+import { keadaanAwal, terapkan } from '@atziluth/bersama/reducer';
+
+/** Jeda sambung ulang (ms): 1, 2, 4, 8, 16, lalu 30 detik. */
+export const JEDA_SAMBUNG = [1000, 2000, 4000, 8000, 16000, 30000];
+/** Server mengirim sistem.status tiap 2 detik; peramban tidak melihat ping, jadi itu detak jantungnya. */
+export const BATAS_SENYAP_MS = 7000;
+const RIWAYAT_PERISTIWA = 300;
+
+/**
+ * @typedef {'pairing' | 'menyambung' | 'terhubung' | 'terputus'} Fase
+ * @typedef {{ seq: number, d: 'pengguna' | 'asisten' | 'galat' | 'info', teks: string, t: string }} Pesan
+ * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
+ * @typedef {{ get: (k: string) => string | null, set: (k: string, v: string) => void, remove: (k: string) => void }} Simpanan
+ */
+
+/**
+ * @param {object} o
+ * @param {Simpanan} o.simpan
+ * @param {string} [o.basis]                 awalan alamat server; kosong = asal halaman ini
+ * @param {typeof fetch} [o.fetchFn]
+ * @param {typeof WebSocket} [o.SocketKelas]
+ * @param {number[]} [o.jeda]
+ * @param {number} [o.batasSenyapMs]
+ * @param {() => string} [o.asalHalaman]     dipakai bila basis kosong
+ */
+export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(globalThis), SocketKelas = globalThis.WebSocket, jeda = JEDA_SAMBUNG, batasSenyapMs = BATAS_SENYAP_MS, asalHalaman = () => globalThis.location.origin }) {
+  const KUNCI = 'atz.token';
+  /** @type {StatusKlien} */
+  let s = { fase: simpan.get(KUNCI) ? 'menyambung' : 'pairing', keadaan: keadaanAwal(), pesan: [], perangkat: null, galat: null };
+  /** @type {Set<(s: StatusKlien) => void>} */
+  const pendengar = new Set();
+  /** @type {WebSocket | null} */
+  let ws = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let pewaktuUlang = null;
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let pewaktuSenyap = null;
+  let percobaan = 0;
+  let berjalan = false;
+  let ditutup = false;
+  let terakhirPesan = 0;
+  let punyaRiwayat = false;
+
+  const awal = () => basis || asalHalaman();
+  const token = () => simpan.get(KUNCI);
+  const auth = () => ({ Authorization: `Bearer ${token()}` });
+  /** @param {Partial<StatusKlien>} p */
+  function ubah(p) { s = { ...s, ...p }; for (const f of pendengar) f(s); }
+
+  /**
+   * Peristiwa yang tampil di obrolan: pesan, kegagalan tugas, dan penghentian (sebagai catatan).
+   * @param {any} p
+   * @returns {Pesan | null}
+   */
+  function jadiPesan(p) {
+    if (typeof p?.seq !== 'number') return null;
+    const t = p.t;
+    switch (p.jenis) {
+      case 'pesan.pengguna': return { seq: p.seq, d: 'pengguna', teks: String(p.data?.teks ?? ''), t };
+      case 'pesan.asisten': return { seq: p.seq, d: 'asisten', teks: String(p.data?.teks ?? ''), t };
+      case 'tugas.gagal': return { seq: p.seq, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
+      case 'tugas.dihentikan': return { seq: p.seq, d: 'info', teks: 'Tugas dihentikan.', t };
+      default: return null;
+    }
+  }
+  /** @param {Pesan[]} baru */
+  function gabungPesan(baru) {
+    if (!baru.length) return;
+    const peta = new Map(s.pesan.map((m) => [m.seq, m]));
+    for (const m of baru) peta.set(m.seq, m);
+    ubah({ pesan: [...peta.values()].sort((a, b) => a.seq - b.seq) });
+  }
+
+  async function muatRiwayat() {
+    try {
+      const sejak = Math.max(0, s.keadaan.seqTerakhir - RIWAYAT_PERISTIWA);
+      const r = await fetchFn(`${awal()}/peristiwa?sejak=${sejak}&batas=${RIWAYAT_PERISTIWA}`, { headers: auth() });
+      if (!r.ok) return;
+      const { peristiwa } = /** @type {{ peristiwa: any[] }} */ (await r.json());
+      gabungPesan(peristiwa.map(jadiPesan).filter((m) => m !== null));
+      punyaRiwayat = true;
+    } catch { /* dicoba lagi pada sambungan berikutnya */ }
+  }
+
+  /** @param {any} m */
+  function terimaPesan(m) {
+    terakhirPesan = Date.now();
+    if (m?.jenis === 'keadaan.snapshot') {
+      const { keadaan, seq, terpotong } = m.data;
+      // Riwayat dimuat ulang bila server melewatkan peristiwa (terpotong) atau tampaknya dimulai dari awal
+      // (seq server lebih kecil dari pesan yang kita punya, mis. DB diganti).
+      const ulang = terpotong || seq < (s.pesan.at(-1)?.seq ?? 0);
+      percobaan = 0;
+      ubah({ keadaan, fase: 'terhubung', galat: null, ...(ulang ? { pesan: [] } : {}) });
+      if (ulang || !punyaRiwayat) { punyaRiwayat = false; muatRiwayat(); }
+      return;
+    }
+    const pesan = jadiPesan(m);
+    if (pesan) gabungPesan([pesan]);
+    ubah({ keadaan: terapkan(s.keadaan, m) });
+  }
+
+  function hentikanPantauan() { if (pewaktuSenyap) { clearInterval(pewaktuSenyap); pewaktuSenyap = null; } }
+
+  function jadwalkanUlang() {
+    if (ditutup || !token() || pewaktuUlang) return;
+    const tunggu = jeda[Math.min(percobaan, jeda.length - 1)];
+    percobaan++;
+    pewaktuUlang = setTimeout(() => { pewaktuUlang = null; sambungkan(); }, tunggu);
+  }
+
+  function cabutLokal(/** @type {string | null} */ galat = null) {
+    simpan.remove(KUNCI);
+    try { ws?.close(); } catch { /* sudah tertutup */ }
+    ws = null; hentikanPantauan();
+    if (pewaktuUlang) { clearTimeout(pewaktuUlang); pewaktuUlang = null; }
+    punyaRiwayat = false; percobaan = 0;
+    ubah({ fase: 'pairing', keadaan: keadaanAwal(), pesan: [], perangkat: null, galat });
+  }
+
+  async function sambungkan() {
+    if (ditutup || berjalan || !token() || (ws && ws.readyState <= 1)) return;
+    berjalan = true;
+    try {
+      const r = await fetchFn(`${awal()}/tiket`, { method: 'POST', headers: auth() });
+      if (r.status === 401) return cabutLokal('Perangkat ini sudah dicabut atau token tidak berlaku. Pasangkan ulang.');
+      if (!r.ok) throw new Error('tiket ' + r.status);
+      const { tiket } = /** @type {{ tiket: string }} */ (await r.json());
+      if (ditutup || !token()) return;
+      const u = new URL(awal());
+      u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+      u.pathname = '/ws';
+      u.search = new URLSearchParams({ tiket, ...(s.keadaan.seqTerakhir > 0 ? { sejak: String(s.keadaan.seqTerakhir) } : {}) }).toString();
+      const soket = new SocketKelas(u.toString());
+      ws = soket;
+      terakhirPesan = Date.now();
+      soket.onmessage = (e) => { try { terimaPesan(JSON.parse(String(e.data))); } catch { /* bingkai rusak: abaikan */ } };
+      soket.onclose = () => {
+        if (ws !== soket) return;
+        ws = null; hentikanPantauan();
+        if (!ditutup && token()) { ubah({ fase: s.fase === 'pairing' ? 'pairing' : 'terputus' }); jadwalkanUlang(); }
+      };
+      soket.onerror = () => { /* onclose menyusul */ };
+      hentikanPantauan();
+      pewaktuSenyap = setInterval(() => { if (Date.now() - terakhirPesan > batasSenyapMs) { try { soket.close(); } catch { /* */ } } }, Math.max(50, Math.floor(batasSenyapMs / 3)));
+    } catch {
+      if (!ditutup && token()) { ubah({ fase: 'terputus' }); jadwalkanUlang(); }
+    } finally { berjalan = false; }
+  }
+
+  /** @param {string} jalur @param {object} [badan] */
+  async function panggil(jalur, badan) {
+    try {
+      const r = await fetchFn(`${awal()}${jalur}`, { method: 'POST', headers: { ...auth(), ...(badan ? { 'content-type': 'application/json' } : {}) }, body: badan ? JSON.stringify(badan) : undefined });
+      const isi = /** @type {any} */ (await r.json().catch(() => ({})));
+      if (r.status === 401) { cabutLokal('Perangkat ini sudah dicabut. Pasangkan ulang.'); return { ok: false, galat: 'Tidak terautentikasi.' }; }
+      return r.ok ? { ok: true, galat: null } : { ok: false, galat: String(isi.galat ?? `Gagal (${r.status}).`) };
+    } catch { return { ok: false, galat: 'Laptop tidak terjangkau.' }; }
+  }
+
+  return {
+    ambil: () => s,
+    /** @param {(s: StatusKlien) => void} f */
+    langganan(f) { pendengar.add(f); return () => pendengar.delete(f); },
+
+    /** Dipanggil saat aplikasi dibuka: menyambung bila sudah dipasangkan. */
+    mulai() { ditutup = false; if (token()) { ubah({ fase: s.fase === 'terhubung' ? 'terhubung' : 'menyambung' }); sambungkan(); } },
+
+    /** Sambung ulang segera (mis. saat jaringan kembali atau aplikasi dibuka lagi). */
+    cobaLagi() { if (!token() || (ws && ws.readyState <= 1)) return; if (pewaktuUlang) { clearTimeout(pewaktuUlang); pewaktuUlang = null; } percobaan = 0; sambungkan(); },
+
+    /** @param {string} kode @param {string} nama */
+    async pasangkan(kode, nama) {
+      try {
+        const r = await fetchFn(`${awal()}/pairing`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kode, nama }) });
+        const isi = /** @type {any} */ (await r.json().catch(() => ({})));
+        if (!r.ok) { const g = String(isi.galat ?? `Gagal (${r.status}).`); ubah({ galat: g }); return { ok: false, galat: g }; }
+        simpan.set(KUNCI, isi.token);
+        ubah({ fase: 'menyambung', perangkat: isi.perangkat, galat: null });
+        sambungkan();
+        return { ok: true, galat: null };
+      } catch { const g = 'Laptop tidak terjangkau. Pastikan Tailscale aktif di HP dan laptop.'; ubah({ galat: g }); return { ok: false, galat: g }; }
+    },
+
+    /** @param {string} teks */
+    kirim: (teks) => panggil('/perintah', { teks }),
+    /** Menghentikan tugas yang sedang berjalan (atau semuanya bila tidak diketahui). */
+    hentikan() { const id = s.keadaan.tugas?.id; return panggil(id && (s.keadaan.mode === 'jalan' || s.keadaan.mode === 'izin') ? `/tugas/${id}/hentikan` : '/berhenti-darurat'); },
+    berhentiDarurat: () => panggil('/berhenti-darurat'),
+
+    /** Melepas perangkat ini dari laptop (hanya di sisi HP; pencabutan di server lewat CLI atau REST). */
+    keluar() { cabutLokal(null); },
+
+    tutup() {
+      ditutup = true; hentikanPantauan();
+      if (pewaktuUlang) { clearTimeout(pewaktuUlang); pewaktuUlang = null; }
+      try { ws?.close(); } catch { /* */ }
+      ws = null;
+    },
+  };
+}

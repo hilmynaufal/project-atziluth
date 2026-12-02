@@ -1,0 +1,20 @@
+{
+  "name": "@atziluth/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA Atziluth untuk HP: Rumah dan Perintah, terhubung ke server lewat aliran peristiwa.",
+  "scripts": {
+    "dev": "vite",
+    "build": "node skrip/buat-ikon.mjs && vite build",
+    "pratinjau": "vite preview"
+  },
+  "dependencies": {
+    "@atziluth/bersama": "*",
+    "htm": "^3.1.1",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

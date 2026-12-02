@@ -3,12 +3,20 @@
   "private": true,
   "type": "module",
   "description": "Asisten pribadi lokal dengan kepribadian kustom, dikendalikan dari HP.",
-  "engines": { "node": ">=24" },
-  "workspaces": ["bersama", "server"],
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "bersama",
+    "server",
+    "app"
+  ],
   "scripts": {
     "dev": "npm run dev -w server",
-    "test": "node --test --no-warnings=ExperimentalWarning \"bersama/uji/*.test.mjs\" \"server/uji/*.test.mjs\"",
-    "tipe": "tsc --noEmit -p jsconfig.json"
+    "test": "node --test --no-warnings=ExperimentalWarning \"bersama/uji/*.test.mjs\" \"server/uji/*.test.mjs\" \"app/uji/*.test.mjs\"",
+    "tipe": "tsc --noEmit -p jsconfig.json",
+    "app": "npm run dev -w app",
+    "bangun": "npm run build -w app"
   },
   "devDependencies": {
     "typescript": "^5.9.0"

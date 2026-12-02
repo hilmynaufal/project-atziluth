@@ -1,0 +1,191 @@
+// Antarmuka PWA: layar Pairing, Rumah, dan Perintah. Preact + htm (tanpa tahap kompilasi JSX).
+import { h } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import htm from 'htm';
+import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
+import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
+
+const html = htm.bind(h);
+
+const kurangGerak = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** Penghitung yang naik tiap `ms`: menggerakkan bingkai maskot dan menyegarkan pose berbasis waktu. */
+function useDetak(ms = 450) {
+  const [n, setN] = useState(0);
+  useEffect(() => { const w = setInterval(() => setN((x) => x + 1), ms); return () => clearInterval(w); }, [ms]);
+  return n;
+}
+
+function Maskot({ pose, bingkai, kelas }) {
+  const ref = useRef(/** @type {HTMLCanvasElement | null} */ (null));
+  const gerak = !kurangGerak();
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    lukisKeCanvas(cv.getContext('2d'), gambarMaskot('atz', pose, gerak ? bingkai % 2 : 0, gerak && bingkai % 7 === 6));
+  }, [pose, gerak ? bingkai % 2 : 0]);
+  return html`<canvas ref=${ref} class=${kelas} width="32" height="32" role="img" aria-label=${'Maskot Atziluth, ' + pose}></canvas>`;
+}
+
+const TEKS_MODE = { siaga: 'siaga', jalan: 'sedang bekerja', izin: 'menunggu persetujuan', selesai: 'selesai', galat: 'ada kendala', berhenti: 'siaga' };
+const TEKS_FASE = { terhubung: 'Laptop terhubung', menyambung: 'Menyambung…', terputus: 'Laptop terputus', pairing: 'Belum dipasangkan' };
+const jam = (/** @type {string} */ iso) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+function Pil({ fase }) {
+  const warna = fase === 'terhubung' ? 'ok' : fase === 'terputus' ? 'gagal' : 'tunggu';
+  return html`<span class="pil" role="status"><i class=${warna}></i>${TEKS_FASE[fase]}</span>`;
+}
+
+function Kepala({ fase, judul }) {
+  return html`<div class="kepala">
+    <span class="chip"><span class="ava"><${Maskot} pose="diam" bingkai=${0} kelas="kecil" /></span>${judul ?? 'Atziluth'}</span>
+    <span class="isi"></span><${Pil} fase=${fase} />
+  </div>`;
+}
+
+function Meter({ nama, nilai }) {
+  const ada = typeof nilai === 'number';
+  return html`<div class="meter"><div class="meter-atas"><span>${nama}</span><b>${ada ? Math.round(nilai) + '%' : '—'}</b></div>
+    <div class="batang" aria-hidden="true"><i style=${{ width: (ada ? Math.min(100, nilai) : 0) + '%' }} class=${ada && nilai > 90 ? 'tinggi' : ''}></i></div></div>`;
+}
+
+export function Pairing({ klien, status }) {
+  const [kode, setKode] = useState('');
+  const [nama, setNama] = useState(() => globalThis.localStorage?.getItem('atz.nama') ?? 'HP saya');
+  const [sibuk, setSibuk] = useState(false);
+  const bingkai = useDetak();
+  async function kirim(/** @type {Event} */ e) {
+    e.preventDefault();
+    if (sibuk) return;
+    setSibuk(true);
+    globalThis.localStorage?.setItem('atz.nama', nama);
+    await klien.pasangkan(kode, nama.trim() || 'HP saya');
+    setSibuk(false);
+  }
+  return html`<main class="pairing">
+    <div class="stage tengah"><${Maskot} pose=${status.galat ? 'galat' : 'menunggu'} bingkai=${bingkai} kelas="besar" /></div>
+    <h1>Pasangkan dengan laptop</h1>
+    <p class="redup">Di laptop, jalankan server lalu lihat <b>kode pairing</b> di konsol. Untuk membuat kode baru: <code>npm run perangkat -w server -- baru</code></p>
+    <form onSubmit=${kirim}>
+      <label for="kode">Kode pairing</label>
+      <input id="kode" class="kode" value=${kode} onInput=${(/** @type {any} */ e) => setKode(e.currentTarget.value.toUpperCase())} placeholder="XXXX-XXXX" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+      <label for="nama">Nama perangkat ini</label>
+      <input id="nama" value=${nama} onInput=${(/** @type {any} */ e) => setNama(e.currentTarget.value)} maxlength="40" autocomplete="off" required />
+      ${status.galat ? html`<p class="galat" role="alert">${status.galat}</p>` : null}
+      <button class="utama" type="submit" disabled=${sibuk || kode.replace(/[^A-Za-z0-9]/g, '').length < 8}>${sibuk ? 'Memasangkan…' : 'Pasangkan'}</button>
+    </form>
+  </main>`;
+}
+
+export function Rumah({ klien, status, pindah }) {
+  const bingkai = useDetak();
+  const sekarang = Date.now();
+  const { keadaan, fase, pesan } = status;
+  const pose = fase === 'terhubung' ? turunkanPose(keadaan, sekarang) : 'diam';
+  const mode = modeTampil(keadaan, sekarang);
+  const bekerja = mode === 'jalan' || mode === 'izin';
+  const langkah = keadaan.tugas?.langkah[keadaan.tugas.idx];
+  const sistem = keadaan.sistem;
+  const terakhir = pesan.filter((m) => m.d === 'pengguna' || m.d === 'asisten').slice(-2);
+  const gelembung = fase !== 'terhubung' ? 'Menunggu laptop…' : bekerja ? (langkah?.judul ?? 'Bekerja…') : mode === 'selesai' ? 'Selesai.' : mode === 'galat' ? 'Ada kendala.' : 'Siap membantu.';
+
+  return html`<main class="layar">
+    <${Kepala} fase=${fase} />
+    ${fase === 'terputus' || fase === 'menyambung' ? html`<div class="banner" role="alert"><span>${fase === 'terputus' ? 'Laptop tidak terjangkau. Mencoba menyambung ulang…' : 'Menyambung ke laptop…'}</span>
+      ${fase === 'terputus' ? html`<button onClick=${() => klien.cobaLagi()}>Coba lagi</button>` : null}</div>` : null}
+    <section class="stage" aria-label="Status asisten">
+      <div class="gel" aria-live="polite">${gelembung}</div>
+      <${Maskot} pose=${pose} bingkai=${bingkai} kelas="besar bob" />
+      <p class="ket"><b>Atziluth</b> · ${fase === 'terhubung' ? TEKS_MODE[mode] : 'tidak terhubung'}</p>
+    </section>
+    ${bekerja && keadaan.tugas ? html`<section class="kartu tugas">
+      <div><b>${keadaan.tugas.judul}</b><small>${langkah ? langkah.judul : 'Memulai…'}</small></div>
+      <button class="bahaya" onClick=${() => klien.hentikan()}>Hentikan</button></section>` : null}
+    <h3 class="sub">Laptop <span>${sistem ? 'langsung' : 'menunggu data'}</span></h3>
+    <section class="kartu status">
+      <${Meter} nama="CPU" nilai=${sistem?.cpu} /><${Meter} nama="Memori" nilai=${sistem?.ram} /><${Meter} nama="Disk" nilai=${sistem?.disk} />
+      <p class="redup kecil">Baterai: ${typeof sistem?.baterai === 'number' ? Math.round(sistem.baterai) + '%' : 'belum terbaca'}</p>
+    </section>
+    <h3 class="sub">Terakhir <button class="tautan" onClick=${() => pindah('perintah')}>buka obrolan ›</button></h3>
+    ${terakhir.length ? html`<div class="daftar">${terakhir.map((m) => html`<button key=${m.seq} class="baris" onClick=${() => pindah('perintah')}>
+      <span class="kecil-tag">${m.d === 'pengguna' ? 'Kamu' : 'Atziluth'} · ${jam(m.t)}</span><span class="potong">${m.teks}</span></button>`)}</div>`
+      : html`<p class="redup kosong">Belum ada percakapan. Mulai dari tab Perintah.</p>`}
+    <h3 class="sub">Perangkat ini</h3>
+    <section class="kartu perangkat">
+      <p><b>${status.perangkat?.nama ?? 'Perangkat ini'}</b><small>${status.perangkat?.lingkup === 'lihat' ? 'hanya melihat' : 'kendali penuh'}</small></p>
+      <div class="baris-tombol">
+        <button class="bahaya" onClick=${() => { if (confirm('Hentikan semua tugas sekarang?')) klien.berhentiDarurat(); }}>Berhenti darurat</button>
+        <button onClick=${() => { if (confirm('Lepas perangkat ini? Kamu perlu kode pairing baru untuk menyambung lagi.')) klien.keluar(); }}>Lepas perangkat</button>
+      </div>
+    </section>
+  </main>`;
+}
+
+export function Perintah({ klien, status }) {
+  const { keadaan, fase, pesan } = status;
+  const [teks, setTeks] = useState('');
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const [kirimSibuk, setKirimSibuk] = useState(false);
+  const bawah = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const bingkai = useDetak();
+  const mode = modeTampil(keadaan, Date.now());
+  const bekerja = mode === 'jalan' || mode === 'izin';
+
+  useEffect(() => { bawah.current?.scrollIntoView({ block: 'end' }); }, [pesan.length, bekerja]);
+
+  async function kirim(/** @type {Event} */ e) {
+    e.preventDefault();
+    const isi = teks.trim();
+    if (!isi || kirimSibuk || bekerja || fase !== 'terhubung') return;
+    setKirimSibuk(true); setGalat(null);
+    const r = await klien.kirim(isi);
+    setKirimSibuk(false);
+    if (r.ok) setTeks(''); else setGalat(r.galat);
+  }
+
+  return html`<main class="layar chat-layar">
+    <${Kepala} fase=${fase} />
+    <div class="chat" aria-live="polite">
+      ${pesan.length === 0 && !bekerja ? html`<p class="redup kosong">Tulis sesuatu untuk Atziluth. Balasan muncul di sini.</p>` : null}
+      ${pesan.map((m) => m.d === 'asisten'
+        ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as">${m.teks}<time>${jam(m.t)}</time></div></div>`
+        : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
+        : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
+      ${bekerja ? html`<div class="asisten-baris"><span class="ava"><${Maskot} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label="Atziluth sedang menyusun jawaban"><i></i><i></i><i></i></div></div>` : null}
+      <div ref=${bawah}></div>
+    </div>
+    ${galat ? html`<p class="galat bar-galat" role="alert">${galat}</p>` : null}
+    <form class="ketik" onSubmit=${kirim}>
+      <textarea rows="1" value=${teks} placeholder=${fase === 'terhubung' ? 'Ketik perintah…' : 'Menunggu laptop…'} maxlength="4000" aria-label="Pesan untuk Atziluth"
+        disabled=${fase !== 'terhubung'} onInput=${(/** @type {any} */ e) => setTeks(e.currentTarget.value)}
+        onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) kirim(e); }}></textarea>
+      ${bekerja
+        ? html`<button type="button" class="btn henti" aria-label="Hentikan tugas" onClick=${() => klien.hentikan()}>■</button>`
+        : html`<button type="submit" class="btn" aria-label="Kirim" disabled=${!teks.trim() || kirimSibuk || fase !== 'terhubung'}>➤</button>`}
+    </form>
+  </main>`;
+}
+
+export function Navigasi({ layar, pindah }) {
+  const tab = [['rumah', 'Rumah', '⌂'], ['perintah', 'Perintah', '✎']];
+  return html`<nav class="nav" aria-label="Navigasi utama">${tab.map(([k, label, ikon]) =>
+    html`<button key=${k} onClick=${() => pindah(k)} aria-current=${layar === k ? 'page' : null}><span aria-hidden="true">${ikon}</span>${label}</button>`)}</nav>`;
+}
+
+export function App({ klien }) {
+  const [status, setStatus] = useState(klien.ambil());
+  const [layar, setLayar] = useState(() => (globalThis.location.hash === '#perintah' ? 'perintah' : 'rumah'));
+  useEffect(() => klien.langganan(setStatus), [klien]);
+  useEffect(() => {
+    const ulang = () => { if (document.visibilityState === 'visible') klien.cobaLagi(); };
+    document.addEventListener('visibilitychange', ulang);
+    globalThis.addEventListener('online', ulang);
+    return () => { document.removeEventListener('visibilitychange', ulang); globalThis.removeEventListener('online', ulang); };
+  }, [klien]);
+  const pindah = (/** @type {string} */ k) => { setLayar(k); globalThis.history.replaceState(null, '', '#' + k); };
+
+  if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
+  return html`<div class="app">
+    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} />` : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} />`}
+    <${Navigasi} layar=${layar} pindah=${pindah} />
+  </div>`;
+}

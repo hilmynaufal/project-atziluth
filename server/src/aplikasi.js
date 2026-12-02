@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
+import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
 import { keadaanAwal, terapkan } from '@atziluth/bersama/reducer';
 import { DATA_STATUS } from '@atziluth/bersama/skema';
@@ -31,13 +32,26 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {import('./llm.js').KlienLlm | null} [opsi.llm]  klien LLM; null bila belum dikonfigurasi
  * @param {() => string} [opsi.ambilPersona]   pemuat kepribadian
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
+ * @param {string} [opsi.direktoriApp]         folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
   await app.register(websocket);
+  // PWA hasil build disajikan dari asal yang sama dengan API, jadi tidak perlu CORS.
+  // Rute API yang spesifik selalu didahulukan di atas rute berkas statis.
+  if (direktoriApp) {
+    await app.register(fastifyStatic, {
+      root: direktoriApp,
+      index: 'index.html',
+      setHeaders(/** @type {any} */ reply, /** @type {string} */ jalur) {
+        // Service worker dan halaman harus selalu diperiksa ulang; aset berhash boleh disimpan lama.
+        reply.header('cache-control', /[\\/]assets[\\/]/.test(jalur) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+  }
 
   let keadaan = keadaanAwal();
   for (const p of penyimpanan.dariTugasTerakhir()) keadaan = terapkan(keadaan, p);

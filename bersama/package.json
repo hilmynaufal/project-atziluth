@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kode yang dipakai bersama server dan PWA: reducer dan skema peristiwa.",
+  "description": "Kode yang dipakai bersama server dan PWA: reducer, skema peristiwa, dan mesin sprite maskot.",
   "exports": {
     "./reducer": "./reducer.mjs",
-    "./skema": "./skema.mjs"
+    "./skema": "./skema.mjs",
+    "./maskot": "./maskot.mjs"
   },
   "dependencies": {
     "zod": "^4.6.7"
