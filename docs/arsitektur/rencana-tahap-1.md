@@ -62,7 +62,7 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Keputusan yang melebihi spesifikasi awal:** (1) Mode privat juga menyamarkan judul tugas dan langkah; mockup dashboard masih menampilkannya. (2) Obrolan tidak pernah sampai ke layar eksternal, bahkan saat privat mati.
 - **Belum dikerjakan:** pembatasan laju untuk rute selain `/pairing`; layar Pengaturan di PWA untuk mencabut perangkat (butuh T4); kedaluwarsa token otomatis (token berlaku sampai dicabut).
 
-### T3. Persona dan agen minimal (penyedia LLM: OpenRouter) (kode selesai 2026-12-02, belum diuji dengan OpenRouter asli)
+### T3. Persona dan agen minimal (penyedia LLM: OpenRouter) (selesai; balasan OpenRouter asli terverifikasi 2026-12-03)
 - **Lapisan penyedia tipis** (`server/src/llm.js`): satu fungsi `selesaikan({ sistem, pesan, model, sinyal }) → { teks, pemakaian }`. Agen dan persona tidak tahu apa pun tentang OpenRouter, jadi mengganti penyedia nanti hanya mengubah satu berkas.
 - **OpenRouter** memakai antarmuka yang kompatibel dengan OpenAI: `POST https://openrouter.ai/api/v1/chat/completions` dengan `Authorization: Bearer <kunci>` dan isi `{ model, messages }`. Cukup `fetch` bawaan Node, tanpa SDK dan tanpa dependensi baru. Nama model berbentuk `penyedia/model`, dan daftarnya bisa dilihat di OpenRouter.
 - **Konfigurasi di `.env`:** `OPENROUTER_API_KEY` dan `ATZILUTH_MODEL` (wajib diisi, tidak ada nilai bawaan, karena model dan harganya berubah-ubah). Server menolak mulai memproses perintah bila salah satunya kosong, dengan pesan yang jelas.
@@ -75,7 +75,7 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Selesai bila:** pesan lewat skrip menghasilkan urutan peristiwa yang lolos reducer, dan satu balasan nyata dari OpenRouter berhasil diterima.
 - **Hasil:** `npm test` 112 dari 112 lulus (3 detik), `npm run tipe` bersih. Selain klien palsu, ada 6 uji end-to-end (`server/uji/openrouter-lokal.test.mjs`) yang memakai klien `fetch` sungguhan terhadap server HTTP lokal peniru OpenRouter: sukses, 401, tidak terjangkau, waktu habis, dihentikan, dan server dimatikan (koneksi ke penyedia terbukti diputus). Uji asap server sungguhan tanpa kunci: log "LLM belum aktif", `POST /perintah` menghasilkan 503 dan tidak ada peristiwa tercatat.
 - **Keputusan:** judul tugas dan langkah dibuat generik ("Menjawab pesan"); isi obrolan hanya ada di `pesan.*`, supaya tidak bocor ke layar eksternal. `OPENROUTER_BASE_URL` opsional untuk proksi atau server tiruan. `persona/atziluth.md` adalah **draf** yang perlu Anda sunting.
-- **Belum terverifikasi:** format API OpenRouter ditulis dari pengetahuan, belum dicocokkan dengan dokumentasi atau panggilan nyata. **Kriteria "balasan nyata dari OpenRouter" belum terpenuhi** sampai ada kunci dan model di `.env`.
+- **Terverifikasi dengan OpenRouter asli (2026-12-03):** pengguna mengisi kunci dan model di `.env`, mengirim pesan dari PWA, dan menerima balasan sesuai persona. Format permintaan dan pemetaan galat terbukti benar untuk jalur sukses. Kriteria "balasan nyata dari OpenRouter" **terpenuhi**. Jalur galat dengan penyedia asli (kunci salah, saldo habis, kena batas laju) belum dicoba.
 
 ### T4. PWA minimal (kode selesai 2026-12-02, belum dipasang di HP)
 - Layar **Rumah** dan **Perintah** dari mockup HP, dihubungkan ke aliran peristiwa lewat reducer bersama. Maskot memakai pose hasil `turunkanPose`.
@@ -95,7 +95,7 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
   2. `npm run bangun`, lalu isi `ATZILUTH_ASAL=https://<nama-laptop>.<tailnet>.ts.net` di `.env` (tanpa ini server menolak permintaan dari alamat itu: 403).
   3. `npm start -w server`, lalu `tailscale serve --bg 4747` (periksa dengan `tailscale serve status`; sintaks perintah bisa berbeda antarversi).
   4. Buka alamat HTTPS itu di HP, masukkan kode pairing dari konsol, lalu "Tambahkan ke layar utama".
-- **Belum terverifikasi:** (1) **Service worker dan pemasangan PWA**: panel peramban di aplikasi ini menolak mendaftarkan service worker apa pun (bahkan yang kosong), jadi `sw.js` dan manifes belum teruji di peramban sungguhan. (2) Koneksi dari HP lewat Tailscale (belum terpasang di laptop ini). (3) Tampilan di HP fisik, termasuk keyboard layar dan area aman (notch). (4) Balasan dari OpenRouter asli (lihat T3).
+- **Belum terverifikasi:** (1) **Service worker dan pemasangan PWA**: panel peramban di aplikasi ini menolak mendaftarkan service worker apa pun (bahkan yang kosong), jadi `sw.js` dan manifes belum teruji di peramban sungguhan. (2) Koneksi dari HP lewat Tailscale (belum terpasang di laptop ini). (3) Tampilan di HP fisik, termasuk keyboard layar dan area aman (notch). (4) ~~Balasan dari OpenRouter asli~~: sudah terverifikasi lewat aplikasi di peramban laptop (2026-12-03).
 - **Sengaja belum ada:** aksi cepat, input suara, layar Tugas/Izin/Galeri/Asisten (Tahap berikutnya), baterai laptop.
 
 ## Setelah Tahap 1 (bukan bagian Tahap 1)

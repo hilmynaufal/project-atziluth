@@ -1,0 +1,138 @@
+# Panduan mencoba Atziluth (Tahap 1)
+
+Tiga tahap, dari yang paling mudah. Setiap tahap bisa dicoba sendiri, dan kalau macet di satu tahap Anda tahu persis di mana masalahnya.
+
+| Tahap | Yang dibuktikan | Butuh |
+|---|---|---|
+| A. Di laptop saja | Server dan aplikasi jalan, pairing dan obrolan berfungsi | Node.js 24 |
+| B. Dengan OpenRouter | Balasan nyata dari model | Kunci dan nama model OpenRouter |
+| C. Dari HP | Aplikasi terpasang dan terhubung lewat Tailscale | Tailscale di laptop dan HP |
+
+Semua perintah dijalankan di folder proyek: `C:\Users\Hype\project-atziluth`.
+
+---
+
+## A. Di laptop saja (tanpa kunci, tanpa HP)
+
+1. Pasang dependensi (sekali saja):
+   ```powershell
+   npm install
+   ```
+2. Bangun aplikasi HP:
+   ```powershell
+   npm run bangun
+   ```
+3. Jalankan server:
+   ```powershell
+   npm start -w server
+   ```
+   Di konsol akan muncul tiga hal penting:
+   - `Aplikasi HP: http://127.0.0.1:4747/`
+   - `LLM belum aktif (kurang: ...)`: wajar di tahap ini.
+   - `Kode pairing (sekali pakai, berlaku 5 menit): XXXX-XXXX`
+4. Buka `http://127.0.0.1:4747/` di peramban laptop. Agar tampil seperti di HP, tekan F12 lalu ikon perangkat seluler.
+5. Masukkan kode pairing, biarkan nama perangkat, tekan **Pasangkan**.
+
+**Yang seharusnya terlihat:** layar Rumah dengan maskot kucing, tulisan "Laptop terhubung", dan angka CPU, memori, disk laptop Anda yang bergerak.
+
+**Mencoba tab Perintah:** ketik pesan lalu kirim. Tanpa kunci, akan muncul pesan galat merah "LLM belum dikonfigurasi". Itu benar, dan artinya jalur perintah bekerja.
+
+**Kode pairing hilang atau kedaluwarsa?** Buat yang baru (server tidak perlu dimatikan):
+```powershell
+npm run perangkat -w server -- baru
+```
+Daftar dan pencabutan perangkat:
+```powershell
+npm run perangkat -w server -- daftar
+npm run perangkat -w server -- cabut <id>
+```
+
+---
+
+## B. Dengan OpenRouter (balasan nyata)
+
+1. Buat kunci di https://openrouter.ai/keys. **Beri batas pengeluaran** pada kunci itu di dasbor OpenRouter, supaya tagihan tidak mengejutkan.
+2. Pilih satu model di https://openrouter.ai/models. Namanya berbentuk `penyedia/model`. Untuk uji awal, pilih model murah.
+3. Salin contoh konfigurasi:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Lalu isi dua baris ini di `.env`:
+   ```
+   OPENROUTER_API_KEY=sk-or-...
+   ATZILUTH_MODEL=penyedia/model
+   ```
+   Berkas `.env` tidak ikut di-commit.
+4. (Opsional) Sunting kepribadian di `persona/atziluth.md`. Isinya masih **draf dari saya**. Berkas dibaca ulang otomatis, jadi perubahan langsung berlaku di pesan berikutnya tanpa memulai ulang server.
+5. Mulai ulang server (Ctrl+C, lalu `npm start -w server`). Sekarang konsol harus menulis `LLM: OpenRouter · model ...`.
+6. Di aplikasi, buka tab **Perintah** dan kirim "Halo, siapa kamu?".
+
+**Yang seharusnya terlihat:** indikator tiga titik, maskot berpose "berpikir" di Rumah, lalu balasan sesuai kepribadian Anda. Coba juga tombol ■ (hentikan) saat balasan belum datang.
+
+**Ini kali pertama kode berbicara dengan OpenRouter asli**, jadi ada kemungkinan galat. Pesan di obrolan sengaja singkat dan aman. Artinya:
+
+| Pesan | Penyebab umum |
+|---|---|
+| Kunci OpenRouter ditolak | Kunci salah atau sudah dicabut |
+| Galat koneksi / tidak menjawab tepat waktu | Internet laptop mati, atau model sedang lambat (batas 60 detik) |
+| Galat tak terduga dengan kode status | Nama model salah, saldo habis, atau kena batas laju. Detail ada di konsol server |
+
+Kalau gagal dan pesannya tidak jelas, kirimkan tulisan di konsol server kepada saya. Format permintaan ke OpenRouter saya tulis dari pengetahuan dan belum pernah dicoba ke layanan aslinya, jadi bisa jadi ada yang perlu dikoreksi.
+
+---
+
+## C. Dari HP lewat Tailscale
+
+PWA hanya bisa dipasang lewat HTTPS, dan `tailscale serve` memberikannya. Server sendiri tetap hanya mendengarkan `127.0.0.1`, jadi tidak terbuka ke jaringan.
+
+1. **Pasang Tailscale** di laptop dan HP, masuk dengan akun yang sama.
+2. Di konsol admin Tailscale (https://login.tailscale.com/admin/dns): aktifkan **MagicDNS** dan **HTTPS Certificates**.
+3. Cari nama laptop Anda di tailnet, bentuknya `nama-laptop.nama-tailnet.ts.net`:
+   ```powershell
+   tailscale status
+   ```
+4. Tambahkan ke `.env` (tanpa ini server menolak permintaan dari alamat itu dengan 403):
+   ```
+   ATZILUTH_ASAL=https://nama-laptop.nama-tailnet.ts.net
+   ```
+5. Mulai ulang server, lalu teruskan lewat Tailscale:
+   ```powershell
+   tailscale serve --bg 4747
+   tailscale serve status
+   ```
+   Sintaks perintah ini bisa berbeda antarversi Tailscale. Kalau galat, jalankan `tailscale serve --help` dan sesuaikan; intinya meneruskan HTTPS ke `http://127.0.0.1:4747`.
+6. Di **HP** (Tailscale harus aktif), buka `https://nama-laptop.nama-tailnet.ts.net` di Chrome (Android) atau Safari (iPhone).
+7. Buat kode pairing baru di laptop, lalu masukkan di HP:
+   ```powershell
+   npm run perangkat -w server -- baru
+   ```
+8. Pasang ke layar utama: Chrome lewat menu ⋮ → **Instal aplikasi** (atau "Tambahkan ke layar utama"); Safari lewat tombol Bagikan → **Tambahkan ke Layar Utama**.
+
+**Yang seharusnya terlihat:** ikon kucing di layar utama, aplikasi terbuka layar penuh, dan status "Laptop terhubung".
+
+**Hal yang layak dicoba:**
+- Kirim pesan dari HP dan lihat maskot di Rumah berubah pose.
+- Matikan Wi-Fi HP sebentar: banner "Laptop tidak terjangkau" muncul, lalu pulih sendiri saat jaringan kembali.
+- Pasang ulang dua perangkat dan cabut salah satunya dengan `cabut <id>`: HP yang dicabut kembali ke layar pairing dalam hitungan detik.
+
+**Bagian yang paling mungkin bermasalah**, karena belum pernah dicoba di HP sungguhan:
+- Pemasangan PWA dan service worker (panel peramban di aplikasi desktop tidak bisa menguji ini).
+- Tampilan di layar HP asli: keyboard layar, area notch, kenyamanan ketukan.
+- Perintah `tailscale serve` di versi Anda.
+
+---
+
+## Masalah umum
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| HP: "Laptop tidak terjangkau" saat pairing | Tailscale tidak aktif di HP, atau server belum jalan, atau `tailscale serve` belum diatur |
+| Server menjawab 403 dari alamat `.ts.net` | `ATZILUTH_ASAL` belum diisi persis dengan alamat HTTPS itu (tanpa garis miring di akhir), atau server belum dimulai ulang |
+| "Kode tidak sah atau kedaluwarsa" | Kode berlaku 5 menit dan sekali pakai. Buat yang baru. Lima kode salah mengunci pairing selama semenit |
+| Laptop tidur, aplikasi terputus | Server ikut berhenti. Atur Windows agar tidak tidur saat dicolokkan |
+| Konsol: `Aplikasi HP belum dibangun` | Jalankan `npm run bangun` |
+| Mau mengubah tampilan sambil mencoba | `npm run app` membuka mode pengembangan di `http://localhost:5173` (server tetap harus jalan) |
+
+## Mulai dari nol
+
+Data (perangkat, riwayat obrolan) ada di `data/atziluth.db`. Untuk mengulang dari awal: matikan server, hapus berkas itu, dan jalankan lagi. Di HP, pilih **Lepas perangkat** di layar Rumah.
