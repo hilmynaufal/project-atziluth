@@ -13,7 +13,7 @@ Tujuan Tahap 1 dari BRIEF: server lokal, autentikasi perangkat, PWA minimal, cha
 | HTTP dan WebSocket | Fastify + `@fastify/websocket` | Ringan, validasi skema bawaan |
 | Validasi | Zod untuk amplop peristiwa dan perintah | Satu skema untuk server dan uji |
 | Database | `node:sqlite` bawaan Node, dibungkus lapisan repositori tipis | Nol dependensi native. Masih berstatus eksperimental, jadi bila bermasalah cukup ganti isi lapisan itu dengan `better-sqlite3` |
-| LLM | SDK `@anthropic-ai/sdk`; model dari konfigurasi (awal: Sonnet untuk chat, Haiku untuk tugas ringan) | Model tidak ditanam di kode |
+| LLM | OpenRouter lewat `fetch` bawaan, di balik lapisan penyedia tipis; model dari konfigurasi | Satu kunci untuk banyak model, dan model tidak ditanam di kode |
 | PWA | Vite + Preact | Mockup sudah berbentuk keadaan → tampilan; Preact kecil dan cepat |
 | Uji | `node:test` bawaan | Tanpa kerangka tambahan |
 
@@ -62,13 +62,20 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Keputusan yang melebihi spesifikasi awal:** (1) Mode privat juga menyamarkan judul tugas dan langkah; mockup dashboard masih menampilkannya. (2) Obrolan tidak pernah sampai ke layar eksternal, bahkan saat privat mati.
 - **Belum dikerjakan:** pembatasan laju untuk rute selain `/pairing`; layar Pengaturan di PWA untuk mencabut perangkat (butuh T4); kedaluwarsa token otomatis (token berlaku sampai dicabut).
 
-### T3. Persona dan agen minimal
+### T3. Persona dan agen minimal (penyedia LLM: OpenRouter) (kode selesai 2026-12-02, belum diuji dengan OpenRouter asli)
+- **Lapisan penyedia tipis** (`server/src/llm.js`): satu fungsi `selesaikan({ sistem, pesan, model, sinyal }) → { teks, pemakaian }`. Agen dan persona tidak tahu apa pun tentang OpenRouter, jadi mengganti penyedia nanti hanya mengubah satu berkas.
+- **OpenRouter** memakai antarmuka yang kompatibel dengan OpenAI: `POST https://openrouter.ai/api/v1/chat/completions` dengan `Authorization: Bearer <kunci>` dan isi `{ model, messages }`. Cukup `fetch` bawaan Node, tanpa SDK dan tanpa dependensi baru. Nama model berbentuk `penyedia/model`, dan daftarnya bisa dilihat di OpenRouter.
+- **Konfigurasi di `.env`:** `OPENROUTER_API_KEY` dan `ATZILUTH_MODEL` (wajib diisi, tidak ada nilai bawaan, karena model dan harganya berubah-ubah). Server menolak mulai memproses perintah bila salah satunya kosong, dengan pesan yang jelas.
 - `persona/atziluth.md` dibaca saat mulai (dan dimuat ulang bila berkas berubah).
-- Perintah `perintah.kirim` membuat tugas: `tugas.mulai` → `langkah.mulai` (fase `berpikir`) → panggilan Claude → `pesan.asisten` → `tugas.selesai`. Kegagalan API menjadi `tugas.gagal` dengan kode `koneksi` atau `tak_terduga`.
-- Belum ada alat. Riwayat percakapan dimuat dari peristiwa `pesan.*` terakhir.
-- Batas: panjang konteks, waktu tunggu 60 detik, dan satu tugas berjalan sekaligus.
-- Uji dengan klien Claude palsu (tanpa jaringan) untuk jalur sukses dan gagal; satu uji manual dengan kunci asli.
-- **Selesai bila:** pesan lewat skrip menghasilkan urutan peristiwa yang lolos reducer.
+- Perintah `perintah.kirim` membuat tugas: `pesan.pengguna` → `tugas.mulai` → `langkah.mulai` (fase `berpikir`) → panggilan LLM → `pesan.asisten` → `tugas.selesai`.
+- **Pemetaan galat:** gagal tersambung atau waktu habis → `tugas.gagal` kode `koneksi`; respons non-2xx (kunci salah, saldo habis, model tidak ada, kena batas laju) → `tak_terduga` dengan pesan ringkas yang aman (tanpa kunci dan tanpa isi percakapan).
+- Belum ada alat dan belum streaming. Riwayat percakapan dimuat dari peristiwa `pesan.*` terakhir.
+- Batas: jumlah pesan riwayat, `max_tokens`, waktu tunggu 60 detik, dan satu tugas berjalan sekaligus.
+- **Uji:** klien LLM palsu (tanpa jaringan) untuk jalur sukses dan tiap jenis galat; satu uji manual dengan kunci asli sebelum dinyatakan selesai.
+- **Selesai bila:** pesan lewat skrip menghasilkan urutan peristiwa yang lolos reducer, dan satu balasan nyata dari OpenRouter berhasil diterima.
+- **Hasil:** `npm test` 112 dari 112 lulus (3 detik), `npm run tipe` bersih. Selain klien palsu, ada 6 uji end-to-end (`server/uji/openrouter-lokal.test.mjs`) yang memakai klien `fetch` sungguhan terhadap server HTTP lokal peniru OpenRouter: sukses, 401, tidak terjangkau, waktu habis, dihentikan, dan server dimatikan (koneksi ke penyedia terbukti diputus). Uji asap server sungguhan tanpa kunci: log "LLM belum aktif", `POST /perintah` menghasilkan 503 dan tidak ada peristiwa tercatat.
+- **Keputusan:** judul tugas dan langkah dibuat generik ("Menjawab pesan"); isi obrolan hanya ada di `pesan.*`, supaya tidak bocor ke layar eksternal. `OPENROUTER_BASE_URL` opsional untuk proksi atau server tiruan. `persona/atziluth.md` adalah **draf** yang perlu Anda sunting.
+- **Belum terverifikasi:** format API OpenRouter ditulis dari pengetahuan, belum dicocokkan dengan dokumentasi atau panggilan nyata. **Kriteria "balasan nyata dari OpenRouter" belum terpenuhi** sampai ada kunci dan model di `.env`.
 
 ### T4. PWA minimal
 - Layar **Rumah** dan **Perintah** dari mockup HP, dihubungkan ke aliran peristiwa lewat reducer bersama. Maskot memakai pose hasil `turunkanPose`.
@@ -86,7 +93,8 @@ Layar Tugas, Izin, dan Galeri; alat dan persetujuan nyata (Tahap 4); memori (Tah
 | Hal | Status atau tindakan |
 |---|---|
 | Tailscale | `tailscale` tidak terdeteksi di PATH laptop ini. Pasang dan masuk di laptop dan HP, aktifkan MagicDNS dan HTTPS, sebelum T4. |
-| Kunci API Claude | Simpan di `.env` atau variabel lingkungan; jangan di repositori atau di log. Dibutuhkan di T3. |
+| Kunci OpenRouter dan pilihan model | Simpan di `.env`; jangan di repositori atau di log. Dibutuhkan di T3. Beri batas pengeluaran pada kunci di dasbor OpenRouter. |
+| Privasi percakapan | Isi percakapan keluar dari laptop ke OpenRouter dan penyedia model di baliknya. Kebijakan penyimpanan dan pelatihan data berbeda per penyedia; periksa sebelum memakai model untuk isi yang sensitif. |
 | Laptop tidur | Server berhenti saat laptop sleep. Atur "jangan tidur saat dicolokkan" di Windows. |
 | Firewall Windows | Izinkan Node untuk jaringan privat hanya pada antarmuka Tailscale. |
 | `node:sqlite` eksperimental | Dibungkus lapisan repositori; ganti ke `better-sqlite3` bila ada masalah. |

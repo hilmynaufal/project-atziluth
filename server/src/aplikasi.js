@@ -11,6 +11,8 @@ import { Penyimpanan } from './penyimpanan.js';
 import { Autentikasi } from './autentikasi.js';
 import { saring, saringKeadaan } from './saring.js';
 import { bacaStatusLaptop } from './status.js';
+import { buatAgen, GalatAgen } from './agen.js';
+import { PERSONA_CADANGAN } from './persona.js';
 
 const MASA_TIKET_MS = 30_000;
 const JENDELA_PAIRING_MS = 60_000;
@@ -26,9 +28,12 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {() => any} [opsi.bacaStatus]     pembaca status laptop (bisa diganti saat uji)
  * @param {() => Date} [opsi.jam]           sumber waktu (bisa diganti saat uji)
  * @param {string[]} [opsi.asalDiizinkan]   Origin tambahan yang boleh, mis. 'https://laptop.tailnet.ts.net'
+ * @param {import('./llm.js').KlienLlm | null} [opsi.llm]  klien LLM; null bila belum dikonfigurasi
+ * @param {() => string} [opsi.ambilPersona]   pemuat kepribadian
+ * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [] } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -67,6 +72,14 @@ export async function buatAplikasi(opsi = {}) {
     const p = { v: 1, t: jam().toISOString(), asisten: 'atz', jenis: 'sistem.status', data };
     keadaan = terapkan(keadaan, p);
     siarkan(p);
+  }
+
+  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, batasRiwayat });
+
+  // Server mati saat tugas berjalan: tidak ada agen yang melanjutkannya, jadi tutup dengan galat
+  // supaya semua klien tidak melihat "bekerja" selamanya.
+  if (keadaan.tugas && (keadaan.mode === 'jalan' || keadaan.mode === 'izin')) {
+    catat({ asisten: 'atz', tugas: keadaan.tugas.id, jenis: 'tugas.gagal', data: { kode: 'tak_terduga', pesan: 'Server dimulai ulang saat tugas berjalan.' } });
   }
 
   function putusPerangkat(/** @type {string} */ id) {
@@ -137,6 +150,28 @@ export async function buatAplikasi(opsi = {}) {
     tiket.set(t, { perangkatId: pr.id, sampai: sekarang + MASA_TIKET_MS });
     return { tiket: t, berlaku: MASA_TIKET_MS / 1000 };
   });
+
+  // ---- Perintah ke agen (butuh lingkup kendali) ----
+
+  app.post('/perintah', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = z.object({ teks: z.string().trim().min(1).max(4000) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'teks wajib diisi (maksimal 4000 karakter)' });
+    try {
+      const { tugas } = agen.mulai(b.data.teks);
+      return reply.code(202).send({ tugas });
+    } catch (e) {
+      if (e instanceof GalatAgen) return reply.code(e.kode === 'sibuk' ? 409 : 503).send({ galat: e.message });
+      throw e;
+    }
+  });
+
+  app.post('/tugas/:id/hentikan', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const { id } = /** @type {{ id: string }} */ (req.params);
+    if (!agen.hentikan('pengguna', id)) return reply.code(404).send({ galat: 'tugas tidak ditemukan atau sudah selesai' });
+    return { ok: true };
+  });
+
+  app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));
 
   app.get('/perangkat', { preHandler: wajib('kendali') }, async () => ({ perangkat: autentikasi.daftar() }));
 
@@ -212,10 +247,11 @@ export async function buatAplikasi(opsi = {}) {
     if (tertutup) return;
     tertutup = true;
     for (const w of pewaktu) clearInterval(w);
+    agen.tutup();
     for (const s of klien.keys()) s.terminate();
     await app.close();
     penyimpanan.tutup();
   }
 
-  return { app, penyimpanan, autentikasi, catat, siarkanStatus, tutup, keadaan: () => keadaan, jumlahKlien: () => klien.size };
+  return { app, penyimpanan, autentikasi, agen, catat, siarkanStatus, tutup, keadaan: () => keadaan, jumlahKlien: () => klien.size };
 }

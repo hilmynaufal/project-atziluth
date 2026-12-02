@@ -73,6 +73,8 @@ Dikirim lewat REST (`POST /perintah/...`) atau pesan WebSocket dengan bentuk `{"
 | `aksi.cepat` | `aksi`, `argumen?` | Aksi tanpa agen: screenshot, kunci layar, buka halaman |
 | `privat.setel` | `nyala` | Mengubah mode privat untuk klien hanya-lihat |
 
+**Bentuk REST yang sudah ada (T3):** `POST /perintah` dengan `{ "teks": "..." }` (1–4000 karakter) membalas `202 { "tugas": "tg_..." }`, `409` bila masih ada tugas berjalan, `503` bila LLM belum dikonfigurasi. `POST /tugas/:id/hentikan` dan `POST /berhenti-darurat` menghentikan tugas dan memutus panggilan ke penyedia LLM. Ketiganya butuh lingkup `kendali`. `izin.putuskan` dan `aksi.cepat` belum ada (Tahap 4).
+
 ## Menurunkan keadaan dan pose
 
 Reducer membaca peristiwa berurutan dan menghasilkan satu objek keadaan. Pose diturunkan dari keadaan itu, dengan prioritas dari atas:

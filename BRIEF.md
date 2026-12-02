@@ -70,7 +70,7 @@ Telegram (opsional) ──┘                         ├─ Agen (loop: LLM →
 
 | Komponen | Pilihan awal |
 |---|---|
-| LLM | API Claude (model kecil untuk tugas ringan, model besar untuk tugas berat); opsional Ollama lokal |
+| LLM | OpenRouter (diputuskan; satu kunci untuk banyak model, model dipilih lewat konfigurasi); opsional Ollama lokal |
 | Klien mobile | PWA; bisa dibungkus Expo kalau perlu fitur native |
 | Jaringan | Tailscale (privat, gratis); tanpa membuka port |
 | Backend | Node.js 24 (diputuskan), Fastify + WebSocket; rincian di `docs/arsitektur/rencana-tahap-1.md` |
@@ -164,4 +164,4 @@ Kontrak data antara server dan semua klien: `docs/arsitektur/aliran-peristiwa.md
 
 Sudah selesai: brief, maskot dan pose, mockup desktop, mockup aplikasi HP, mockup dashboard layar eksternal, kontrak aliran peristiwa, keputusan backend (Node.js), rencana Tahap 1.
 
-Berikutnya: mulai mengerjakan Tahap 1 sesuai `docs/arsitektur/rencana-tahap-1.md` (T0 kerangka, T1 aliran peristiwa, T2 autentikasi perangkat, T3 persona dan agen minimal, T4 PWA minimal). Prasyarat: pasang Tailscale, siapkan kunci API Claude, tulis draf kepribadian Atziluth.
+Status: T0–T3 sudah dikerjakan (T3 belum diuji dengan OpenRouter asli). Berikutnya: lanjutkan Tahap 1 sesuai `docs/arsitektur/rencana-tahap-1.md` (T0 kerangka, T1 aliran peristiwa, T2 autentikasi perangkat, T3 persona dan agen minimal, T4 PWA minimal). Prasyarat: pasang Tailscale, siapkan kunci OpenRouter dan pilih modelnya, tulis draf kepribadian Atziluth.

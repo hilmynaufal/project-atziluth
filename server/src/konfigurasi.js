@@ -2,9 +2,22 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const dariAkar = (/** @type {string} */ jalur) => fileURLToPath(new URL(`../../${jalur}`, import.meta.url));
+
+// Muat .env di akar proyek bila ada. Variabel lingkungan yang sudah ada tidak ditimpa.
+try { process.loadEnvFile(dariAkar('.env')); }
+catch (e) { if (/** @type {any} */ (e)?.code !== 'ENOENT') throw e; }
+
 export const HOST = '127.0.0.1'; // Jangan diubah ke 0.0.0.0. Akses dari HP lewat `tailscale serve`.
 export const PORT = Number.parseInt(process.env.ATZILUTH_PORT ?? '4747', 10);
 // Bawaan: <akar proyek>/data/atziluth.db, tidak bergantung pada folder tempat npm dijalankan.
-export const BERKAS_DB = resolve(process.env.ATZILUTH_DB ?? fileURLToPath(new URL('../../data/atziluth.db', import.meta.url)));
+export const BERKAS_DB = resolve(process.env.ATZILUTH_DB ?? dariAkar('data/atziluth.db'));
 // Origin tambahan yang boleh (pisahkan dengan koma), mis. https://laptop.tailnet.ts.net
 export const ASAL_DIIZINKAN = (process.env.ATZILUTH_ASAL ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+// LLM (OpenRouter). Tidak ada model bawaan: model dan harganya berubah-ubah, jadi dipilih sendiri.
+export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY ?? '').trim();
+export const MODEL = (process.env.ATZILUTH_MODEL ?? '').trim();
+// Opsional: alamat dasar lain (proksi, atau server tiruan saat uji). Kosong = OpenRouter resmi.
+export const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL ?? '').trim() || undefined;
+export const BERKAS_PERSONA = resolve(process.env.ATZILUTH_PERSONA ?? dariAkar('persona/atziluth.md'));

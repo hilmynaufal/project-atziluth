@@ -144,19 +144,38 @@ test('klien yang tak membalas ping diputus; klien normal bertahan', async (t) =>
 test('keadaan dibangun ulang dari DB saat server menyala lagi', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'atziluth-'));
   const berkasDb = join(dir, 'uji.db');
+  const servers = [];
   try {
-    const a = await nyalakan(t, { berkasDb });
+    // Tugas selesai: keadaan dipulihkan apa adanya dari DB.
+    const a = await nyalakan(t, { berkasDb }); servers.push(a);
     a.catat(mulai()); a.catat(langkah(0)); a.catat(langkah(1, 'membaca'));
+    a.catat({ asisten: 'atz', tugas: 'tg_1', jenis: 'tugas.selesai', data: { ringkasan: 'ok' } });
     await a.tutup();
 
-    const b = await nyalakan(t, { berkasDb });
-    assert.equal(b.keadaan().mode, 'jalan');
+    const b = await nyalakan(t, { berkasDb }); servers.push(b);
+    assert.equal(b.keadaan().mode, 'selesai');
     assert.equal(b.keadaan().tugas.idx, 1);
-    assert.equal(b.keadaan().seqTerakhir, 3);
+    assert.equal(b.keadaan().seqTerakhir, 4);
     const k = sambung(t, b); await k.tunggu(1);
     assert.equal(k.pesan[0].data.keadaan.tugas.id, 'tg_1');
-    await b.tutup(); // tutup dulu: di Windows berkas DB yang terbuka tidak bisa dihapus
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+    assert.equal(k.pesan[0].data.seq, 4);
+    await b.tutup();
+
+    // Tugas menggantung (server mati di tengah): ditutup dengan tugas.gagal, bukan dibiarkan "bekerja".
+    const c = await nyalakan(t, { berkasDb }); servers.push(c);
+    c.catat(mulai('tg_2')); c.catat(langkah(0, 'membaca', 'tg_2'));
+    await c.tutup();
+
+    const d = await nyalakan(t, { berkasDb }); servers.push(d);
+    assert.equal(d.keadaan().mode, 'galat');
+    assert.equal(d.keadaan().tugas.id, 'tg_2');
+    assert.equal(d.penyimpanan.sejak(0).at(-1).jenis, 'tugas.gagal');
+    assert.equal(d.keadaan().seqTerakhir, d.penyimpanan.seqTerakhir());
+  } finally {
+    // Tutup semua dulu, bahkan bila assertion di atas gagal: di Windows berkas DB yang terbuka tidak bisa dihapus.
+    for (const s of servers) await s.tutup();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
 });
 
 test('peristiwa tidak sah ditolak dan tidak sampai ke klien', async (t) => {

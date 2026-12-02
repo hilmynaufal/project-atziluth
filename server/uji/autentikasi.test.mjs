@@ -356,14 +356,18 @@ test('mode privat bertahan setelah server dinyalakan ulang', async (t) => {
   const { join } = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'atziluth-'));
   const berkasDb = join(dir, 'uji.db');
+  const servers = [];
   try {
-    const a = await nyalakan(t, { berkasDb });
+    const a = await nyalakan(t, { berkasDb }); servers.push(a);
     const hp = daftar(a);
     await kirimJson(a, '/privat', hp.token, { nyala: true });
     await a.tutup();
-    const b = await nyalakan(t, { berkasDb });
+    const b = await nyalakan(t, { berkasDb }); servers.push(b);
     const hp2 = daftar(b);
     assert.equal((await (await fetch(b.url('/saya'), { headers: auth(hp2.token) })).json()).privat, true);
-    await b.tutup();
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    // Tutup semua dulu, bahkan bila assertion gagal: di Windows berkas DB yang terbuka tidak bisa dihapus.
+    for (const s of servers) await s.tutup();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
 });

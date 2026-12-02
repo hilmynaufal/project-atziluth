@@ -1,0 +1,99 @@
+// Lapisan penyedia LLM. Agen hanya mengenal `selesaikan(...)`, jadi mengganti penyedia
+// cukup dengan menulis klien lain yang punya bentuk yang sama.
+//
+// OpenRouter memakai antarmuka yang kompatibel dengan OpenAI:
+//   POST {baseUrl}/chat/completions, header Authorization: Bearer <kunci>,
+//   isi { model, messages, max_tokens }, balasan choices[0].message.content.
+
+/** @typedef {{ role: 'user' | 'assistant', content: string }} PesanLlm */
+/** @typedef {{ teks: string, pemakaian: { masuk: number, keluar: number } | null }} HasilLlm */
+/** @typedef {{ selesaikan: (a: { sistem: string, pesan: PesanLlm[], sinyal?: AbortSignal }) => Promise<HasilLlm> }} KlienLlm */
+
+/** Galat dari penyedia. `pesan` selalu aman ditampilkan: tanpa kunci dan tanpa isi percakapan. */
+export class GalatLlm extends Error {
+  /** @param {'koneksi' | 'tak_terduga' | 'dihentikan'} kode @param {string} pesan */
+  constructor(kode, pesan) {
+    super(pesan);
+    this.name = 'GalatLlm';
+    this.kode = kode;
+    this.pesan = pesan;
+  }
+}
+
+/** Pesan hanya diturunkan dari kode status, tidak pernah dari isi balasan penyedia. */
+function pesanStatus(/** @type {number} */ status) {
+  /** @type {Record<number, string>} */
+  const tetap = {
+    400: 'Permintaan ditolak penyedia (periksa nama model).',
+    401: 'Kunci OpenRouter ditolak.',
+    402: 'Saldo OpenRouter tidak cukup.',
+    403: 'Akses ditolak oleh penyedia.',
+    404: 'Model tidak ditemukan.',
+    408: 'Penyedia tidak menjawab tepat waktu.',
+    429: 'Terkena batas laju, coba lagi sebentar.',
+  };
+  if (tetap[status]) return tetap[status];
+  if (status >= 500) return 'Penyedia model sedang bermasalah.';
+  return `Penyedia membalas dengan status ${status}.`;
+}
+
+/** @param {any} e @param {AbortSignal | undefined} sinyal */
+function galatJaringan(e, sinyal) {
+  if (sinyal?.aborted) return new GalatLlm('dihentikan', 'Dihentikan.');
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return new GalatLlm('koneksi', 'Penyedia tidak menjawab tepat waktu.');
+  return new GalatLlm('koneksi', 'Tidak dapat terhubung ke OpenRouter.');
+}
+
+/**
+ * @param {object} opsi
+ * @param {string} opsi.kunci
+ * @param {string} opsi.model
+ * @param {string} [opsi.baseUrl]
+ * @param {number} [opsi.timeoutMs]
+ * @param {number} [opsi.maksToken]
+ * @param {typeof fetch} [opsi.fetchFn]   bisa diganti saat uji
+ * @returns {KlienLlm}
+ */
+export function buatKlienOpenRouter({ kunci, model, baseUrl = 'https://openrouter.ai/api/v1', timeoutMs = 60_000, maksToken = 1024, fetchFn = globalThis.fetch }) {
+  if (!kunci?.trim()) throw new Error('OPENROUTER_API_KEY kosong');
+  if (!model?.trim()) throw new Error('ATZILUTH_MODEL kosong');
+  const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+
+  return {
+    async selesaikan({ sistem, pesan, sinyal }) {
+      const batasWaktu = AbortSignal.timeout(timeoutMs);
+      const gabung = sinyal ? AbortSignal.any([sinyal, batasWaktu]) : batasWaktu;
+
+      let res;
+      try {
+        res = await fetchFn(url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${kunci}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages: [{ role: 'system', content: sistem }, ...pesan], max_tokens: maksToken }),
+          signal: gabung,
+        });
+      } catch (e) { throw galatJaringan(e, sinyal); }
+
+      if (!res.ok) {
+        try { await res.body?.cancel(); } catch { /* abaikan */ }
+        throw new GalatLlm('tak_terduga', pesanStatus(res.status));
+      }
+
+      /** @type {any} */
+      let json;
+      try { json = await res.json(); }
+      catch (e) {
+        const nama = /** @type {any} */ (e)?.name;
+        if (sinyal?.aborted || nama === 'TimeoutError' || nama === 'AbortError') throw galatJaringan(e, sinyal);
+        throw new GalatLlm('tak_terduga', 'Balasan penyedia bukan JSON yang sah.');
+      }
+
+      // OpenRouter kadang membalas 200 dengan isi { error } bila penyedia di baliknya gagal.
+      if (json?.error) throw new GalatLlm('tak_terduga', 'Penyedia melaporkan galat.');
+      const teks = json?.choices?.[0]?.message?.content;
+      if (typeof teks !== 'string' || !teks.trim()) throw new GalatLlm('tak_terduga', 'Balasan kosong dari model.');
+      const u = json.usage;
+      return { teks: teks.trim(), pemakaian: u ? { masuk: Number(u.prompt_tokens) || 0, keluar: Number(u.completion_tokens) || 0 } : null };
+    },
+  };
+}

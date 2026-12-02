@@ -37,6 +37,18 @@ test('masukan tidak sah tidak tersimpan', () => {
   s.tutup();
 });
 
+test('pesanTerakhir: hanya pesan obrolan milik asisten itu, terlama ke terbaru, sebanyak n', () => {
+  const s = new Penyimpanan();
+  const pesan = (asisten, jenis, teks) => s.tambah({ asisten, jenis, data: { teks } });
+  pesan('atz', 'pesan.pengguna', 'p1'); pesan('ber', 'pesan.pengguna', 'milik-beriah');
+  s.tambah(mulai); pesan('atz', 'pesan.asisten', 'a1'); pesan('atz', 'pesan.pengguna', 'p2');
+  assert.deepEqual(s.pesanTerakhir(10).map((p) => p.data.teks), ['p1', 'a1', 'p2']);
+  assert.deepEqual(s.pesanTerakhir(2).map((p) => p.data.teks), ['a1', 'p2']);
+  assert.deepEqual(s.pesanTerakhir(10, 'ber').map((p) => p.data.teks), ['milik-beriah']);
+  assert.deepEqual(s.pesanTerakhir(0), []);
+  s.tutup();
+});
+
 test('dariTugasTerakhir mulai dari tugas.mulai terakhir', () => {
   const s = new Penyimpanan();
   assert.deepEqual(s.dariTugasTerakhir(), []);

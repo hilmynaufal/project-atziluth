@@ -24,6 +24,7 @@ export class Penyimpanan {
     this.sisip = this.db.prepare('INSERT INTO peristiwa (t, asisten, tugas, jenis, data) VALUES (?, ?, ?, ?, ?)');
     this.pilihSejak = this.db.prepare('SELECT * FROM peristiwa WHERE seq > ? ORDER BY seq LIMIT ?');
     this.pilihDari = this.db.prepare('SELECT * FROM peristiwa WHERE seq >= ? ORDER BY seq');
+    this.pilihPesan = this.db.prepare("SELECT * FROM peristiwa WHERE asisten = ? AND jenis IN ('pesan.pengguna', 'pesan.asisten') ORDER BY seq DESC LIMIT ?");
     this.pilihTerakhir = this.db.prepare('SELECT MAX(seq) AS seq FROM peristiwa');
     this.pilihMulaiTerakhir = this.db.prepare("SELECT MAX(seq) AS seq FROM peristiwa WHERE jenis = 'tugas.mulai'");
   }
@@ -48,6 +49,16 @@ export class Penyimpanan {
    * @returns {Peristiwa[]}
    */
   sejak(seq, batas = 500) { return this.pilihSejak.all(seq, batas).map(baris); }
+
+  /**
+   * Pesan obrolan terakhir (pengguna dan asisten), dari yang terlama ke yang terbaru.
+   * @param {number} n
+   * @param {string} [asisten]
+   * @returns {Peristiwa[]}
+   */
+  pesanTerakhir(n, asisten = 'atz') {
+    return this.pilihPesan.all(asisten, n).map(baris).reverse();
+  }
 
   /** Seq peristiwa terakhir (0 bila kosong). */
   seqTerakhir() { return Number(this.pilihTerakhir.get()?.seq ?? 0); }
