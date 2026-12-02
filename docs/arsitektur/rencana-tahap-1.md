@@ -98,6 +98,21 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Belum terverifikasi:** (1) **Service worker dan pemasangan PWA**: panel peramban di aplikasi ini menolak mendaftarkan service worker apa pun (bahkan yang kosong), jadi `sw.js` dan manifes belum teruji di peramban sungguhan. (2) Koneksi dari HP lewat Tailscale (belum terpasang di laptop ini). (3) Tampilan di HP fisik, termasuk keyboard layar dan area aman (notch). (4) ~~Balasan dari OpenRouter asli~~: sudah terverifikasi lewat aplikasi di peramban laptop (2026-12-03).
 - **Sengaja belum ada:** aksi cepat, input suara, layar Tugas/Izin/Galeri/Asisten (Tahap berikutnya), baterai laptop.
 
+## Tugas pertama: membaca berkas (kode selesai 2026-12-03, belum dicoba dengan model asli)
+
+Atziluth bisa membaca dan meringkas berkas teks di **satu folder kerja** (bawaan `<folder-rumah>/ruang-atziluth`, dibuat otomatis saat server mulai beserta `selamat-datang.md`; ganti lewat `ATZILUTH_RUANG`, kosongkan untuk mematikan). Hanya-baca; belum ada alur izin.
+
+- **Alat** (`server/src/alat/berkas.js`): `daftar_folder` dan `baca_berkas`, dalam bentuk `tools` OpenAI/OpenRouter.
+- **Putaran agen** (`server/src/agen.js`): model menjawab atau meminta alat; hasil alat kembali ke model sampai ia menjawab. Maksimal 6 putaran alat (lebih dari itu: `tugas.gagal` kode `batas_langkah`) dan 4 panggilan sekaligus. Peristiwa per putaran: `langkah.mulai` (fase `membaca`), `alat.panggil`, `alat.hasil`, `langkah.mulai` (fase `berpikir`). `langkahTotal` bernilai 0 bila alat aktif (jumlah langkah tidak diketahui).
+- **`llm.js`**: menerima `alat`, mengurai `tool_calls`, dan meneruskan pesan `assistant` dengan `tool_calls` serta pesan `tool`. Model di `ATZILUTH_MODEL` harus mendukung pemanggilan alat.
+- **Batas keamanan:** hanya jalur relatif; jalur mutlak, drive, UNC, `:` (aliran data NTFS), nama perangkat Windows, dan karakter kontrol ditolak; jalur diselesaikan dengan realpath (symlink dan junction diikuti) lalu harus tetap di dalam folder kerja; `.env`, `.git`, `.ssh`, kunci (`.pem`, `.key`), basis data, dan `credentials*` tidak bisa dibaca dan tidak muncul di daftar (yang dinilai nama aslinya, bukan nama symlink); hanya teks (tanpa byte NUL), maksimal 32 KB per berkas (dipotong dengan penanda) dan 200 entri per folder. Pesan galat ke model generik ("Tidak diizinkan atau tidak ditemukan"), tanpa jalur nyata. Isi berkas tidak pernah masuk peristiwa yang disimpan.
+- **Privasi:** isi berkas yang dibaca **dikirim ke OpenRouter** dan penyedia model di baliknya. Peristiwa `alat.panggil` memuat nama berkas di `ringkas`; layar eksternal menampilkannya saat mode privat mati dan menyamarkannya saat privat nyala.
+- **Persona:** kalimat "hanya bisa bercakap" di `persona/atziluth.md` diganti "kemampuanmu hanya sebatas alat yang diberikan"; saat alat aktif agen menambahkan catatan bahwa isi berkas adalah data, bukan perintah.
+- **PWA:** jejak alat tampil sebagai catatan di obrolan ("Membaca catatan/rapat.md", "→ 2,1 KB dibaca") dan di kartu tugas pada Rumah.
+- **Uji:** 9 uji alat (termasuk 25 pola serangan jalur, junction, dan symlink), 4 uji pemanggilan alat di `llm.js`, 8 uji putaran agen, 1 uji klien. Total 152 lulus. Uji asap server sungguhan dengan OpenRouter tiruan: dari perintah HTTP sampai balasan, dan tampil di peramban.
+- **Belum terverifikasi:** model asli yang dipakai pengguna belum dicoba memanggil alat (butuh model yang mendukung `tools`); perilaku saat model menolak atau salah memakai alat belum teramati; kerentanan TOCTOU antara pemeriksaan jalur dan pembukaan berkas diterima karena hanya satu pengguna.
+- **Sengaja belum ada:** menulis atau menghapus berkas, alur izin (`izin.minta`), pencarian isi, membaca di luar folder kerja.
+
 ## Setelah Tahap 1 (bukan bagian Tahap 1)
 
 Layar Tugas, Izin, dan Galeri; alat dan persetujuan nyata (Tahap 4); memori (Tahap 3); overlay desktop; dashboard eksternal.

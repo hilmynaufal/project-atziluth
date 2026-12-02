@@ -11,7 +11,7 @@ const RIWAYAT_PERISTIWA = 300;
 
 /**
  * @typedef {'pairing' | 'menyambung' | 'terhubung' | 'terputus'} Fase
- * @typedef {{ seq: number, d: 'pengguna' | 'asisten' | 'galat' | 'info', teks: string, t: string }} Pesan
+ * @typedef {{ seq: number, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat', teks: string, t: string }} Pesan
  * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
  * @typedef {{ get: (k: string) => string | null, set: (k: string, v: string) => void, remove: (k: string) => void }} Simpanan
  */
@@ -51,7 +51,7 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
   function ubah(p) { s = { ...s, ...p }; for (const f of pendengar) f(s); }
 
   /**
-   * Peristiwa yang tampil di obrolan: pesan, kegagalan tugas, dan penghentian (sebagai catatan).
+   * Peristiwa yang tampil di obrolan: pesan, jejak alat, kegagalan tugas, dan penghentian (sebagai catatan).
    * @param {any} p
    * @returns {Pesan | null}
    */
@@ -62,6 +62,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       case 'pesan.pengguna': return { seq: p.seq, d: 'pengguna', teks: String(p.data?.teks ?? ''), t };
       case 'pesan.asisten': return { seq: p.seq, d: 'asisten', teks: String(p.data?.teks ?? ''), t };
       case 'tugas.gagal': return { seq: p.seq, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
+      case 'alat.panggil': return { seq: p.seq, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
+      case 'alat.hasil': return { seq: p.seq, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
       case 'tugas.dihentikan': return { seq: p.seq, d: 'info', teks: 'Tugas dihentikan.', t };
       default: return null;
     }

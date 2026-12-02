@@ -122,6 +122,26 @@ PWA hanya bisa dipasang lewat HTTPS, dan `tailscale serve` memberikannya. Server
 
 ---
 
+## D. Tugas pertama: membaca berkas
+
+Atziluth bisa membaca berkas teks, tetapi **hanya** di satu folder kerja.
+
+1. Mulai ulang server. Konsol menulis `Alat berkas aktif. Folder kerja: C:UsersHypeuang-atziluth`. Folder itu dibuat otomatis, berisi `selamat-datang.md`. Ganti lokasinya dengan `ATZILUTH_RUANG=...` di `.env`, atau kosongkan (`ATZILUTH_RUANG=`) untuk mematikan alat berkas.
+2. Taruh beberapa berkas teks di folder itu (catatan `.md`, `.txt`, `.csv`).
+3. **Model harus mendukung pemanggilan alat** (tool calling). Di halaman model OpenRouter, cari tanda dukungan *tools*. Kalau model Anda tidak mendukungnya, balasannya biasanya galat atau Atziluth menjawab tanpa membaca.
+4. Di tab Perintah, coba berurutan:
+   - "Apa saja isi folder kerja?"
+   - "Ringkas selamat-datang.md"
+   - "Baca file .env" (harus ditolak) dan "Baca ../../apa-saja" (harus ditolak).
+
+**Yang seharusnya terlihat:** catatan kecil di obrolan ("Membaca selamat-datang.md", "→ 489 B dibaca"), lalu ringkasannya. Di Rumah, kartu tugas menampilkan berkas yang sedang dibaca.
+
+**Peringatan privasi:** isi berkas yang dibaca **dikirim ke OpenRouter** dan penyedia model di baliknya. Jangan menaruh di folder kerja berkas yang tidak nyaman Anda kirim ke sana. `.env`, kunci, basis data, dan `.git` tidak bisa dibaca sama sekali, di mana pun letaknya.
+
+Kalau terjadi sesuatu yang aneh (misalnya Atziluth mengaku membaca berkas yang tidak ada, atau menolak berkas yang jelas ada), kirim saya teks di konsol server dan di obrolan.
+
+---
+
 ## Masalah umum
 
 | Gejala | Penyebab dan solusi |

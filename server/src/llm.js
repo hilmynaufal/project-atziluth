@@ -5,9 +5,14 @@
 //   POST {baseUrl}/chat/completions, header Authorization: Bearer <kunci>,
 //   isi { model, messages, max_tokens }, balasan choices[0].message.content.
 
-/** @typedef {{ role: 'user' | 'assistant', content: string }} PesanLlm */
-/** @typedef {{ teks: string, pemakaian: { masuk: number, keluar: number } | null }} HasilLlm */
-/** @typedef {{ selesaikan: (a: { sistem: string, pesan: PesanLlm[], sinyal?: AbortSignal }) => Promise<HasilLlm> }} KlienLlm */
+// Pemanggilan alat memakai bentuk OpenAI: permintaan membawa `tools`, balasan model dapat berisi
+// `tool_calls`, dan hasil alat dikembalikan sebagai pesan `role: 'tool'`.
+
+/** @typedef {{ id: string, nama: string, argumenMentah: string }} PanggilanAlat  argumen berupa teks JSON dari model; belum tentu sah */
+/** @typedef {{ id: string, type: 'function', function: { name: string, arguments: string } }} PanggilanOpenAi */
+/** @typedef {{ role: 'user', content: string } | { role: 'assistant', content: string | null, tool_calls?: PanggilanOpenAi[] } | { role: 'tool', tool_call_id: string, content: string }} PesanLlm */
+/** @typedef {{ teks: string, panggilan: PanggilanAlat[], pemakaian: { masuk: number, keluar: number } | null }} HasilLlm  `teks` boleh kosong bila ada `panggilan` */
+/** @typedef {{ selesaikan: (a: { sistem: string, pesan: PesanLlm[], alat?: object[], sinyal?: AbortSignal }) => Promise<HasilLlm> }} KlienLlm */
 
 /** Galat dari penyedia. `pesan` selalu aman ditampilkan: tanpa kunci dan tanpa isi percakapan. */
 export class GalatLlm extends Error {
@@ -60,7 +65,7 @@ export function buatKlienOpenRouter({ kunci, model, baseUrl = 'https://openroute
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
 
   return {
-    async selesaikan({ sistem, pesan, sinyal }) {
+    async selesaikan({ sistem, pesan, alat, sinyal }) {
       const batasWaktu = AbortSignal.timeout(timeoutMs);
       const gabung = sinyal ? AbortSignal.any([sinyal, batasWaktu]) : batasWaktu;
 
@@ -69,7 +74,7 @@ export function buatKlienOpenRouter({ kunci, model, baseUrl = 'https://openroute
         res = await fetchFn(url, {
           method: 'POST',
           headers: { Authorization: `Bearer ${kunci}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model, messages: [{ role: 'system', content: sistem }, ...pesan], max_tokens: maksToken }),
+          body: JSON.stringify({ model, messages: [{ role: 'system', content: sistem }, ...pesan], max_tokens: maksToken, ...(alat?.length ? { tools: alat } : {}) }),
           signal: gabung,
         });
       } catch (e) { throw galatJaringan(e, sinyal); }
@@ -90,10 +95,20 @@ export function buatKlienOpenRouter({ kunci, model, baseUrl = 'https://openroute
 
       // OpenRouter kadang membalas 200 dengan isi { error } bila penyedia di baliknya gagal.
       if (json?.error) throw new GalatLlm('tak_terduga', 'Penyedia melaporkan galat.');
-      const teks = json?.choices?.[0]?.message?.content;
-      if (typeof teks !== 'string' || !teks.trim()) throw new GalatLlm('tak_terduga', 'Balasan kosong dari model.');
+      const pesanModel = json?.choices?.[0]?.message;
+      const teks = typeof pesanModel?.content === 'string' ? pesanModel.content.trim() : '';
+      const mentah = Array.isArray(pesanModel?.tool_calls) ? pesanModel.tool_calls : [];
+      /** @type {PanggilanAlat[]} */
+      const panggilan = mentah
+        .filter((/** @type {any} */ p) => p && typeof p === 'object' && p.function && typeof p.function.name === 'string')
+        .map((/** @type {any} */ p, /** @type {number} */ i) => ({
+          id: typeof p.id === 'string' && p.id ? p.id : `panggil_${i}`,
+          nama: p.function.name,
+          argumenMentah: typeof p.function.arguments === 'string' ? p.function.arguments : JSON.stringify(p.function.arguments ?? {}),
+        }));
+      if (!teks && !panggilan.length) throw new GalatLlm('tak_terduga', 'Balasan kosong dari model.');
       const u = json.usage;
-      return { teks: teks.trim(), pemakaian: u ? { masuk: Number(u.prompt_tokens) || 0, keluar: Number(u.completion_tokens) || 0 } : null };
+      return { teks, panggilan, pemakaian: u ? { masuk: Number(u.prompt_tokens) || 0, keluar: Number(u.completion_tokens) || 0 } : null };
     },
   };
 }

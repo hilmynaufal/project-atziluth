@@ -86,6 +86,7 @@ export function Rumah({ klien, status, pindah }) {
   const langkah = keadaan.tugas?.langkah[keadaan.tugas.idx];
   const sistem = keadaan.sistem;
   const terakhir = pesan.filter((m) => m.d === 'pengguna' || m.d === 'asisten').slice(-2);
+  const jejak = keadaan.jejak.at(-1);
   const gelembung = fase !== 'terhubung' ? 'Menunggu laptop…' : bekerja ? (langkah?.judul ?? 'Bekerja…') : mode === 'selesai' ? 'Selesai.' : mode === 'galat' ? 'Ada kendala.' : 'Siap membantu.';
 
   return html`<main class="layar">
@@ -98,7 +99,7 @@ export function Rumah({ klien, status, pindah }) {
       <p class="ket"><b>Atziluth</b> · ${fase === 'terhubung' ? TEKS_MODE[mode] : 'tidak terhubung'}</p>
     </section>
     ${bekerja && keadaan.tugas ? html`<section class="kartu tugas">
-      <div><b>${keadaan.tugas.judul}</b><small>${langkah ? langkah.judul : 'Memulai…'}</small></div>
+      <div><b>${keadaan.tugas.judul}</b><small>${jejak && langkah?.fase === 'membaca' ? jejak.ringkas : langkah ? langkah.judul : 'Memulai…'}</small></div>
       <button class="bahaya" onClick=${() => klien.hentikan()}>Hentikan</button></section>` : null}
     <h3 class="sub">Laptop <span>${sistem ? 'langsung' : 'menunggu data'}</span></h3>
     <section class="kartu status">
@@ -151,6 +152,7 @@ export function Perintah({ klien, status }) {
         : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
       ${bekerja ? html`<div class="asisten-baris"><span class="ava"><${Maskot} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label="Atziluth sedang menyusun jawaban"><i></i><i></i><i></i></div></div>` : null}
+      ${bekerja && keadaan.jejak.length && keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase === 'membaca' ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
       <div ref=${bawah}></div>
     </div>
     ${galat ? html`<p class="galat bar-galat" role="alert">${galat}</p>` : null}

@@ -78,6 +78,7 @@ button.bahaya { background: color-mix(in srgb, var(--gagal) 14%, var(--kartu)); 
 .gl.as { background: var(--kartu); border: 1px solid var(--gar); border-bottom-left-radius: 5px; }
 .asisten-baris { display: flex; gap: 8px; align-items: flex-end; max-width: 100%; }
 .catatan { align-self: center; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 99px; background: var(--lembut); color: var(--mut); max-width: 92%; text-align: center; overflow-wrap: anywhere; }
+.catatan.alat { font-family: var(--mono); font-weight: 600; font-size: 11.5px; }
 .catatan.galat { background: color-mix(in srgb, var(--gagal) 14%, var(--kartu)); color: #c92a2d; }
 @media (prefers-color-scheme: dark) { .catatan.galat { color: #ff8a8a; } }
 .mengetik { display: flex; gap: 4px; padding: 14px; } .mengetik i { width: 7px; height: 7px; border-radius: 50%; background: var(--mut); animation: titik 1.2s infinite; } .mengetik i:nth-child(2) { animation-delay: .15s; } .mengetik i:nth-child(3) { animation-delay: .3s; }

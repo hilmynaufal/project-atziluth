@@ -49,5 +49,5 @@ test('persona bawaan proyek ada dan memuat batas jujur tentang ketiadaan alat', 
   const teks = buatPemuatPersona(BERKAS_PERSONA)();
   assert.notEqual(teks, PERSONA_CADANGAN, 'persona/atziluth.md tidak terbaca');
   assert.match(teks, /Atziluth/);
-  assert.match(teks, /belum punya alat/i);
+  assert.match(teks, /sebatas alat/i);
 });

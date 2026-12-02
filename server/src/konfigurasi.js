@@ -1,5 +1,6 @@
 // Konfigurasi bersama server dan CLI.
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dariAkar = (/** @type {string} */ jalur) => fileURLToPath(new URL(`../../${jalur}`, import.meta.url));
@@ -20,6 +21,10 @@ export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY ?? '').trim();
 export const MODEL = (process.env.ATZILUTH_MODEL ?? '').trim();
 // Opsional: alamat dasar lain (proksi, atau server tiruan saat uji). Kosong = OpenRouter resmi.
 export const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL ?? '').trim() || undefined;
+// Folder kerja: satu-satunya tempat Atziluth boleh membaca berkas. Bawaan: ~/ruang-atziluth (dibuat bila belum ada).
+// ATZILUTH_RUANG= (kosong) mematikan alat berkas; Atziluth lalu hanya bercakap.
+const ruangMentah = process.env.ATZILUTH_RUANG;
+export const RUANG_KERJA = ruangMentah === undefined ? join(homedir(), 'ruang-atziluth') : ruangMentah.trim() === '' ? null : resolve(ruangMentah.trim());
 // Folder hasil build PWA (`npm run bangun`). Bila belum ada, server hanya menyajikan API.
 export const DIREKTORI_APP = resolve(process.env.ATZILUTH_APP ?? dariAkar('app/dist'));
 export const BERKAS_PERSONA = resolve(process.env.ATZILUTH_PERSONA ?? dariAkar('persona/atziluth.md'));

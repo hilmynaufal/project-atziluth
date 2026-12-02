@@ -1,22 +1,48 @@
 // Titik masuk server. Hanya mendengarkan 127.0.0.1; akses dari HP lewat `tailscale serve`.
-import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, parse, resolve } from 'node:path';
 import { buatAplikasi } from './aplikasi.js';
 import { buatKlienOpenRouter } from './llm.js';
 import { buatPemuatPersona } from './persona.js';
-import { ASAL_DIIZINKAN, BERKAS_DB, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT } from './konfigurasi.js';
+import { buatAlatBerkas } from './alat/berkas.js';
+import { ASAL_DIIZINKAN, BERKAS_DB, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA } from './konfigurasi.js';
 
 mkdirSync(dirname(BERKAS_DB), { recursive: true });
 
 const kurang = [!OPENROUTER_API_KEY && 'OPENROUTER_API_KEY', !MODEL && 'ATZILUTH_MODEL'].filter(Boolean);
 const llm = kurang.length ? null : buatKlienOpenRouter({ kunci: OPENROUTER_API_KEY, model: MODEL, baseUrl: OPENROUTER_BASE_URL });
 
+/** Berkas contoh di folder kerja yang baru dibuat, supaya ada yang bisa dicoba. */
+const SELAMAT_DATANG = `# Selamat datang di ruang kerja Atziluth
+
+Ini satu-satunya folder yang bisa dibaca Atziluth. Taruh berkas teks (.md, .txt, .csv, kode) di sini, lalu minta lewat aplikasi, misalnya:
+
+- "Apa saja isi folder kerja?"
+- "Ringkas selamat-datang.md"
+
+Catatan penting: isi berkas yang dibaca dikirim ke penyedia model (OpenRouter), jadi jangan menaruh berkas yang tidak nyaman Anda kirim ke sana.
+Berkas bernama .env, kunci (.pem, .key), basis data, dan folder .git tidak bisa dibaca sama sekali.
+`;
+
+/** @type {ReturnType<typeof buatAlatBerkas> | null} */
+let alat = null;
+if (RUANG_KERJA) {
+  if (parse(RUANG_KERJA).root === RUANG_KERJA) { console.error(`ATZILUTH_RUANG tidak boleh berupa akar drive (${RUANG_KERJA}). Alat berkas dimatikan.`); }
+  else {
+    const baru = !existsSync(RUANG_KERJA);
+    mkdirSync(RUANG_KERJA, { recursive: true });
+    if (baru) writeFileSync(join(RUANG_KERJA, 'selamat-datang.md'), SELAMAT_DATANG);
+    alat = buatAlatBerkas({ akar: RUANG_KERJA });
+  }
+}
+
 const adaApp = existsSync(resolve(DIREKTORI_APP, 'index.html'));
-const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined });
+const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat });
 await server.app.listen({ host: HOST, port: PORT });
 console.log(`Atziluth server berjalan di http://${HOST}:${PORT} · DB: ${BERKAS_DB}`);
 console.log(adaApp ? `Aplikasi HP: http://${HOST}:${PORT}/ (dari ${DIREKTORI_APP})` : 'Aplikasi HP belum dibangun (jalankan: npm run bangun). Hanya API yang aktif.');
 if (adaApp && !ASAL_DIIZINKAN.length) console.log('Untuk akses dari HP, isi ATZILUTH_ASAL di .env dengan alamat HTTPS dari `tailscale serve` (mis. https://laptop.tailnet.ts.net).');
+console.log(alat ? `Alat berkas aktif. Folder kerja: ${alat.akar}` : 'Alat berkas mati (ATZILUTH_RUANG kosong): Atziluth hanya bercakap.');
 console.log(llm ? `LLM: OpenRouter · model ${MODEL}` : `LLM belum aktif (kurang: ${kurang.join(', ')}). Salin .env.example menjadi .env lalu isi. Perintah ke agen akan ditolak sampai itu beres.`);
 
 // Pertama kali (belum ada perangkat dan belum ada kode berlaku): tampilkan kode pairing.

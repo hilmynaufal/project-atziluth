@@ -38,7 +38,7 @@ Satu aliran peristiwa dari server laptop dipakai oleh semua klien: aplikasi HP, 
 
 | Jenis | `data` | Kapan |
 |---|---|---|
-| `tugas.mulai` | `judul`, `langkahTotal`, `sumber` (`hp`, `jadwal`, `desktop`) | Perintah diterima dan tugas dibuat |
+| `tugas.mulai` | `judul`, `langkahTotal` (0 = belum diketahui), `sumber` (`hp`, `jadwal`, `desktop`) | Perintah diterima dan tugas dibuat |
 | `langkah.mulai` | `idx`, `judul`, `fase` | Agen memulai langkah baru |
 | `alat.panggil` | `panggilId`, `alat`, `ringkas`, `rinci?` | Agen memanggil alat |
 | `alat.hasil` | `panggilId`, `ok`, `ringkas`, `rinci?` | Alat mengembalikan hasil |

@@ -2,7 +2,7 @@
 // bila berubah, jadi kepribadian bisa disunting tanpa menyalakan ulang server.
 import { readFileSync, statSync } from 'node:fs';
 
-export const PERSONA_CADANGAN = 'Kamu adalah Atziluth, asisten pribadi. Jawab ringkas dalam bahasa Indonesia. Kamu belum punya alat, jadi jangan mengaku sudah melakukan sesuatu di laptop.';
+export const PERSONA_CADANGAN = 'Kamu adalah Atziluth, asisten pribadi. Jawab ringkas dalam bahasa Indonesia. Kemampuanmu hanya sebatas alat yang diberikan, jadi jangan mengaku sudah melakukan sesuatu di laptop yang tidak ada alatnya.';
 
 /**
  * @param {string} jalur

@@ -160,3 +160,29 @@ test('perangkat lihat: pesan obrolan tidak pernah sampai ke klien', async (t) =>
   await tunggu(k, (st) => st.keadaan.mode === 'selesai');
   assert.equal(k.ambil().pesan.length, 0);
 });
+
+test('jejak alat tampil di obrolan: panggilan dan hasilnya, termasuk saat dimuat dari riwayat', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buatAlatBerkas } = await import('../../server/src/alat/berkas.js');
+  const dasar = mkdtempSync(join(tmpdir(), 'atz-klien-')); const akar = join(dasar, 'r'); mkdirSync(akar);
+  writeFileSync(join(akar, 'halo.txt'), 'isi');
+  t.after(() => rmSync(dasar, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const llm = llmPalsu((_a, n) => (n === 1
+    ? { teks: '', pemakaian: null, panggilan: [{ id: 'c1', nama: 'baca_berkas', argumenMentah: '{"jalur":"halo.txt"}' }] }
+    : { teks: 'Isinya pendek.', pemakaian: null, panggilan: [] }));
+  const s = await nyalakan(t, { llm, alat: buatAlatBerkas({ akar }) });
+  const { k } = klienUji(t, s);
+  await k.pasangkan(kodeBaru(s), 'HP');
+  await tunggu(k, (st) => st.fase === 'terhubung');
+  await k.kirim('baca halo.txt');
+  await tunggu(k, (st) => st.pesan.length === 4 && st.keadaan.mode === 'selesai');
+  assert.deepEqual(k.ambil().pesan.map((m) => [m.d, m.teks]), [['pengguna', 'baca halo.txt'], ['alat', 'Membaca halo.txt'], ['alat', '→ 3 B dibaca'], ['asisten', 'Isinya pendek.']]);
+
+  const simpan = simpananMemori(); simpan.set('atz.token', daftar(s).token);
+  const { k: k2 } = klienUji(t, s, { simpan });
+  k2.mulai();
+  await tunggu(k2, (st) => st.pesan.length === 4);
+  assert.deepEqual(k2.ambil().pesan.map((m) => m.d), ['pengguna', 'alat', 'alat', 'asisten']);
+});

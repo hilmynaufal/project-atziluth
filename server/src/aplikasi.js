@@ -32,10 +32,12 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {import('./llm.js').KlienLlm | null} [opsi.llm]  klien LLM; null bila belum dikonfigurasi
  * @param {() => string} [opsi.ambilPersona]   pemuat kepribadian
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
+ * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
+ * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {string} [opsi.direktoriApp]         folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -88,7 +90,7 @@ export async function buatAplikasi(opsi = {}) {
     siarkan(p);
   }
 
-  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, batasRiwayat });
+  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, alat, batasLangkah, batasRiwayat });
 
   // Server mati saat tugas berjalan: tidak ada agen yang melanjutkannya, jadi tutup dengan galat
   // supaya semua klien tidak melihat "bekerja" selamanya.
