@@ -125,7 +125,7 @@ test('ringkas panggilan tidak memuat karakter kontrol dan dipotong; definisi ala
   assert.equal(alat.ringkasPanggilan('daftar_folder', {}), 'Melihat folder .');
   assert.ok(alat.ringkasPanggilan('baca_berkas', { jalur: 'a\nb\u0000c'.padEnd(500, 'z') }).length < 100);
   assert.ok(!/[\u0000-\u001f]/.test(alat.ringkasPanggilan('baca_berkas', { jalur: 'a\nb' })));
-  assert.deepEqual(alat.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas']);
+  assert.deepEqual(alat.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas', 'hapus_berkas']);
   assert.equal(alat.ringkasPanggilan('tulis_berkas', { jalur: 'a/b.md' }), 'Menulis a/b.md');
 });
 
@@ -242,5 +242,81 @@ test('tanpa izin tulis (bolehTulis=false): alat tulis tidak ditawarkan dan tidak
   assert.equal(rencana(alat, 'x.md').ok, false);
   assert.equal(existsSync(join(akar, 'x.md')), false);
   const dengan = siapkan(t).alat;
-  assert.deepEqual(dengan.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas']);
+  assert.deepEqual(dengan.definisi.map((d) => d.function.name), ['daftar_folder', 'baca_berkas', 'tulis_berkas', 'hapus_berkas']);
+});
+
+// ---------- Menghapus (dipindah ke .sampah, butuh persetujuan) ----------
+const hapus = (a, jalur) => a.rencana('hapus_berkas', { jalur });
+
+test('hapus: rencana tidak menyentuh disk; terapkan memindahkan ke .sampah, isi utuh', (t) => {
+  const { alat, akar } = siapkan(t);
+  const r = hapus(alat, 'catatan/rapat.md');
+  assert.equal(r.ok, true);
+  assert.equal(r.izin.risiko, 'sedang');
+  assert.equal(r.izin.judul, 'Memindahkan catatan/rapat.md ke sampah?');
+  assert.match(r.izin.rinci, /sampah/);
+  assert.match(r.izin.pratinjau, /putuskan anggaran/);
+  assert.equal(existsSync(join(akar, 'catatan', 'rapat.md')), true, 'masih ada sebelum disetujui');
+  assert.equal(existsSync(join(akar, '.sampah')), false);
+  const h = r.terapkan();
+  assert.equal(h.ok, true);
+  assert.equal(existsSync(join(akar, 'catatan', 'rapat.md')), false);
+  const isi = readdirSync(join(akar, '.sampah'));
+  assert.equal(isi.length, 1);
+  assert.match(isi[0], /^\d{8}-\d{6}-[0-9a-f]{4}-rapat\.md$/);
+  assert.equal(readFileSync(join(akar, '.sampah', isi[0]), 'utf8'), '# Rapat\n- putuskan anggaran');
+});
+
+test('hapus: dua berkas bernama sama tidak saling menimpa di sampah', (t) => {
+  const { alat, akar } = siapkan(t);
+  assert.equal(hapus(alat, 'halo.txt').terapkan().ok, true);
+  writeFileSync(join(akar, 'halo.txt'), 'versi dua');
+  assert.equal(hapus(alat, 'halo.txt').terapkan().ok, true);
+  assert.equal(readdirSync(join(akar, '.sampah')).length, 2);
+});
+
+test('hapus: tolak folder, isi sampah, jalur terlarang, di luar folder, tidak ada, dan argumen aneh', (t) => {
+  const { alat, akar, dasar } = siapkan(t);
+  hapus(alat, 'halo.txt').terapkan();
+  const sampah = readdirSync(join(akar, '.sampah'))[0];
+  for (const j of ['catatan', '.sampah/' + sampah, '.sampah', '.env', 'kunci.pem', '../rahasia.txt', '..\rahasia.txt', 'C:\Windows\win.ini', '/etc/passwd', '', 'tidak-ada.txt', 'catatan/../../rahasia.txt', 'NUL', 'x\u0000y']) {
+    const r = hapus(alat, j);
+    assert.equal(r.ok, false, `harus ditolak: ${JSON.stringify(j)}`);
+  }
+  assert.equal(hapus(alat, 'catatan').hasil.ringkas, 'Bukan berkas');
+  assert.equal(alat.rencana('hapus_berkas', {}).ok, false);
+  assert.equal(alat.rencana('hapus_berkas', null).ok, false);
+  assert.equal(alat.rencana('hapus_berkas', { jalur: 5 }).ok, false);
+  assert.equal(readFileSync(join(dasar, 'rahasia.txt'), 'utf8'), 'DI-LUAR-FOLDER-KERJA');
+  assert.equal(readFileSync(join(akar, '.env'), 'utf8'), 'OPENROUTER_API_KEY=sk-RAHASIA');
+  assert.equal(readdirSync(join(akar, '.sampah')).length, 1, 'isi sampah tidak berubah');
+});
+
+test('hapus: symlink ke luar folder kerja ditolak; berkas bukan teks pratinjaunya kosong tapi tetap bisa dipindah', (t) => {
+  const { alat, akar, dasar } = siapkan(t);
+  try { symlinkSync(join(dasar, 'rahasia.txt'), join(akar, 'tautan.txt')); assert.equal(hapus(alat, 'tautan.txt').ok, false); } catch (e) { if (e?.code !== 'EPERM') throw e; }
+  const r = hapus(alat, 'biner.dat');
+  assert.equal(r.ok, true);
+  assert.equal(r.izin.pratinjau, '(bukan teks atau kosong)');
+});
+
+test('hapus: berkas diganti folder atau dipindah antara rencana dan terapkan: ditolak', (t) => {
+  const { alat, akar } = siapkan(t);
+  const r = hapus(alat, 'halo.txt');
+  rmSync(join(akar, 'halo.txt'));
+  mkdirSync(join(akar, 'halo.txt'));
+  assert.equal(r.terapkan().ok, false);
+  assert.equal(existsSync(join(akar, '.sampah')), false);
+});
+
+test('hapus: jalankan langsung ditolak, dan dimatikan saat bolehTulis=false', (t) => {
+  const { alat, akar } = siapkan(t);
+  assert.equal(alat.jalankan('hapus_berkas', { jalur: 'halo.txt' }).ok, false);
+  assert.equal(existsSync(join(akar, 'halo.txt')), true);
+  assert.equal(alat.perluIzin('hapus_berkas'), true);
+  assert.equal(alat.ringkasPanggilan('hapus_berkas', { jalur: 'a/b.md' }), 'Menghapus a/b.md');
+  const baca = siapkan(t, { bolehTulis: false });
+  assert.equal(baca.alat.perluIzin('hapus_berkas'), false);
+  assert.equal(baca.alat.rencana('hapus_berkas', { jalur: 'halo.txt' }).ok, false);
+  assert.ok(!baca.alat.definisi.some((d) => d.function.name === 'hapus_berkas'));
 });

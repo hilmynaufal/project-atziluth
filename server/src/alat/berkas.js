@@ -11,8 +11,10 @@
 //     terjadi setelah pengguna menyetujui. Saat menulis, semua pemeriksaan diulang dan harus memberi
 //     hasil yang sama dengan saat rencana disusun (berkas baru ditulis dengan flag `wx`, penimpaan
 //     lewat berkas sementara lalu rename). Berkas yang bisa dijalankan Windows (.exe, .bat, .ps1, ...) ditolak.
+//  6. Menghapus (`hapus_berkas`) juga lewat persetujuan dan tidak pernah permanen: satu berkas biasa
+//     dipindah ke `.sampah/` di dalam folder kerja. Isi `.sampah` sendiri tidak bisa dihapus.
 // Pesan galat ke model sengaja generik: tidak membocorkan jalur nyata atau ada-tidaknya berkas di luar.
-import { closeSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 
@@ -21,6 +23,7 @@ import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 const NAMA_DILARANG = /^(\.env(\..*)?|\.git|\.ssh|\.aws|\.npmrc|\.netrc|id_(rsa|dsa|ecdsa|ed25519)(\..*)?|.*\.(pem|key|pfx|p12|kdbx|db|db-wal|db-shm|sqlite3?)|credentials(\..*)?)$/i;
 const EKSTENSI_DILARANG_TULIS = /.(exe|dll|bat|cmd|com|ps1|psm1|vbs|vbe|wsf|hta|lnk|msi|scr|reg|jar|url)$/i;
 const BATAS_PRATINJAU = 3000;
+const NAMA_SAMPAH = '.sampah';
 const NAMA_PERANGKAT_WINDOWS = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
 
 export const DEFINISI_TULIS = {
@@ -29,6 +32,15 @@ export const DEFINISI_TULIS = {
     name: 'tulis_berkas',
     description: 'Membuat atau menimpa satu berkas teks di dalam folder kerja. SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak.',
     parameters: { type: 'object', properties: { jalur: { type: 'string', description: 'Jalur relatif berkas, mis. "catatan/baru.md".' }, isi: { type: 'string', description: 'Isi lengkap berkas (teks).' } }, required: ['jalur', 'isi'], additionalProperties: false },
+  },
+};
+
+export const DEFINISI_HAPUS = {
+  type: 'function',
+  function: {
+    name: 'hapus_berkas',
+    description: 'Memindahkan satu berkas ke folder ".sampah" di dalam folder kerja (bisa dipulihkan pengguna; bukan hapus permanen). SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak. Tidak untuk folder.',
+    parameters: { type: 'object', properties: { jalur: { type: 'string', description: 'Jalur relatif berkas, mis. "catatan/lama.md".' } }, required: ['jalur'], additionalProperties: false },
   },
 };
 
@@ -212,6 +224,44 @@ export function buatAlatBerkas({ akar, maksBytes = 32_768, maksEntri = 200, maks
   }
 
   /**
+   * Menyusun rencana pemindahan ke sampah (tidak menyentuh disk selain membaca).
+   * @param {unknown} argumen
+   * @returns {{ ok: false, hasil: HasilAlat } | { ok: true, nyata: string, rel: string, ukuran: number, kepala: string }}
+   */
+  function susunRencanaHapus(argumen) {
+    const p = selesaikan(/** @type {any} */ (argumen)?.jalur);
+    if (!p || p.rel === '') return { ok: false, hasil: ditolak };
+    const bagian = p.rel.split(sep);
+    if (bagian[0].toLowerCase() === NAMA_SAMPAH) return { ok: false, hasil: { ok: false, teks: 'Isi folder sampah tidak bisa dihapus.', ringkas: 'Sudah di sampah' } };
+    let st; try { st = lstatSync(p.nyata); } catch { return { ok: false, hasil: ditolak }; }
+    if (!st.isFile()) return { ok: false, hasil: { ok: false, teks: 'Hanya berkas yang bisa dihapus, bukan folder.', ringkas: 'Bukan berkas' } };
+    let kepala = '';
+    let fd;
+    try {
+      fd = openSync(p.nyata, 'r');
+      const buf = Buffer.alloc(Math.min(st.size, 1000));
+      readSync(fd, buf, 0, buf.length, 0);
+      if (!buf.includes(0)) kepala = buf.toString('utf8');
+    } catch { return { ok: false, hasil: ditolak }; } finally { if (fd !== undefined) try { closeSync(fd); } catch { /* sudah tertutup */ } }
+    return { ok: true, nyata: p.nyata, rel: p.rel, ukuran: st.size, kepala };
+  }
+
+  function hapusSesuaiRencana(/** @type {any} */ rencana, /** @type {unknown} */ argumen) {
+    const ulang = susunRencanaHapus(argumen);
+    if (!ulang.ok || ulang.nyata !== rencana.nyata) return { ok: false, teks: 'Keadaan berkas berubah sejak diminta; ulangi permintaannya.', ringkas: 'Keadaan berubah' };
+    try {
+      const sampah = join(akarNyata, NAMA_SAMPAH);
+      mkdirSync(sampah, { recursive: true });
+      const dalam = relative(akarNyata, realpathSync.native(sampah));
+      if (dalam !== NAMA_SAMPAH) return { ok: false, teks: 'Tidak diizinkan.', ringkas: 'Tidak diizinkan' };
+      const stempel = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
+      const tujuan = join(sampah, `${stempel}-${randomBytes(2).toString('hex')}-${rencana.nyata.split(sep).pop()}`);
+      renameSync(rencana.nyata, tujuan);
+      return { ok: true, teks: `Berkas dipindah ke sampah: ${tampil(rencana.rel)}. Pengguna bisa memulihkannya dari folder ${NAMA_SAMPAH}.`, ringkas: 'dipindah ke sampah' };
+    } catch { return { ok: false, teks: 'Gagal memindahkan berkas.', ringkas: 'Gagal memindahkan' }; }
+  }
+
+  /**
    * Kalimat untuk jejak ("Membaca catatan/rapat.md"). Tidak pernah memuat isi berkas.
    * @param {string} nama @param {unknown} argumen
    */
@@ -219,14 +269,15 @@ export function buatAlatBerkas({ akar, maksBytes = 32_768, maksEntri = 200, maks
     const mentah = /** @type {any} */ (argumen)?.jalur;
     const rel = typeof mentah === 'string' ? mentah.replace(/[\u0000-\u001f]/g, '').slice(0, 80) : '';
     if (nama === 'tulis_berkas') return `Menulis ${rel || '(tanpa jalur)'}`;
+    if (nama === 'hapus_berkas') return `Menghapus ${rel || '(tanpa jalur)'}`;
     return nama === 'baca_berkas' ? `Membaca ${rel || '(tanpa jalur)'}` : `Melihat folder ${rel || '.'}`;
   }
 
   return {
     akar: akarNyata,
-    definisi: bolehTulis ? [...DEFINISI_ALAT, DEFINISI_TULIS] : DEFINISI_ALAT,
+    definisi: bolehTulis ? [...DEFINISI_ALAT, DEFINISI_TULIS, DEFINISI_HAPUS] : DEFINISI_ALAT,
     /** Alat yang tidak boleh jalan tanpa persetujuan pengguna. */
-    perluIzin: (/** @type {string} */ nama) => bolehTulis && nama === 'tulis_berkas',
+    perluIzin: (/** @type {string} */ nama) => bolehTulis && (nama === 'tulis_berkas' || nama === 'hapus_berkas'),
     /**
      * Untuk alat yang butuh izin: menyusun apa yang akan diminta ke pengguna, tanpa menulis apa pun.
      * `terapkan()` baru menulis, dan hanya boleh dipanggil setelah pengguna menyetujui.
@@ -234,6 +285,16 @@ export function buatAlatBerkas({ akar, maksBytes = 32_768, maksEntri = 200, maks
      * @returns {{ ok: false, hasil: HasilAlat } | { ok: true, izin: { risiko: 'sedang' | 'tinggi', judul: string, rinci: string, pratinjau: string }, terapkan: () => HasilAlat }}
      */
     rencana(nama, argumen) {
+      if (bolehTulis && nama === 'hapus_berkas') {
+        const h = susunRencanaHapus(argumen);
+        if (!h.ok) return h;
+        const nm = tampil(h.rel);
+        return {
+          ok: true,
+          izin: { risiko: 'sedang', judul: `Memindahkan ${nm} ke sampah?`, rinci: `${nm} · ${kb(h.ukuran)} · dipindah ke ${NAMA_SAMPAH}/, bisa dipulihkan`, pratinjau: h.kepala ? h.kepala + (h.ukuran > 1000 ? '\n… (awal berkas)' : '') : '(bukan teks atau kosong)' },
+          terapkan: () => hapusSesuaiRencana(h, argumen),
+        };
+      }
       if (!bolehTulis || nama !== 'tulis_berkas') return { ok: false, hasil: { ok: false, teks: 'Alat tidak dikenal.', ringkas: 'Alat tidak dikenal' } };
       const r = susunRencana(argumen);
       if (!r.ok) return r;
@@ -257,7 +318,7 @@ export function buatAlatBerkas({ akar, maksBytes = 32_768, maksEntri = 200, maks
       try {
         if (nama === 'daftar_folder') return daftarFolder(argumen);
         if (nama === 'baca_berkas') return bacaBerkas(argumen);
-        if (nama === 'tulis_berkas') return { ok: false, teks: 'Menulis berkas membutuhkan persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
+        if (nama === 'tulis_berkas' || nama === 'hapus_berkas') return { ok: false, teks: 'Alat ini membutuhkan persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
         return { ok: false, teks: 'Alat tidak dikenal.', ringkas: 'Alat tidak dikenal' };
       } catch { return { ok: false, teks: 'Alat gagal dijalankan.', ringkas: 'Alat gagal' }; }
     },

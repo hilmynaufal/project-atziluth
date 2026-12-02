@@ -164,3 +164,25 @@ test('jalur terlarang: tidak ada izin diminta, model langsung ditolak', async (t
   assert.equal(existsSync(join(akar, '.env')), false);
   assert.equal(llm.panggilan[1].pesan.at(-1).content, 'Tidak diizinkan atau tidak ditemukan.');
 });
+
+test('hapus berkas: izin diminta, berkas pindah ke .sampah hanya setelah disetujui; ditolak tidak berubah', async (t) => {
+  const { akar, alat } = ruang(t);
+  const hapusIni = () => minta(['hapus_berkas', { jalur: 'lama.txt' }, 'h1']);
+  const s = await nyalakan(t, { llm: llmPalsu((_a, n) => (n % 2 === 1 ? hapusIni() : jawab('selesai'))), alat });
+  const { token } = daftar(s);
+  await mulai(s, token);
+  await menungguIzin(s);
+  assert.match(s.keadaan().izin[0].judul, /Memindahkan lama\.txt ke sampah/);
+  assert.equal(existsSync(join(akar, 'lama.txt')), true);
+  await putus(s, token, s.keadaan().izin[0].izinId, 'tidak');
+  await berakhir(s);
+  assert.equal(existsSync(join(akar, 'lama.txt')), true, 'ditolak: tidak berubah');
+  assert.equal(existsSync(join(akar, '.sampah')), false);
+
+  await mulai(s, token);
+  await tungguSampai(() => s.keadaan().izin.length === 1, 3000, 'izin kedua tidak diminta');
+  await putus(s, token, s.keadaan().izin[0].izinId, 'ya');
+  await tungguSampai(() => s.keadaan().mode === 'selesai' && s.keadaan().izin.length === 0, 3000, 'tugas kedua tidak selesai');
+  assert.equal(existsSync(join(akar, 'lama.txt')), false);
+  assert.equal(existsSync(join(akar, '.sampah')), true);
+});

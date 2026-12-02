@@ -178,3 +178,10 @@ Data (perangkat, riwayat obrolan) ada di `data/atziluth.db`. Untuk mengulang dar
 3. Tutup aplikasi (atau kunci layar), lalu dari tab lain/HP lain minta Atziluth menulis berkas. HP harus menerima "Atziluth menunggu persetujuanmu"; mengetuknya membuka layar Izin.
 
 Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke layanan push. Bila tidak ada notifikasi: cek status di kartu (Diblokir = ubah izin situs di peramban), dan konsol server (baris "Push gagal ...").
+
+## G. Menghapus berkas (dipindah ke sampah)
+
+1. Mulai ulang server. Di tab Perintah: "Hapus catatan/rapat.md."
+2. Tab Izin menampilkan "Memindahkan catatan/rapat.md ke sampah?" dengan awal isi berkas. **Setujui** memindahkannya ke `ruang-atziluth/.sampah/` dengan stempel waktu di depan namanya; **Tolak** tidak mengubah apa pun.
+3. Memulihkan: pindahkan berkas dari `.sampah` ke tempat semula lewat File Explorer. Tidak ada hapus permanen lewat Atziluth, dan isi `.sampah` tidak bisa dihapus lagi olehnya.
+4. Coba juga yang harus ditolak: menghapus folder, `.env`, atau berkas di dalam `.sampah`.

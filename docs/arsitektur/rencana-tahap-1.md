@@ -156,3 +156,12 @@ Saat `izin.minta` dicatat, server mengirim Web Push ke semua perangkat **kendali
 - **Privasi:** muatan generik ("Atziluth menunggu persetujuanmu", "Ketuk untuk meninjau permintaan.") tanpa nama berkas atau isi tulisan, karena layar kunci bisa dilihat orang lain. Muatan dienkripsi untuk perangkat pelanggan; layanan push (Google/Apple/Mozilla) hanya mengetahui adanya pesan untuk endpoint itu. Konsekuensinya laptop harus bisa keluar ke layanan push. Subjek VAPID bawaan `mailto:atziluth@example.com`, ganti lewat `ATZILUTH_PUSH_KONTAK` bila ditolak.
 - **PWA:** `sw.js` menangani `push` dan `notificationclick` (membuka layar Izin); `app/src/dorong.js` mengurus izin notifikasi dan langganan; kartu "Notifikasi izin" (Aktifkan/Matikan) di Rumah. Di iPhone, notifikasi hanya jalan bila aplikasi dipasang ke layar utama.
 - **Uji:** 5 uji server (kunci, pengiriman generik, batal, perangkat dicabut, 410) dan 5 uji klien; total 185. Pengiriman nyata ke layanan push belum diuji.
+
+## Tugas ketiga: menghapus berkas ke sampah (selesai dan terverifikasi dari HP, 2026-12-03)
+
+Alat `hapus_berkas {jalur}` memindahkan **satu berkas** ke `.sampah/` di dalam folder kerja. Tidak pernah hapus permanen: pengguna memulihkan sendiri dengan memindahkan berkas keluar dari `.sampah`.
+
+- **Alur:** sama dengan menulis: `rencana()` (tanpa menyentuh disk) → `izin.minta` → hanya `ya` yang memanggil `terapkan()`, yang mengulang semua pemeriksaan dan menolak bila keadaan berubah. Tidak ada perubahan di kontrak, server REST, maupun PWA: judul ("Memindahkan catatan/rapat.md ke sampah?"), rinci, dan pratinjau (1000 karakter pertama bila teks) memakai bentuk izin yang sudah ada. Risiko `sedang`.
+- **Batas:** hanya berkas biasa (bukan folder, bukan symlink ke luar), aturan jalur dan denylist sama dengan alat lain (`.env`, kunci, dll. tidak bisa disentuh), isi `.sampah` sendiri tidak bisa dihapus lagi, nama di sampah diberi stempel waktu dan penanda acak supaya tidak saling menimpa. `ATZILUTH_TULIS=tidak` mematikannya bersama alat tulis.
+- **Uji:** 6 uji alat (rencana tanpa efek, tabrakan nama, serangan jalur, symlink, TOCTOU, jalankan langsung) dan 1 uji alur izin penuh (ditolak tidak berubah, disetujui pindah); total 192 lulus.
+- **Terverifikasi:** pengguna mencoba dari HP dengan model asli (2026-12-03). **Sengaja belum ada:** menghapus folder, memulihkan lewat Atziluth, mengosongkan sampah.
