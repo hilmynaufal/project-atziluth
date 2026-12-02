@@ -17,14 +17,19 @@ function useDetak(ms = 450) {
   return n;
 }
 
-function Maskot({ pose, bingkai, kelas }) {
+/** Asisten yang sudah ada. Yetzirah dan Assiah menyusul. */
+export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti']];
+const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
+const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
+
+function Maskot({ id = 'atz', pose, bingkai, kelas }) {
   const ref = useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const gerak = !kurangGerak();
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
-    lukisKeCanvas(cv.getContext('2d'), gambarMaskot('atz', pose, gerak ? bingkai % 2 : 0, gerak && bingkai % 7 === 6));
-  }, [pose, gerak ? bingkai % 2 : 0]);
-  return html`<canvas ref=${ref} class=${kelas} width="32" height="32" role="img" aria-label=${'Maskot Atziluth, ' + pose}></canvas>`;
+    lukisKeCanvas(cv.getContext('2d'), gambarMaskot(/** @type {any} */ (id), pose, gerak ? bingkai % 2 : 0, gerak && bingkai % 7 === 6));
+  }, [id, pose, gerak ? bingkai % 2 : 0]);
+  return html`<canvas ref=${ref} class=${kelas} width="32" height="32" role="img" aria-label=${'Maskot ' + namaDari(id) + ', ' + pose}></canvas>`;
 }
 
 const TEKS_MODE = { siaga: 'siaga', jalan: 'sedang bekerja', izin: 'menunggu persetujuan', selesai: 'selesai', galat: 'ada kendala', berhenti: 'siaga' };
@@ -36,9 +41,9 @@ function Pil({ fase }) {
   return html`<span class="pil" role="status"><i class=${warna}></i>${TEKS_FASE[fase]}</span>`;
 }
 
-function Kepala({ fase, judul }) {
+function Kepala({ fase, judul, id = 'atz' }) {
   return html`<div class="kepala">
-    <span class="chip"><span class="ava"><${Maskot} pose="diam" bingkai=${0} kelas="kecil" /></span>${judul ?? 'Atziluth'}</span>
+    <span class="chip"><span class="ava"><${Maskot} id=${id} pose="diam" bingkai=${0} kelas="kecil" /></span>${judul ?? namaDari(id)}</span>
     <span class="isi"></span><${Pil} fase=${fase} />
   </div>`;
 }
@@ -99,7 +104,7 @@ function Notifikasi({ klien }) {
   </div>`;
 }
 
-export function Rumah({ klien, status, pindah }) {
+export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
   const bingkai = useDetak();
   const sekarang = Date.now();
   const { keadaan, fase, pesan } = status;
@@ -110,16 +115,17 @@ export function Rumah({ klien, status, pindah }) {
   const sistem = keadaan.sistem;
   const terakhir = pesan.filter((m) => m.d === 'pengguna' || m.d === 'asisten').slice(-2);
   const jejak = keadaan.jejak.at(-1);
+  const idTampil = (bekerja ? keadaan.tugas?.asisten : null) ?? aktif;
   const gelembung = fase !== 'terhubung' ? 'Menunggu laptop…' : bekerja ? (langkah?.judul ?? 'Bekerja…') : mode === 'selesai' ? 'Selesai.' : mode === 'galat' ? 'Ada kendala.' : 'Siap membantu.';
 
   return html`<main class="layar">
-    <${Kepala} fase=${fase} />
+    <${Kepala} fase=${fase} id=${idTampil} />
     ${fase === 'terputus' || fase === 'menyambung' ? html`<div class="banner" role="alert"><span>${fase === 'terputus' ? 'Laptop tidak terjangkau. Mencoba menyambung ulang…' : 'Menyambung ke laptop…'}</span>
       ${fase === 'terputus' ? html`<button onClick=${() => klien.cobaLagi()}>Coba lagi</button>` : null}</div>` : null}
     <section class="stage" aria-label="Status asisten">
       <div class="gel" aria-live="polite">${gelembung}</div>
-      <${Maskot} pose=${pose} bingkai=${bingkai} kelas="besar bob" />
-      <p class="ket"><b>Atziluth</b> · ${fase === 'terhubung' ? TEKS_MODE[mode] : 'tidak terhubung'}</p>
+      <${Maskot} id=${idTampil} pose=${pose} bingkai=${bingkai} kelas="besar bob" />
+      <p class="ket"><b>${namaDari(idTampil)}</b> · ${fase === 'terhubung' ? TEKS_MODE[mode] : 'tidak terhubung'}</p>
     </section>
     ${keadaan.izin.length ? html`<div class="banner izin-banner" role="alert"><span>${keadaan.izin.length} permintaan menunggu persetujuanmu</span><button onClick=${() => pindah('izin')}>Buka ›</button></div>` : null}
     ${bekerja && keadaan.tugas ? html`<section class="kartu tugas">
@@ -132,7 +138,7 @@ export function Rumah({ klien, status, pindah }) {
     </section>
     <h3 class="sub">Terakhir <button class="tautan" onClick=${() => pindah('perintah')}>buka obrolan ›</button></h3>
     ${terakhir.length ? html`<div class="daftar">${terakhir.map((m) => html`<button key=${m.seq} class="baris" onClick=${() => pindah('perintah')}>
-      <span class="kecil-tag">${m.d === 'pengguna' ? 'Kamu' : 'Atziluth'} · ${jam(m.t)}</span><span class="potong">${m.teks}</span></button>`)}</div>`
+      <span class="kecil-tag">${m.d === 'pengguna' ? `Kamu → ${namaDari(m.a)}` : namaDari(m.a)} · ${jam(m.t)}</span><span class="potong">${m.teks}</span></button>`)}</div>`
       : html`<p class="redup kosong">Belum ada percakapan. Mulai dari tab Perintah.</p>`}
     <h3 class="sub">Perangkat ini</h3>
     <section class="kartu perangkat">
@@ -146,8 +152,9 @@ export function Rumah({ klien, status, pindah }) {
   </main>`;
 }
 
-export function Perintah({ klien, status, pindah }) {
-  const { keadaan, fase, pesan } = status;
+export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () => {} }) {
+  const { keadaan, fase } = status;
+  const pesan = status.pesan.filter((m) => m.a === aktif);
   const [teks, setTeks] = useState('');
   const [galat, setGalat] = useState(/** @type {string | null} */ (null));
   const [kirimSibuk, setKirimSibuk] = useState(false);
@@ -155,6 +162,9 @@ export function Perintah({ klien, status, pindah }) {
   const bingkai = useDetak();
   const mode = modeTampil(keadaan, Date.now());
   const bekerja = mode === 'jalan' || mode === 'izin';
+  const bekerjaDi = keadaan.tugas?.asisten ?? 'atz';
+  const bekerjaDiSini = bekerja && bekerjaDi === aktif;
+  const bekerjaLain = bekerja && !bekerjaDiSini;
 
   useEffect(() => { bawah.current?.scrollIntoView({ block: 'end' }); }, [pesan.length, bekerja]);
 
@@ -163,27 +173,29 @@ export function Perintah({ klien, status, pindah }) {
     const isi = teks.trim();
     if (!isi || kirimSibuk || bekerja || fase !== 'terhubung') return;
     setKirimSibuk(true); setGalat(null);
-    const r = await klien.kirim(isi);
+    const r = await klien.kirim(isi, aktif);
     setKirimSibuk(false);
     if (r.ok) setTeks(''); else setGalat(r.galat);
   }
 
   return html`<main class="layar chat-layar">
-    <${Kepala} fase=${fase} />
+    <${Kepala} fase=${fase} id=${aktif} />
+    <${Pemilih} aktif=${aktif} setAktif=${setAktif} />
     <div class="chat" aria-live="polite">
-      ${pesan.length === 0 && !bekerja ? html`<p class="redup kosong">Tulis sesuatu untuk Atziluth. Balasan muncul di sini.</p>` : null}
+      ${pesan.length === 0 && !bekerja ? html`<p class="redup kosong">Tulis sesuatu untuk ${namaDari(aktif)}. Balasan muncul di sini.</p>` : null}
       ${pesan.map((m) => m.d === 'asisten'
-        ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as">${m.teks}<time>${jam(m.t)}</time></div></div>`
+        ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} id=${m.a} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as">${m.teks}<time>${jam(m.t)}</time></div></div>`
         : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
-      ${bekerja ? html`<div class="asisten-baris"><span class="ava"><${Maskot} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label="Atziluth sedang menyusun jawaban"><i></i><i></i><i></i></div></div>` : null}
+      ${bekerjaDiSini ? html`<div class="asisten-baris"><span class="ava"><${Maskot} id=${aktif} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label=${namaDari(aktif) + ' sedang menyusun jawaban'}><i></i><i></i><i></i></div></div>` : null}
       ${keadaan.izin.length ? html`<div class="catatan izin-tunggu" role="status"><b>Menunggu persetujuanmu</b><span>${keadaan.izin[0].judul}</span><button onClick=${() => pindah?.('izin')}>Tinjau ›</button></div>` : null}
-      ${bekerja && keadaan.jejak.length && keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase === 'membaca' ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
+      ${bekerjaLain ? html`<div class="catatan" role="status">${namaDari(bekerjaDi)} sedang bekerja. Tunggu sampai selesai atau hentikan dulu.</div>` : null}
+      ${bekerjaDiSini && keadaan.jejak.length && keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase === 'membaca' ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
       <div ref=${bawah}></div>
     </div>
     ${galat ? html`<p class="galat bar-galat" role="alert">${galat}</p>` : null}
     <form class="ketik" onSubmit=${kirim}>
-      <textarea rows="1" value=${teks} placeholder=${fase === 'terhubung' ? 'Ketik perintah…' : 'Menunggu laptop…'} maxlength="4000" aria-label="Pesan untuk Atziluth"
+      <textarea rows="1" value=${teks} placeholder=${fase === 'terhubung' ? `Ketik perintah untuk ${namaDari(aktif)}…` : 'Menunggu laptop…'} maxlength="4000" aria-label=${'Pesan untuk ' + namaDari(aktif)}
         disabled=${fase !== 'terhubung'} onInput=${(/** @type {any} */ e) => setTeks(e.currentTarget.value)}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) kirim(e); }}></textarea>
       ${bekerja
@@ -226,12 +238,17 @@ export function Izin({ klien, status }) {
   const bingkai = useDetak();
   const daftar = keadaan.izin;
   return html`<main class="layar">
-    <${Kepala} fase=${fase} judul="Persetujuan" />
+    <${Kepala} fase=${fase} judul="Persetujuan" id=${keadaan.tugas?.asisten ?? 'atz'} />
     ${daftar.length === 0
       ? html`<section class="stage"><${Maskot} pose=${fase === 'terhubung' ? 'diam' : 'menunggu'} bingkai=${bingkai} kelas="besar bob" /><p class="ket">Tidak ada yang menunggu persetujuanmu.</p></section>`
-      : html`<p class="redup">Atziluth berhenti sampai kamu menjawab. Periksa isinya sebelum menyetujui; isi berkas yang pernah dibaca bisa memuat instruksi yang menyesatkan.</p>
+      : html`<p class="redup">${namaDari(keadaan.tugas?.asisten)} berhenti sampai kamu menjawab. Periksa isinya sebelum menyetujui; isi berkas atau halaman web yang pernah dibaca bisa memuat instruksi yang menyesatkan.</p>
         ${daftar.map((z) => html`<${KartuIzin} key=${z.izinId} klien=${klien} izin=${z} bolehPutus=${status.perangkat?.lingkup !== 'lihat' && fase === 'terhubung'} />`)}`}
   </main>`;
+}
+
+function Pemilih({ aktif, setAktif }) {
+  return html`<div class="pemilih" role="tablist" aria-label="Pilih asisten">${ASISTEN_ADA.map(([id, nama, peran]) =>
+    html`<button key=${id} role="tab" aria-selected=${aktif === id} onClick=${() => setAktif(id)}><span class="ava"><${Maskot} id=${id} pose="diam" bingkai=${0} kelas="kecil" /></span><b>${nama}</b><small>${peran}</small></button>`)}</div>`;
 }
 
 export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
@@ -242,6 +259,8 @@ export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
 
 export function App({ klien }) {
   const [status, setStatus] = useState(klien.ambil());
+  const [aktif, setAktifState] = useState(() => { const s = globalThis.localStorage?.getItem('atz.asisten'); return ASISTEN_ADA.some(([id]) => id === s) ? /** @type {string} */ (s) : 'atz'; });
+  const setAktif = (/** @type {string} */ id) => { setAktifState(id); try { globalThis.localStorage?.setItem('atz.asisten', id); } catch { /* penyimpanan penuh atau diblokir */ } };
   const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin' })[globalThis.location.hash] ?? 'rumah');
   useEffect(() => klien.langganan(setStatus), [klien]);
   useEffect(() => {
@@ -262,9 +281,9 @@ export function App({ klien }) {
 
   if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
   return html`<div class="app">
-    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} />`
+    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
       : layar === 'izin' ? html`<${Izin} klien=${klien} status=${status} />`
-      : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} />`}
+      : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} />`}
     <${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />
   </div>`;
 }

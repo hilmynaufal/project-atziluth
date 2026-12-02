@@ -5,7 +5,7 @@
 /**
  * @typedef {{ v: number, seq?: number, t: string, asisten?: string, tugas?: string, jenis: string, data?: any }} Peristiwa
  * @typedef {{ judul: string, fase: string }} Langkah
- * @typedef {{ id: string, judul: string, langkahTotal: number, idx: number, langkah: Langkah[] }} Tugas
+ * @typedef {{ id: string, asisten?: string, judul: string, langkahTotal: number, idx: number, langkah: Langkah[] }} Tugas
  * @typedef {{ izinId: string, risiko: string, judul: string, rinci?: string, pratinjau?: string, kedaluwarsa?: string }} Izin
  * @typedef {{ panggilId: string, alat: string, ringkas?: string, ok?: boolean, hasil?: string }} Jejak
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
@@ -50,7 +50,7 @@ export function terapkan(keadaan, p) {
     case 'tugas.mulai':
       if (!p.tugas) return k;                                  // peristiwa tanpa ID tugas: tak sah, abaikan
       return { ...k, mode: 'jalan', izin: [], jejak: [], selesaiT: null, gagalT: null,
-        tugas: { id: p.tugas, judul: d.judul, langkahTotal: d.langkahTotal, idx: -1, langkah: [] } };
+        tugas: { id: p.tugas, ...(p.asisten ? { asisten: p.asisten } : {}), judul: d.judul, langkahTotal: d.langkahTotal, idx: -1, langkah: [] } };
     case 'langkah.mulai': {
       if (!k.tugas || k.tugas.id !== p.tugas) return k;
       const langkah = k.tugas.langkah.slice(); langkah[d.idx] = { judul: d.judul, fase: d.fase };

@@ -185,3 +185,13 @@ Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke laya
 2. Tab Izin menampilkan "Memindahkan catatan/rapat.md ke sampah?" dengan awal isi berkas. **Setujui** memindahkannya ke `ruang-atziluth/.sampah/` dengan stempel waktu di depan namanya; **Tolak** tidak mengubah apa pun.
 3. Memulihkan: pindahkan berkas dari `.sampah` ke tempat semula lewat File Explorer. Tidak ada hapus permanen lewat Atziluth, dan isi `.sampah` tidak bisa dihapus lagi olehnya.
 4. Coba juga yang harus ditolak: menghapus folder, `.env`, atau berkas di dalam `.sampah`.
+
+## H. Beriah (peneliti)
+
+1. Daftar di https://brave.com/search/api/ (ada paket gratis), buat kunci, lalu isi `BRAVE_API_KEY=...` di `.env`. Tanpa kunci, Beriah tetap jalan tetapi tidak bisa mencari (hanya membaca alamat yang Anda berikan dan menyetujuinya).
+2. `npm run bangun`, mulai ulang server. Konsol menulis "Beriah (peneliti) aktif ..." beserta folder risetnya (`ruang-atziluth/riset`).
+3. Di tab Perintah, pilih **Beriah**. Coba: "Cari perbedaan bintang neutron dan lubang hitam, baca dua sumber, ringkas dengan daftar sumber." Yang terlihat: "Mencari di web", "Membaca halaman web", lalu ringkasan dengan sumber. Lanjutkan: "Simpan ringkasan itu sebagai bintang-neutron.md" lalu setujui di tab Izin; berkas jatuh di `riset/`.
+4. Coba yang harus meminta izin: "Baca https://example.org/halaman-apa-saja" (alamat yang tidak muncul di hasil pencarian). Tab Izin menampilkan "Membuka example.org?" dengan alamat lengkap; baca alamatnya sebelum menyetujui.
+5. Hanya satu asisten bekerja pada satu waktu. Saat Beriah bekerja, tab Atziluth menampilkan catatan dan menunggu.
+
+**Privasi:** kueri pencarian dikirim ke Brave, dan kueri serta isi halaman yang dibaca ikut dikirim ke OpenRouter. Jangan memintanya mencari data pribadi Anda. Halaman web bisa memuat instruksi tersembunyi; pelindung utamanya adalah izin untuk alamat asing dan izin menulis.

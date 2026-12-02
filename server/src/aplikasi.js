@@ -34,6 +34,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {() => string} [opsi.ambilPersona]   pemuat kepribadian
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
+ * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
  * @param {import('./dorong.js').PengirimPush} [opsi.kirimPush]  pengirim Web Push (diganti saat uji)
@@ -41,7 +42,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -98,12 +99,33 @@ export async function buatAplikasi(opsi = {}) {
     siarkan(p);
   }
 
-  const agen = buatAgen({ catat, penyimpanan, llm, ambilPersona, alat, batasLangkah, batasRiwayat, masaIzinMs });
+  /** Satu agen per asisten. Hanya SATU tugas yang boleh berjalan di seluruh sistem (keadaan bersama hanya punya satu tugas aktif). */
+  const baseAgen = { catat, penyimpanan, llm, batasLangkah, batasRiwayat, masaIzinMs };
+  /** @type {Record<string, ReturnType<typeof buatAgen>>} */
+  const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat, asisten: 'atz' }) };
+  if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
+  const semuaAgen = () => Object.values(agenPer);
+  const agen = {
+    /** @param {string} teks @param {string} [asisten] */
+    mulai(teks, asisten = 'atz') {
+      const a = agenPer[asisten];
+      if (!a) throw new GalatAgen('belum_dikonfigurasi', 'Asisten itu belum tersedia.');
+      if (semuaAgen().some((x) => x.sedangBerjalan())) throw new GalatAgen('sibuk', 'Masih ada tugas yang berjalan.');
+      return a.mulai(teks);
+    },
+    /** @param {string} oleh @param {string} [id] */
+    hentikan: (oleh, id) => semuaAgen().some((a) => a.hentikan(oleh, id)),
+    /** @param {string} izinId @param {'ya' | 'tidak'} keputusan @param {'hp' | 'desktop'} dari */
+    putuskanIzin: (izinId, keputusan, dari) => semuaAgen().some((a) => a.putuskanIzin(izinId, keputusan, dari)),
+    tutup: () => { for (const a of semuaAgen()) a.tutup(); },
+    sedangBerjalan: () => semuaAgen().map((a) => a.sedangBerjalan()).find(Boolean) ?? null,
+    asisten: () => Object.keys(agenPer),
+  };
 
   // Server mati saat tugas berjalan: tidak ada agen yang melanjutkannya, jadi tutup dengan galat
   // supaya semua klien tidak melihat "bekerja" selamanya.
   if (keadaan.tugas && (keadaan.mode === 'jalan' || keadaan.mode === 'izin')) {
-    catat({ asisten: 'atz', tugas: keadaan.tugas.id, jenis: 'tugas.gagal', data: { kode: 'tak_terduga', pesan: 'Server dimulai ulang saat tugas berjalan.' } });
+    catat({ asisten: keadaan.tugas.asisten ?? 'atz', tugas: keadaan.tugas.id, jenis: 'tugas.gagal', data: { kode: 'tak_terduga', pesan: 'Server dimulai ulang saat tugas berjalan.' } });
   }
 
   function putusPerangkat(/** @type {string} */ id) {
@@ -178,10 +200,10 @@ export async function buatAplikasi(opsi = {}) {
   // ---- Perintah ke agen (butuh lingkup kendali) ----
 
   app.post('/perintah', { preHandler: wajib('kendali') }, async (req, reply) => {
-    const b = z.object({ teks: z.string().trim().min(1).max(4000) }).safeParse(req.body);
+    const b = z.object({ teks: z.string().trim().min(1).max(4000), asisten: z.enum(['atz', 'ber', 'yet', 'ass']).optional() }).safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'teks wajib diisi (maksimal 4000 karakter)' });
     try {
-      const { tugas } = agen.mulai(b.data.teks);
+      const { tugas } = agen.mulai(b.data.teks, b.data.asisten);
       return reply.code(202).send({ tugas });
     } catch (e) {
       if (e instanceof GalatAgen) return reply.code(e.kode === 'sibuk' ? 409 : 503).send({ galat: e.message });

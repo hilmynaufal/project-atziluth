@@ -5,7 +5,8 @@ import { buatAplikasi } from './aplikasi.js';
 import { buatKlienOpenRouter } from './llm.js';
 import { buatPemuatPersona } from './persona.js';
 import { buatAlatBerkas } from './alat/berkas.js';
-import { ASAL_DIIZINKAN, BERKAS_DB, BOLEH_TULIS, PUSH_KONTAK, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA } from './konfigurasi.js';
+import { buatBeriah } from './beriah.js';
+import { ASAL_DIIZINKAN, BERKAS_DB, BERKAS_PERSONA_BERIAH, BOLEH_TULIS, BRAVE_API_KEY, PUSH_KONTAK, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA } from './konfigurasi.js';
 
 mkdirSync(dirname(BERKAS_DB), { recursive: true });
 
@@ -36,13 +37,16 @@ if (RUANG_KERJA) {
   }
 }
 
+const beriah = buatBeriah({ ruangAtziluth: alat ? RUANG_KERJA : null, berkasPersona: BERKAS_PERSONA_BERIAH, kunciBrave: BRAVE_API_KEY, bolehTulis: BOLEH_TULIS });
+
 const adaApp = existsSync(resolve(DIREKTORI_APP, 'index.html'));
-const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat, kontakPush: PUSH_KONTAK });
+const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat, beriah, kontakPush: PUSH_KONTAK });
 await server.app.listen({ host: HOST, port: PORT });
 console.log(`Atziluth server berjalan di http://${HOST}:${PORT} · DB: ${BERKAS_DB}`);
 console.log(adaApp ? `Aplikasi HP: http://${HOST}:${PORT}/ (dari ${DIREKTORI_APP})` : 'Aplikasi HP belum dibangun (jalankan: npm run bangun). Hanya API yang aktif.');
 if (adaApp && !ASAL_DIIZINKAN.length) console.log('Untuk akses dari HP, isi ATZILUTH_ASAL di .env dengan alamat HTTPS dari `tailscale serve` (mis. https://laptop.tailnet.ts.net).');
 console.log(alat ? `Alat berkas aktif (${BOLEH_TULIS ? 'baca; tulis dengan persetujuan dari HP' : 'hanya baca'}). Folder kerja: ${alat.akar}` : 'Alat berkas mati (ATZILUTH_RUANG kosong): Atziluth hanya bercakap.');
+console.log(`Beriah (peneliti) aktif. ${beriah.adaPencarian ? 'Pencarian: Brave Search.' : 'Pencarian web mati (BRAVE_API_KEY kosong): hanya bisa membaca alamat yang diberikan.'}${beriah.akarRiset ? ` Folder riset: ${beriah.akarRiset}` : ''}`);
 console.log(llm ? `LLM: OpenRouter · model ${MODEL}` : `LLM belum aktif (kurang: ${kurang.join(', ')}). Salin .env.example menjadi .env lalu isi. Perintah ke agen akan ditolak sampai itu beres.`);
 
 // Pertama kali (belum ada perangkat dan belum ada kode berlaku): tampilkan kode pairing.

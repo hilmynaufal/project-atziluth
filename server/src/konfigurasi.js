@@ -27,6 +27,9 @@ const ruangMentah = process.env.ATZILUTH_RUANG;
 // Subjek VAPID untuk layanan push (mailto: atau https:). Bukan data pribadi; bawaannya alamat contoh.
 export const PUSH_KONTAK = (process.env.ATZILUTH_PUSH_KONTAK ?? '').trim() || undefined;
 // ATZILUTH_TULIS=tidak mematikan penulisan berkas (alat baca tetap aktif). Menulis selalu butuh persetujuan dari HP.
+// Kunci Brave Search API untuk alat cari_web milik Beriah. Kosong = Beriah tanpa pencarian (hanya baca alamat).
+export const BRAVE_API_KEY = (process.env.BRAVE_API_KEY ?? '').trim();
+export const BERKAS_PERSONA_BERIAH = resolve(process.env.ATZILUTH_PERSONA_BERIAH ?? dariAkar('persona/beriah.md'));
 export const BOLEH_TULIS = !/^(tidak|0|false|off|mati)$/i.test((process.env.ATZILUTH_TULIS ?? '').trim());
 export const RUANG_KERJA = ruangMentah === undefined ? join(homedir(), 'ruang-atziluth') : ruangMentah.trim() === '' ? null : resolve(ruangMentah.trim());
 // Folder hasil build PWA (`npm run bangun`). Bila belum ada, server hanya menyajikan API.

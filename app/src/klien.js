@@ -11,7 +11,7 @@ const RIWAYAT_PERISTIWA = 300;
 
 /**
  * @typedef {'pairing' | 'menyambung' | 'terhubung' | 'terputus'} Fase
- * @typedef {{ seq: number, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat', teks: string, t: string }} Pesan
+ * @typedef {{ seq: number, a: string, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat', teks: string, t: string }} Pesan
  * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
  * @typedef {{ get: (k: string) => string | null, set: (k: string, v: string) => void, remove: (k: string) => void }} Simpanan
  */
@@ -58,15 +58,16 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
   function jadiPesan(p) {
     if (typeof p?.seq !== 'number') return null;
     const t = p.t;
+    const a = typeof p.asisten === 'string' ? p.asisten : 'atz';
     switch (p.jenis) {
-      case 'pesan.pengguna': return { seq: p.seq, d: 'pengguna', teks: String(p.data?.teks ?? ''), t };
-      case 'pesan.asisten': return { seq: p.seq, d: 'asisten', teks: String(p.data?.teks ?? ''), t };
-      case 'tugas.gagal': return { seq: p.seq, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
-      case 'alat.panggil': return { seq: p.seq, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
-      case 'alat.hasil': return { seq: p.seq, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
-      case 'izin.minta': return { seq: p.seq, d: 'info', teks: 'Menunggu persetujuanmu: ' + String(p.data?.judul ?? 'izin'), t };
-      case 'izin.putus': return { seq: p.seq, d: 'alat', teks: '→ ' + ({ ya: 'Disetujui', tidak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa' }[/** @type {string} */ (p.data?.keputusan)] ?? 'Diputuskan'), t };
-      case 'tugas.dihentikan': return { seq: p.seq, d: 'info', teks: 'Tugas dihentikan.', t };
+      case 'pesan.pengguna': return { seq: p.seq, a, d: 'pengguna', teks: String(p.data?.teks ?? ''), t };
+      case 'pesan.asisten': return { seq: p.seq, a, d: 'asisten', teks: String(p.data?.teks ?? ''), t };
+      case 'tugas.gagal': return { seq: p.seq, a, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
+      case 'alat.panggil': return { seq: p.seq, a, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
+      case 'alat.hasil': return { seq: p.seq, a, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
+      case 'izin.minta': return { seq: p.seq, a, d: 'info', teks: 'Menunggu persetujuanmu: ' + String(p.data?.judul ?? 'izin'), t };
+      case 'izin.putus': return { seq: p.seq, a, d: 'alat', teks: '→ ' + ({ ya: 'Disetujui', tidak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa' }[/** @type {string} */ (p.data?.keputusan)] ?? 'Diputuskan'), t };
+      case 'tugas.dihentikan': return { seq: p.seq, a, d: 'info', teks: 'Tugas dihentikan.', t };
       default: return null;
     }
   }
@@ -189,8 +190,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       } catch { const g = 'Laptop tidak terjangkau. Pastikan Tailscale aktif di HP dan laptop.'; ubah({ galat: g }); return { ok: false, galat: g }; }
     },
 
-    /** @param {string} teks */
-    kirim: (teks) => panggil('/perintah', { teks }),
+    /** @param {string} teks @param {string} [asisten] */
+    kirim: (teks, asisten = 'atz') => panggil('/perintah', { teks, asisten }),
     /** Menghentikan tugas yang sedang berjalan (atau semuanya bila tidak diketahui). */
     hentikan() { const id = s.keadaan.tugas?.id; return panggil(id && (s.keadaan.mode === 'jalan' || s.keadaan.mode === 'izin') ? `/tugas/${id}/hentikan` : '/berhenti-darurat'); },
     berhentiDarurat: () => panggil('/berhenti-darurat'),
