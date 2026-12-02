@@ -1,0 +1,14 @@
+{
+  "name": "@atziluth/bersama",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kode yang dipakai bersama server dan PWA: reducer dan skema peristiwa.",
+  "exports": {
+    "./reducer": "./reducer.mjs",
+    "./skema": "./skema.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

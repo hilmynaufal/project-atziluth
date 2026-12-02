@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atziluth · 6 kandidat maskot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Pratinjau kandidat maskot Atziluth. Semua sprite digambar dari kode (grid 24x24), tanpa gambar eksternal. */
+  :root {
+    --font:"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono:ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    --bg:#f3f6f1; --line:#e1e7de; --text:#14201a; --muted:#56635b; --faint:#8a968e;
+    --brand:#438a2a; --brand-700:#346d23; --brand-50:#f4fbf0; --ink:#0f1813;
+    --shadow:0 1px 2px rgba(20,32,26,.05), 0 10px 30px -14px rgba(20,32,26,.22);
+    --stage-a:#ffffff; --stage-b:#eaf2e6;
+  }
+  body.gelap { --stage-a:#1c2620; --stage-b:#0f1813; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 14px/1.55 var(--font); -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; border-radius:10px; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  .halaman { max-width:1180px; margin:0 auto; padding:28px 20px 72px; }
+  .alis { font-size:12px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--brand-700); margin:0; }
+  h1 { font-size:34px; font-weight:300; letter-spacing:-.015em; line-height:1.2; margin:8px 0 6px; }
+  p { margin:0; } .redup { color:var(--muted); }
+  .kendali { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:18px 0 18px; }
+  .label { font-size:12px; font-weight:700; color:var(--faint); }
+  .seg { display:inline-flex; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:16px; }
+  .kartu { background:#fff; border:1px solid var(--line); border-radius:22px; overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+  .panggung { position:relative; height:230px; display:grid; place-items:center;
+    background:linear-gradient(180deg, var(--stage-a) 0%, var(--stage-a) 70%, var(--stage-b) 70%, var(--stage-b) 100%); transition:background .2s; }
+  .nomor { position:absolute; left:14px; top:12px; font:700 11px/1 var(--mono); color:var(--faint); }
+  .badan { position:relative; margin-top:34px; }
+  .bungkus { animation:bob 2.4s ease-in-out infinite; }
+  .bungkus canvas { width:144px; height:144px; }
+  .bayangan { position:absolute; left:50%; bottom:-8px; width:84px; height:10px; margin-left:-42px; border-radius:50%; background:rgba(20,32,26,.16); }
+  body.gelap .bayangan { background:rgba(0,0,0,.4); }
+  .gelembung { position:absolute; left:50%; bottom:calc(100% + 2px); transform:translateX(-50%); background:#fff; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:3px 10px; font-size:11.5px; font-weight:700; white-space:nowrap; box-shadow:var(--shadow); opacity:0; transition:opacity .2s; pointer-events:none; }
+  .gelembung::after { content:""; position:absolute; left:50%; top:100%; width:8px; height:8px; background:#fff; border-right:1px solid var(--line); border-bottom:1px solid var(--line); transform:translate(-50%,-4px) rotate(45deg); }
+  [data-st]:not([data-st="diam"]) .gelembung { opacity:1; }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+  @keyframes hop { 0%,100% { transform:translateY(0); } 40% { transform:translateY(-18px); } 60% { transform:translateY(-18px); } 80% { transform:translateY(0); } }
+  @keyframes geter { 0%,100% { transform:translateX(0); } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+  [data-st="berpikir"] .bungkus { animation-duration:3.4s; }
+  [data-st="bekerja"] .bungkus { animation-duration:.5s; }
+  [data-st="persetujuan"] .bungkus { animation:hop .9s ease-in-out infinite; }
+  [data-st="galat"] .bungkus { animation:geter .35s linear infinite; }
+  [data-st="galat"] .gelembung { color:#b42318; border-color:#f3b4ae; }
+  [data-st="persetujuan"] .gelembung { color:#9a5200; border-color:#f3d09a; }
+
+  .info { padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; flex:1; }
+  .info h2 { margin:0; font-size:20px; font-weight:800; display:flex; align-items:baseline; gap:10px; }
+  .info h2 small { font-size:12px; font-weight:600; color:var(--faint); }
+  .kutip { font-size:13px; font-style:italic; color:var(--brand-700); background:var(--brand-50); border-radius:12px; padding:8px 12px; }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-size:12.5px; }
+  dt { font-weight:800; color:var(--faint); } dd { margin:0; color:var(--muted); }
+  .ukuran { display:flex; gap:14px; align-items:flex-end; margin-top:auto; padding-top:8px; border-top:1px dashed var(--line); font-size:11px; color:var(--faint); }
+  .ukuran div { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .ukuran .panggung-mini { background:var(--stage-b); border-radius:8px; padding:6px; transition:background .2s; }
+  .s1 { width:24px; height:24px; } .s2 { width:48px; height:48px; }
+
+  .catatan { margin-top:26px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px 20px; box-shadow:var(--shadow); }
+  .catatan b { display:block; margin-bottom:4px; }
+  @media (prefers-reduced-motion: reduce) { .bungkus { animation:none !important; } }
+  @media (max-width: 560px) { h1 { font-size:26px; } .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body data-tema="terang">
+<div class="halaman">
+  <p class="alis">Atziluth · eksplorasi karakter</p>
+  <h1>6 kandidat maskot</h1>
+  <p class="redup">Enam arah yang sengaja berbeda: elemen, perangkat, hewan, roh, simbol pengetahuan, dan bentuk abstrak. Ganti keadaan agen dan latar untuk melihat bagaimana tiap karakter bertahan. Semua digambar dari grid 24×24 piksel.</p>
+
+  <div class="kendali">
+    <span class="label">Keadaan agen</span>
+    <div class="seg" id="keadaan">
+      <button data-st="diam" aria-pressed="true">Diam</button><button data-st="berpikir" aria-pressed="false">Berpikir</button><button data-st="bekerja" aria-pressed="false">Bekerja</button><button data-st="persetujuan" aria-pressed="false">Butuh persetujuan</button><button data-st="galat" aria-pressed="false">Galat</button>
+    </div>
+    <span class="label">Latar</span>
+    <div class="seg" id="latar"><button data-tema="terang" aria-pressed="true">Terang</button><button data-tema="gelap" aria-pressed="false">Gelap</button></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="catatan">
+    <b>Cara memilih</b>
+    <p class="redup">Pilih 1–2 yang paling terasa "dia". Setelah itu kita kembangkan set pose lengkap (diam, berpikir, membaca, menulis, menunggu persetujuan, galat, selesai), uji di ukuran 16 dan 32 px, dan hubungkan ke aliran sinyal agen. Penggabungan juga boleh, misalnya kepala satu kandidat dengan warna kandidat lain.</p>
+  </div>
+</div>
+
+<script>
+const N = 24, INK = '#17231c';
+const mk = () => Array.from({length:N}, () => Array(N).fill(null));
+const px = (g,x,y,c) => { x = Math.round(x); y = Math.round(y); if (x>=0 && x<N && y>=0 && y<N) g[y][x] = c; };
+const rect = (g,x,y,w,h,c) => { for (let j=0;j<h;j++) for (let i=0;i<w;i++) px(g,x+i,y+j,c); };
+const ell = (g,cx,cy,rx,ry,c) => { for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const dx=(x+.5-cx)/rx, dy=(y+.5-cy)/ry; if (dx*dx+dy*dy<=1) g[y][x]=c; } };
+const edge = (g,c=INK) => { const o=g.map(r=>r.slice()); for (let y=0;y<N;y++) for (let x=0;x<N;x++) { if (g[y][x]) continue;
+  if ((y>0&&g[y-1][x])||(y<N-1&&g[y+1][x])||(x>0&&g[y][x-1])||(x<N-1&&g[y][x+1])) o[y][x]=c; } return o; };
+
+/* f = frame bergantian (kedip api, ekor, sparkle), b = sedang berkedip */
+const SPRITES = {
+  nyala(f,b) {
+    let g = mk(); const O='#f08a24', M='#ffb43b', K='#ffe27a', ox = f?1:0;
+    for (let y=2;y<=10;y++) { const hw = Math.max(1, Math.ceil((y-1)*.55)); rect(g, 12-hw+(y<7?ox:0), y, hw*2, 1, O); }
+    ell(g,12,15.5,7,6.5,O); ell(g,12,16.5,5,4.5,M); ell(g,12,17.5,3,3,K);
+    g = edge(g);
+    if (b) { rect(g,9,16,2,1,INK); rect(g,13,16,2,1,INK); } else { rect(g,9,15,2,3,INK); rect(g,13,15,2,3,INK); px(g,9,15,'#fff'); px(g,13,15,'#fff'); }
+    px(g,8,18,'#ff7a59'); px(g,15,18,'#ff7a59'); px(g,11,19,'#b4531a'); px(g,12,19,'#b4531a');
+    if (f) { px(g,4,9,'#ffd54a'); px(g,19,6,'#ffd54a'); } else { px(g,19,9,'#ffd54a'); px(g,4,6,'#ffd54a'); }
+    return g;
+  },
+  layar(f,b) {
+    let g = mk(); const BZ='#d5ddd8', GR='#9fada5', LG='#b8c4bd';
+    rect(g,4,4,16,12,BZ); rect(g,8,16,2,3,GR); rect(g,14,16,2,3,GR); rect(g,7,19,4,2,GR); rect(g,13,19,4,2,GR);
+    rect(g,2,9,2,4,LG); rect(g,20,9,2,4,LG); rect(g,11,3,2,1,GR); rect(g,10,1,4,2,f?'#ff8a4a':'#ffd54a');
+    rect(g,6,6,12,8,'#0f1813');
+    g = edge(g);
+    const E='#7be36b';
+    if (b) { rect(g,8,9,2,1,E); rect(g,14,9,2,1,E); } else { rect(g,8,8,2,3,E); rect(g,14,8,2,3,E); }
+    px(g,10,12,E); px(g,13,12,E); px(g,11,13,E); px(g,12,13,E);
+    return g;
+  },
+  kuro(f,b) {
+    let g = mk(); const C='#2b2f3a';
+    ell(g,12,14.5,8,7,C);
+    for (let y=4;y<=7;y++) { const w=y-3; rect(g,6,y,w,1,C); rect(g,18-w,y,w,1,C); }
+    [[20,18],[21,17],[21,16],[21,15],[f?21:20,14]].forEach(([x,y]) => px(g,x,y,C));
+    g = edge(g);
+    px(g,7,6,'#e58fa0'); px(g,16,6,'#e58fa0');
+    ell(g,12,18,4,3,'#3d4455'); rect(g,8,20,3,2,'#eef1ef'); rect(g,13,20,3,2,'#eef1ef');
+    const E='#9be07e';
+    if (b) { rect(g,8,13,2,1,'#6b7280'); rect(g,14,13,2,1,'#6b7280'); }
+    else { rect(g,8,12,2,3,E); rect(g,14,12,2,3,E); rect(g,9,12,1,3,INK); rect(g,14,12,1,3,INK); }
+    rect(g,11,15,2,1,'#f29aa8'); px(g,10,16,'#111'); px(g,13,16,'#111');
+    px(g,5,15,'#cfd6dc'); px(g,6,15,'#cfd6dc'); px(g,17,15,'#cfd6dc'); px(g,18,15,'#cfd6dc');
+    return g;
+  },
+  halo(f,b) {
+    let g = mk(); const W='#f4f7f5';
+    ell(g,12,12,7,7,W); rect(g,5,12,14,7,W);
+    for (let x=5;x<=18;x++) rect(g,x,19,1,(((x+f)>>1)&1)?1:2,W);
+    for (let y=0;y<N;y++) for (let x=16;x<N;x++) if (g[y][x]===W) g[y][x]='#dbe5ea';
+    g = edge(g);
+    const Y='#ffd54a'; rect(g,9,1,6,1,Y); px(g,8,2,Y); px(g,15,2,Y); rect(g,9,3,6,1,Y);
+    if (b) { rect(g,9,12,2,1,INK); rect(g,13,12,2,1,INK); } else { rect(g,9,11,2,3,INK); rect(g,13,11,2,3,INK); }
+    rect(g,11,15,2,1,'#8a6f78'); px(g,8,14,'#ffb3c1'); px(g,15,14,'#ffb3c1');
+    return g;
+  },
+  bubo(f,b) {
+    let g = mk(); const B='#9a6b45', D='#7a5233';
+    ell(g,12,13,8,8,B); rect(g,5,3,3,3,B); rect(g,16,3,3,3,B);
+    rect(g,3,12,2,7,D); rect(g,19,12,2,7,D); rect(g,8,21,3,1,'#f0a030'); rect(g,13,21,3,1,'#f0a030');
+    g = edge(g);
+    ell(g,12,16.5,5,4.5,'#e8cfa4');
+    px(g,10,17,'#c9a877'); px(g,11,18,'#c9a877'); px(g,12,18,'#c9a877'); px(g,13,17,'#c9a877');
+    if (b) { ell(g,8.5,10.5,3,3,B); ell(g,15.5,10.5,3,3,B); rect(g,6,10,5,1,INK); rect(g,13,10,5,1,INK); }
+    else { ell(g,8.5,10.5,3,3,'#f7efe0'); ell(g,15.5,10.5,3,3,'#f7efe0'); rect(g,8,10,2,2,INK); rect(g,14,10,2,2,INK); px(g,8,10,'#fff'); px(g,14,10,'#fff'); }
+    rect(g,11,13,2,2,'#f0a030');
+    return g;
+  },
+  kilau(f,b) {
+    let g = mk();
+    for (let y=0;y<N;y++) for (let x=0;x<N;x++) {
+      const dx=Math.abs(x+.5-12)/8.5, dy=Math.abs(y+.5-11.5)/9.5;
+      if (dx+dy>1) continue;
+      const kiri = x<12;
+      g[y][x] = y===8 ? '#e6f8ff' : y<8 ? (kiri?'#b8e8ff':'#8fd2fb') : (kiri?'#6cc3f5':'#4aa5e6');
+    }
+    g = edge(g);
+    const E='#0f2a44';
+    if (b) { rect(g,9,13,2,1,E); rect(g,13,13,2,1,E); } else { rect(g,9,12,2,3,E); rect(g,13,12,2,3,E); px(g,9,12,'#fff'); px(g,13,12,'#fff'); }
+    px(g,11,16,E); px(g,12,16,E); px(g,8,15,'#ff9ec0'); px(g,15,15,'#ff9ec0');
+    const S='#ffd54a';
+    if (f) [[20,3],[19,4],[20,4],[21,4],[20,5]].forEach(([x,y]) => px(g,x,y,S));
+    else [[3,15],[2,16],[3,16],[4,16],[3,17]].forEach(([x,y]) => px(g,x,y,S));
+    return g;
+  }
+};
+
+const KANDIDAT = [
+  { id:'nyala', nama:'Nyala', ket:'api kecil', kutip:'"Sudah kunyalakan. Mau mulai dari mana?"',
+    karakter:'Percikan energi; dari "emanasi" pada nama Atziluth.', suara:'Ringkas, hangat, bersemangat.',
+    kuat:'Silhouette tegas, terbaca bahkan di 16 px. Warna hangat menonjol di desktop.', risiko:'Api terkesan "panas" saat galat; perlu pose galat yang jelas.' },
+  { id:'layar', nama:'Layar', ket:'robot monitor', kutip:'"Perintah diterima. Eksekusi dimulai."',
+    karakter:'Penghuni laptop; wajahnya adalah layar.', suara:'Teknis, kering, sesekali deadpan.',
+    kuat:'Paling nyambung dengan tema asisten di laptop. Ekspresi mudah (layar bisa jadi apa saja).', risiko:'Generik; mirip banyak maskot teknologi.' },
+  { id:'kuro', nama:'Kuro', ket:'kucing hitam', kutip:'"Sudah kukerjakan. Tentu saja tanpa diminta dua kali."',
+    karakter:'Teman mandiri yang selalu ada.', suara:'Santai, sedikit sombong, menggemaskan.',
+    kuat:'Langsung akrab; ekor dan telinga memberi banyak bahasa tubuh.', risiko:'Kucing sangat umum. Warna gelap perlu garis tepi terang di latar gelap.' },
+  { id:'halo', nama:'Halo', ket:'roh ber-halo', kutip:'"Aku di sini. Katakan saja."',
+    karakter:'Roh yang tinggal di laptopmu; selaras dengan nama Atziluth (alam tertinggi).', suara:'Tenang, misterius, jenaka tipis.',
+    kuat:'Unik dan sesuai nama proyek. Halo bisa berubah warna sesuai status.', risiko:'Konotasi "hantu"; putih kurang menonjol di latar terang.' },
+  { id:'bubo', nama:'Bubo', ket:'burung hantu', kutip:'"Aku ingat kamu bilang begitu minggu lalu."',
+    karakter:'Penjaga ingatan dan pengetahuan.', suara:'Sabar, bijak, teliti.',
+    kuat:'Cocok sekali dengan fitur memori; mata besar mudah dibaca.', risiko:'Klise "asisten pintar"; butuh lebih banyak piksel untuk detail.' },
+  { id:'kilau', nama:'Kilau', ket:'kristal melayang', kutip:'"Jernih. Ini rencananya."',
+    karakter:'Cahaya murni; bentuk paling abstrak.', suara:'Jernih, tenang, tepat.',
+    kuat:'Bersih dan modern; warna tubuh bisa mengikuti status (biru, hijau, jingga).', risiko:'Kurang terasa "makhluk hidup"; ekspresi terbatas.' }
+];
+
+const TEKS = { diam:'', berpikir:'…', bekerja:'mengetik…', persetujuan:'boleh lanjut?', galat:'ups, gagal' };
+const grid = document.getElementById('grid');
+KANDIDAT.forEach((k,i) => {
+  const el = document.createElement('article'); el.className = 'kartu'; el.dataset.st = 'diam';
+  el.innerHTML = `
+    <div class="panggung"><span class="nomor">0${i+1}</span>
+      <div class="badan"><span class="gelembung"></span><div class="bungkus"><canvas width="24" height="24" data-s="${k.id}" class="besar"></canvas></div><span class="bayangan"></span></div>
+    </div>
+    <div class="info">
+      <h2>${k.nama}<small>${k.ket}</small></h2>
+      <p class="kutip">${k.kutip}</p>
+      <dl><dt>Karakter</dt><dd>${k.karakter}</dd><dt>Suara</dt><dd>${k.suara}</dd><dt>Kekuatan</dt><dd>${k.kuat}</dd><dt>Risiko</dt><dd>${k.risiko}</dd></dl>
+      <div class="ukuran"><span>Uji ukuran</span>
+        <div><span class="panggung-mini"><canvas width="24" height="24" data-s="${k.id}" class="s1"></canvas></span>24 px</div>
+        <div><span class="panggung-mini"><canvas width="24" height="24" data-s="${k.id}" class="s2"></canvas></span>48 px</div></div>
+    </div>`;
+  grid.appendChild(el);
+});
+
+function gambar() {
+  document.querySelectorAll('canvas[data-s]').forEach(c => {
+    const g = SPRITES[c.dataset.s](tick % 2, tick % 7 === 6), ctx = c.getContext('2d');
+    ctx.clearRect(0,0,N,N);
+    for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (g[y][x]) { ctx.fillStyle = g[y][x]; ctx.fillRect(x,y,1,1); }
+  });
+}
+let tick = 0; gambar(); setInterval(() => { tick++; gambar(); }, 450);
+
+function setKeadaan(st) {
+  document.querySelectorAll('.kartu').forEach(k => { k.dataset.st = st; k.querySelector('.gelembung').textContent = TEKS[st]; });
+  document.querySelectorAll('#keadaan button').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st));
+}
+document.getElementById('keadaan').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setKeadaan(b.dataset.st); });
+document.getElementById('latar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  document.body.classList.toggle('gelap', b.dataset.tema === 'gelap');
+  document.querySelectorAll('#latar button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+</script>
+</body>
+</html>

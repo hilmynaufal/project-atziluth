@@ -1,0 +1,16 @@
+{
+  "name": "project-atziluth",
+  "private": true,
+  "type": "module",
+  "description": "Asisten pribadi lokal dengan kepribadian kustom, dikendalikan dari HP.",
+  "engines": { "node": ">=24" },
+  "workspaces": ["bersama", "server"],
+  "scripts": {
+    "dev": "npm run dev -w server",
+    "test": "node --test --no-warnings=ExperimentalWarning \"bersama/uji/*.test.mjs\" \"server/uji/*.test.mjs\"",
+    "tipe": "tsc --noEmit -p jsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

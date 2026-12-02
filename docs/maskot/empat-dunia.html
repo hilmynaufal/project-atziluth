@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atziluth · Empat Dunia, empat maskot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Eksplorasi maskot untuk empat asisten (Atziluth, Beriah, Yetzirah, Assiah). Sprite 32x32 digambar dari kode dengan pewarnaan otomatis. */
+  :root {
+    --font:"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono:ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    --bg:#f3f6f1; --line:#e1e7de; --text:#14201a; --muted:#56635b; --faint:#8a968e;
+    --brand:#438a2a; --brand-700:#346d23; --brand-50:#f4fbf0; --ink:#0f1813;
+    --shadow:0 1px 2px rgba(20,32,26,.05), 0 10px 30px -14px rgba(20,32,26,.22);
+    --stage-a:#ffffff; --stage-b:#eaf2e6;
+    --api:#e8541c; --air:#3d7fb8; --udara:#9a7be0; --tanah:#5aa33c;
+  }
+  body.gelap { --stage-a:#1c2620; --stage-b:#0f1813; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 14px/1.55 var(--font); -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; border-radius:10px; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  .halaman { max-width:1240px; margin:0 auto; padding:28px 20px 72px; }
+  .alis { font-size:12px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--brand-700); margin:0; }
+  h1 { font-size:34px; font-weight:300; letter-spacing:-.015em; line-height:1.2; margin:8px 0 6px; }
+  p { margin:0; } .redup { color:var(--muted); }
+  .kendali { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:18px -20px 18px; padding:10px 20px; background:rgba(243,246,241,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  .label { font-size:12px; font-weight:700; color:var(--faint); }
+  .seg { display:inline-flex; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; }
+
+  h2.bagian { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:22px; font-weight:800; margin:34px 0 4px; }
+  .titik { width:14px; height:14px; border-radius:4px; display:inline-block; }
+  .peran { font-size:13px; color:var(--muted); font-weight:500; }
+  .unsur { font-size:11.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:2px 9px; border-radius:999px; color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:16px; margin-top:12px; }
+  .keluarga { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:14px; margin-top:14px; }
+  .alur { margin-top:14px; font:600 12.5px/1.6 var(--mono); color:var(--muted); background:#fff; border:1px dashed var(--line); border-radius:14px; padding:10px 16px; }
+  .alur b { color:var(--text); }
+
+  .kartu { background:#fff; border:1px solid var(--line); border-radius:22px; overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+  .kartu.rek { box-shadow:0 0 0 2px var(--brand), var(--shadow); }
+  .panggung { position:relative; height:250px; display:grid; place-items:center;
+    background:linear-gradient(180deg, var(--stage-a) 0%, var(--stage-a) 74%, var(--stage-b) 74%, var(--stage-b) 100%); transition:background .2s; }
+  .keluarga .panggung { height:230px; }
+  .tanda { position:absolute; left:14px; top:12px; font:700 11px/1 var(--mono); color:var(--faint); }
+  .rekomendasi { position:absolute; right:12px; top:10px; font-size:11px; font-weight:800; color:#fff; background:var(--brand); border-radius:999px; padding:3px 10px; }
+  .badan { position:relative; margin-top:38px; }
+  .bungkus { animation:bob 2.4s ease-in-out infinite; }
+  .bungkus canvas { width:192px; height:192px; }
+  .keluarga .bungkus canvas { width:176px; height:176px; }
+  .bayangan { position:absolute; left:50%; bottom:-6px; width:104px; height:11px; margin-left:-52px; border-radius:50%; background:rgba(20,32,26,.16); }
+  body.gelap .bayangan { background:rgba(0,0,0,.4); }
+  .gelembung { position:absolute; left:50%; bottom:calc(100% + 2px); transform:translateX(-50%); background:#fff; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:3px 10px; font-size:11.5px; font-weight:700; white-space:nowrap; box-shadow:var(--shadow); opacity:0; transition:opacity .2s; pointer-events:none; }
+  [data-st]:not([data-st="diam"]) .gelembung { opacity:1; }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+  @keyframes hop { 0%,100% { transform:translateY(0); } 40%,60% { transform:translateY(-20px); } 80% { transform:translateY(0); } }
+  @keyframes geter { 0%,100% { transform:translateX(0); } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+  [data-st="berpikir"] .bungkus { animation-duration:3.4s; }
+  [data-st="bekerja"] .bungkus { animation-duration:.5s; }
+  [data-st="persetujuan"] .bungkus { animation:hop .9s ease-in-out infinite; }
+  [data-st="galat"] .bungkus { animation:geter .35s linear infinite; }
+  [data-st="galat"] .gelembung { color:#b42318; border-color:#f3b4ae; }
+  [data-st="persetujuan"] .gelembung { color:#9a5200; border-color:#f3d09a; }
+
+  .info { padding:14px 18px 16px; display:flex; flex-direction:column; gap:9px; flex:1; }
+  .info h3 { margin:0; font-size:19px; font-weight:800; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .info h3 small { font-size:12px; font-weight:600; color:var(--faint); }
+  .kutip { font-size:13px; font-style:italic; color:var(--brand-700); background:var(--brand-50); border-radius:12px; padding:8px 12px; }
+  dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:5px 12px; font-size:12.5px; }
+  dt { font-weight:800; color:var(--faint); } dd { margin:0; color:var(--muted); }
+  .ukuran { display:flex; gap:14px; align-items:flex-end; margin-top:auto; padding-top:8px; border-top:1px dashed var(--line); font-size:11px; color:var(--faint); }
+  .ukuran div { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .ukuran .mini { background:var(--stage-b); border-radius:8px; padding:6px; transition:background .2s; }
+  .s1 { width:32px; height:32px; } .s2 { width:64px; height:64px; }
+  .catatan { margin-top:30px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px 20px; box-shadow:var(--shadow); }
+  .catatan b { display:block; margin-bottom:4px; }
+  @media (prefers-reduced-motion: reduce) { .bungkus { animation:none !important; } }
+  @media (max-width: 560px) { h1 { font-size:26px; } .grid, .keluarga { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="halaman">
+  <p class="alis">Atziluth · eksplorasi karakter</p>
+  <h1>Empat Dunia, empat maskot</h1>
+  <p class="redup">Satu keluarga karakter dengan gaya yang sama (piksel 32×32, garis tepi berwarna, bayangan otomatis), masing-masing punya unsur sendiri. Setiap asisten punya beberapa opsi; yang bertanda "rekomendasi" adalah pilihan awal saya untuk barisan keluarga.</p>
+
+  <div class="kendali">
+    <span class="label">Keadaan agen</span>
+    <div class="seg" id="keadaan">
+      <button data-st="diam" aria-pressed="true">Diam</button><button data-st="berpikir" aria-pressed="false">Berpikir</button><button data-st="bekerja" aria-pressed="false">Bekerja</button><button data-st="persetujuan" aria-pressed="false">Butuh persetujuan</button><button data-st="galat" aria-pressed="false">Galat</button>
+    </div>
+    <span class="label">Latar</span>
+    <div class="seg" id="latar"><button data-tema="terang" aria-pressed="true">Terang</button><button data-tema="gelap" aria-pressed="false">Gelap</button></div>
+  </div>
+
+  <h2 class="bagian">Barisan keluarga <span class="peran">pilihan awal, satu dari tiap dunia</span></h2>
+  <div class="keluarga" id="keluarga"></div>
+  <div class="alur"><b>Atziluth</b> memutuskan → <b>Beriah</b> meneliti dan merencanakan → <b>Yetzirah</b> membentuk (koding, rancangan) → <b>Assiah</b> menjalankan di dunia nyata</div>
+
+  <div id="bagian"></div>
+
+  <div class="catatan">
+    <b>Langkah berikutnya</b>
+    <p class="redup">Pilih satu opsi per asisten (atau campur: misalnya kepala satu opsi dengan warna opsi lain). Setelah itu saya buat set pose lengkap per karakter (diam, berpikir, membaca, menulis, menunggu persetujuan, galat, selesai) dan versi ikon 16 dan 32 px. Karena hanya satu asisten yang dibangun dulu, kita bisa mulai dari yang paling kamu suka.</p>
+  </div>
+</div>
+
+<script>
+/* ===== Mesin sprite =====
+ * Grid bahan (string) -> pewarnaan otomatis: tepi bawah gelap, tepi atas/kiri terang, garis tepi berwarna.
+ * Detail (mata, mulut, kacamata) digambar langsung pada grid warna setelah pewarnaan. */
+const N = 32, INK = '#17231c';
+const mk = () => Array.from({length:N}, () => Array(N).fill(null));
+const inb = (x,y) => x>=0 && x<N && y>=0 && y<N;
+const put = (g,x,y,m) => { x=Math.round(x); y=Math.round(y); if (inb(x,y)) g[y][x]=m; };
+const rect = (g,x,y,w,h,m) => { for (let j=0;j<h;j++) for (let i=0;i<w;i++) put(g,x+i,y+j,m); };
+const ell = (g,cx,cy,rx,ry,m) => { for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const dx=(x+.5-cx)/rx, dy=(y+.5-cy)/ry; if (dx*dx+dy*dy<=1) g[y][x]=m; } };
+const tri = (g,a,b,c,m) => { const sg=(p,q,r)=>(p[0]-r[0])*(q[1]-r[1])-(q[0]-r[0])*(p[1]-r[1]);
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const p=[x+.5,y+.5], d1=sg(p,a,b), d2=sg(p,b,c), d3=sg(p,c,a);
+    const neg=d1<0||d2<0||d3<0, pos=d1>0||d2>0||d3>0; if (!(neg&&pos)) g[y][x]=m; } };
+const fx = ([x,y]) => [N-x,y];
+const mput = (g,x,y,m) => { put(g,x,y,m); put(g,N-1-x,y,m); };
+const mrect = (g,x,y,w,h,m) => { rect(g,x,y,w,h,m); rect(g,N-x-w,y,w,h,m); };
+const mell = (g,cx,cy,rx,ry,m) => { ell(g,cx,cy,rx,ry,m); ell(g,N-cx,cy,rx,ry,m); };
+const mtri = (g,a,b,c,m) => { tri(g,a,b,c,m); tri(g,fx(a),fx(b),fx(c),m); };
+const ring = (g,cx,cy,r1,r2,m,ymax=N) => { for (let y=0;y<N;y++) { if (y>ymax) continue; for (let x=0;x<N;x++) { const d=Math.hypot(x+.5-cx,y+.5-cy); if (d>=r1 && d<=r2) g[y][x]=m; } } };
+const hx = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const darken = (h,a) => '#' + hx(h).map(v => Math.round(v*(1-a)).toString(16).padStart(2,'0')).join('');
+function paint(g,P) {
+  const c = mk();
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const m=g[y][x]; if (!m) continue; const p=P[m];
+    if (p.flat) { c[y][x]=p.b; continue; }
+    const s=(xx,yy)=>inb(xx,yy)&&g[yy][xx]===m;
+    c[y][x] = !s(x,y+1) ? p.d : (!s(x,y-1)||!s(x-1,y)) ? p.l : p.b; }
+  const o = c.map(r=>r.slice());
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { if (c[y][x]) continue;
+    for (const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]) { const nx=x+dx, ny=y+dy;
+      if (inb(nx,ny) && g[ny][nx]) { const p=P[g[ny][nx]]; o[y][x]=p.o||darken(p.d||p.b,.55); break; } } }
+  return o;
+}
+
+/* ===== Paleta unsur ===== */
+const API = { f:{b:'#e8541c',l:'#ff7a2f',d:'#b8340f'}, g:{b:'#ffa51f',l:'#ffc23d',d:'#e0780d'}, k:{b:'#ffe27a',l:'#fff2b0',d:'#ffc94d'} };
+
+/* ===== Sprite: f = frame bergantian, b = sedang berkedip ===== */
+const SPR = {};
+
+/* A1 · Nyala Mahkota: api dengan tiga lidah (mahkota) */
+SPR.nyala = (f,b) => {
+  const g = mk();
+  ell(g,16,19,9,8,'f');
+  tri(g,[16+f,2],[12,14],[20,14],'f'); tri(g,[10,4+f],[6,16],[14,13],'f'); tri(g,[22,5-f],[26,16],[18,13],'f');
+  ell(g,16,21,6.5,5.5,'g'); tri(g,[16,13],[11,19],[21,19],'g'); ell(g,16,22.5,3.5,3,'k');
+  const c = paint(g, API);
+  mrect(c,12,19,2,4,'#2a1208');
+  if (b) mrect(c,12,19,2,3,'#ffa51f'); else { put(c,12,19,'#fff0c0'); put(c,18,19,'#fff0c0'); }
+  [[11,17],[12,17],[13,18]].forEach(([x,y]) => mput(c,x,y,'#7a2208'));
+  rect(c,15,24,2,1,'#8a2c0a');
+  if (f) { put(c,4,9,'#ffd54a'); put(c,27,12,'#ffd54a'); } else { put(c,5,13,'#ffd54a'); put(c,26,8,'#ffd54a'); }
+  return c;
+};
+
+/* A2 · Singa: anak singa bersurai api */
+SPR.singa = (f,b) => {
+  const g = mk();
+  ell(g,16,16,12,11,'m');
+  tri(g,[16+f,1],[11,7],[21,7],'m'); mtri(g,[6,3],[4,11],[12,8],'m'); mtri(g,[2,16],[6,10],[6,22],'m'); mtri(g,[8,29],[6,22],[13,25],'m');
+  ell(g,16,16,10,9,'n'); mell(g,9.5,10,2.5,2.5,'s'); ell(g,16,18,8,7.5,'s'); ell(g,16,21,5,3.5,'z');
+  const c = paint(g, { m:API.f, n:API.g, s:{b:'#ffdca0',l:'#fff0cc',d:'#f0b46c'}, z:{b:'#fff4dc',l:'#fffaf0',d:'#f0d8a8'} });
+  mrect(c,11,15,2,4,INK);
+  if (b) mrect(c,11,15,2,3,'#ffdca0'); else { put(c,11,15,'#fff'); put(c,19,15,'#fff'); }
+  [[10,13],[11,13],[12,14]].forEach(([x,y]) => mput(c,x,y,'#8a3a10'));
+  rect(c,14,19,4,1,'#5a2a20'); rect(c,15,20,2,1,'#5a2a20'); rect(c,15,21,2,1,'#5a2a20'); mrect(c,12,22,3,1,'#6a2c22');
+  mrect(c,9,20,2,1,'#ff9a7a');
+  return c;
+};
+
+/* B1 · Bubo Kacamata: burung hantu biru dengan kacamata emas */
+SPR.bubo = (f,b) => {
+  const g = mk();
+  ell(g,16,18,11,10,'o'); mtri(g,[7,3],[5,10],[13,9],'o'); mell(g,5,19,2.5,7,'w'); ell(g,16,22,6.5,5.5,'v');
+  mell(g,11.5,14,4.4,4.4,'e'); mrect(g,10,28,4,2,'k');
+  const c = paint(g, { o:{b:'#3d7fb8',l:'#5aa0d8',d:'#2a5a8c'}, w:{b:'#2f6aa0',l:'#4a88c2',d:'#214c78'}, v:{b:'#d8ecf7',l:'#f0f8fc',d:'#a8cde4'}, e:{b:'#f4fbff',l:'#ffffff',d:'#c8dcea'}, k:{b:'#f2a93b',l:'#ffc861',d:'#c07a1a'} });
+  if (b) { ell(c,11.5,14,4.4,4.4,'#3d7fb8'); ell(c,20.5,14,4.4,4.4,'#3d7fb8'); mrect(c,8,14,7,1,'#17314d'); }
+  else { mrect(c,10,13,3,3,INK); put(c,10,13,'#fff'); put(c,19,13,'#fff'); }
+  ring(c,11.5,14,4.7,5.8,'#f0c050'); ring(c,20.5,14,4.7,5.8,'#f0c050'); mrect(c,4,13,2,1,'#f0c050');
+  rect(c,14,18,4,1,'#f2a93b'); rect(c,15,19,2,2,'#e29a2b');
+  [[14,22],[15,23],[16,23],[17,22],[14,25],[15,26],[16,26],[17,25]].forEach(([x,y]) => put(c,x,y,'#8ab6d4'));
+  return c;
+};
+
+/* B2 · Aksolotl: si pembelajar dengan insang biru */
+SPR.aksolotl = (f,b) => {
+  const g = mk();
+  mtri(g,[8,15],[3,9+f],[9,12],'g'); mtri(g,[7,19],[1,15+f],[7,16],'g'); mtri(g,[7,24],[2,22],[7,20],'g');
+  ell(g,16,19,11,8,'a'); ell(g,16,23,7,4,'p'); mrect(g,8,26,4,3,'a');
+  const c = paint(g, { a:{b:'#8fd3f4',l:'#bfe9fb',d:'#5aa8d6'}, g:{b:'#4f7be8',l:'#7a9cf5',d:'#3a58b8'}, p:{b:'#e6f6fd',l:'#ffffff',d:'#b8dff2'} });
+  mrect(c,9,16,2,3,INK);
+  if (b) mrect(c,9,16,2,2,'#8fd3f4'); else { put(c,9,16,'#fff'); put(c,21,16,'#fff'); }
+  rect(c,13,21,6,1,'#2c5a80'); put(c,12,20,'#2c5a80'); put(c,19,20,'#2c5a80'); mrect(c,7,19,2,1,'#ff9ab8');
+  if (f) { put(c,26,6,'#6fc0ea'); put(c,4,10,'#6fc0ea'); } else { put(c,27,8,'#6fc0ea'); put(c,5,7,'#6fc0ea'); }
+  return c;
+};
+
+/* C · Kucing (keluarga Panel/Koding PSE), empat gaya */
+const KUCING = { h:{b:'#b79cf2',l:'#d4c2fb',d:'#8a6fd0'}, p:{b:'#f3ebff',l:'#ffffff',d:'#d4c6f0'}, i:{b:'#f6a6c8',l:'#ffc4de',d:'#d6809f'},
+  v:{flat:true,b:'#1d1b3a',o:'#0e0d20'}, q:{b:'#4b3f99',l:'#6a5cc4',d:'#2f2870'}, s:{b:'#5a4cb0',l:'#7a6cd2',d:'#3a2f80'} };
+function badanKucing(g,f,gaya) {
+  const tubuh = gaya === 'hoodie' ? 's' : 'h';
+  if (gaya === 'phone') { ring(g,16,14,12.2,14,'q',14); }
+  if (gaya === 'hoodie') { ell(g,16,15,13,11.5,'s'); mtri(g,[4,11],[6,2],[13,8],'s'); }
+  else mtri(g,[5,10],[6,2],[13,9],'h');
+  if (gaya !== 'hoodie') mtri(g,[8,9],[7,5],[11,8],'i'); else mtri(g,[8,8],[7,5],[11,8],'i');
+  if (gaya === 'hoodie') ell(g,16,16,9.5,7.5,'h'); else { rect(g,6,9,20,14,'h'); rect(g,5,11,22,10,'h'); }
+  if (gaya !== 'ikon') {
+    rect(g,9,23,14,5,tubuh); ell(g,16,26,4,3,'p'); mrect(g,8,27,5,3,'p');
+    rect(g,23,25,6,2,'h'); rect(g,27,20-f,2,7+f,'h'); rect(g,27,20-f,2,2,'p');
+  }
+  if (gaya === 'phone') mrect(g,2,12,4,8,'q');
+}
+SPR.kucingVisor = (f,b) => {
+  const g = mk(); badanKucing(g,f,'visor'); rect(g,7,12,18,8,'v');
+  const c = paint(g,KUCING);
+  if (b) mrect(c,10,15,3,1,'#7df9ff'); else mrect(c,10,14,3,3,'#7df9ff');
+  rect(c,8,13,2,1,'#3a3870'); rect(c,15,21,2,1,'#4a3a80');
+  return c;
+};
+SPR.kucingPhone = (f,b) => {
+  const g = mk(); badanKucing(g,f,'phone'); ell(g,16,18,8,5,'p');
+  const c = paint(g,KUCING);
+  if (b) mrect(c,10,15,3,1,'#1d1b3a'); else mrect(c,10,14,3,3,'#1d1b3a');
+  rect(c,14,18,4,1,'#f6a6c8'); mput(c,14,19,'#6a4a90'); mput(c,15,20,'#6a4a90'); mrect(c,2,17,3,1,'#e8e0ff');
+  mrect(c,3,14,2,4,'#f6a6c8');
+  return c;
+};
+SPR.kucingHoodie = (f,b) => {
+  const g = mk(); badanKucing(g,f,'hoodie'); ell(g,16,19,6,4.5,'p');
+  const c = paint(g,KUCING);
+  if (b) mrect(c,10,15,3,1,'#1d1b3a'); else mrect(c,10,14,3,3,'#1d1b3a');
+  rect(c,14,18,4,1,'#f6a6c8'); mput(c,14,20,'#6a4a90'); mput(c,15,21,'#6a4a90');
+  rect(c,12,26,8,2,'#3a2f80'); put(c,13,23,'#f3ebff'); put(c,13,24,'#f3ebff'); put(c,18,23,'#f3ebff'); put(c,18,24,'#f3ebff');
+  return c;
+};
+SPR.kucingIkon = (f,b) => {
+  const g = mk();
+  mtri(g,[3,12],[4,2],[13,10],'h'); mtri(g,[6,10],[6,5],[11,9],'i');
+  rect(g,4,9,24,20,'h'); rect(g,3,11,26,16,'h');
+  const c = paint(g,KUCING);
+  if (b) { mrect(c,8,17,5,1,'#1d1b3a'); } else { mrect(c,8,14,5,5,'#1d1b3a'); mrect(c,9,15,2,2,'#7df9ff'); }
+  rect(c,15,11,2,2,f?'#7df9ff':'#4ab8c0'); rect(c,14,20,4,1,'#f6a6c8');
+  for (let x=11;x<=20;x+=2) { put(c,x,23,'#1d1b3a'); put(c,x+1,24,'#1d1b3a'); }
+  mrect(c,5,21,3,2,'#f6a6c8');
+  return c;
+};
+
+/* D1 · Golem Pekerja: golem batu berlumut dengan helm proyek */
+SPR.golem = (f,b) => {
+  const g = mk();
+  mrect(g,10,25,5,5,'s'); rect(g,8,16,16,10,'s'); mrect(g,3,17,5,9,'s'); mrect(g,2,24,6,5,'s'); rect(g,9,9,14,8,'s');
+  rect(g,11,3,10,2,'y'); rect(g,9,5,14,3,'y'); rect(g,7,8,18,2,'y');
+  rect(g,8,16,6,2,'m'); rect(g,18,17,5,2,'m'); rect(g,4,17,3,2,'m'); rect(g,10,10,3,1,'m');
+  const c = paint(g, { s:{b:'#9a8466',l:'#b8a384',d:'#6e5c44'}, m:{b:'#5aa33c',l:'#7cc65a',d:'#3d7a28'}, y:{b:'#f2c230',l:'#ffe066',d:'#c08a12'} });
+  rect(c,15,3,2,5,'#ffe066'); rect(c,14,6,4,2,'#fff6c0');
+  mrect(c,11,11,3,3,'#ffb030');
+  if (b) mrect(c,11,11,3,2,'#9a8466');
+  rect(c,13,15,6,1,'#4a3a28');
+  rect(c,14,19,4,4,'#6e5c44'); rect(c,15,20,2,2,f?'#ffd070':'#ffb030');
+  [[13,20],[13,21],[18,20],[18,21],[15,18],[16,18],[15,23],[16,23]].forEach(([x,y]) => put(c,x,y,'#6e5c44'));
+  put(c,10,19,'#6e5c44'); put(c,10,20,'#6e5c44'); put(c,11,21,'#6e5c44');
+  return c;
+};
+
+/* D2 · Berang-berang Pekerja: tukang bangunan yang ramah */
+SPR.berang = (f,b) => {
+  const g = mk();
+  ell(g,26,25.5,4.5,2.5,'t'); ell(g,16,25,8,5,'f'); ell(g,16,26,5,3,'m');
+  mell(g,6.5,11,2,2,'f'); ell(g,16,15,10,8.5,'f'); ell(g,16,18.5,5.5,4.5,'m');
+  rect(g,10,2,12,2,'y'); rect(g,9,4,14,3,'y'); rect(g,6,7,20,2,'y');
+  const c = paint(g, { f:{b:'#a8693a',l:'#c88a58',d:'#7a4a28'}, m:{b:'#e8c89a',l:'#f6e0bc',d:'#c8a070'}, t:{b:'#6a4023',l:'#8a5a38',d:'#4a2a14'}, y:{b:'#f2c230',l:'#ffe066',d:'#c08a12'} });
+  rect(c,15,2,2,5,'#ffe066'); rect(c,14,5,4,2,'#fff6c0');
+  mrect(c,10,13,2,3,INK); if (b) mrect(c,10,13,2,2,'#a8693a'); else { put(c,10,13,'#fff'); put(c,20,13,'#fff'); }
+  rect(c,14,16,4,2,'#3a2418'); rect(c,14,19,4,3,'#ffffff'); rect(c,14,22,4,1,'#d8d0c0'); mrect(c,11,20,3,1,'#6a3c24');
+  mrect(c,8,17,2,1,'#e88a6a');
+  [[24,25],[26,25],[25,26],[27,26],[25,24],[27,24]].forEach(([x,y]) => put(c,x,y,'#4a2a14'));
+  return c;
+};
+
+/* ===== Data karakter ===== */
+const DUNIA = [
+  { id:'atziluth', nama:'Atziluth', peran:'pemimpin dan pembuat keputusan', unsur:'Api', warna:'#e8541c', rek:'nyala', opsi:[
+    { s:'nyala', nama:'Nyala Mahkota', ket:'api bermahkota tiga lidah', kutip:'"Keputusannya: kita kerjakan yang ini dulu."',
+      karakter:'Api yang memutuskan. Tiga lidah api membentuk mahkota; alis tegas.', catatan:'Paling jelas terbaca sebagai pemimpin, dan siluetnya kuat di ukuran kecil. Jingga-emas adalah warna api.' },
+    { s:'singa', nama:'Singa Surai Api', ket:'anak singa bersurai api', kutip:'"Prioritasnya sudah kutetapkan."',
+      karakter:'Berwibawa tetapi masih menggemaskan.', catatan:'Wajah lebih ekspresif dan hangat. Lebih rumit untuk ukuran kecil, dan surai membuat animasi lebih berat.' } ] },
+  { id:'beriah', nama:'Beriah', peran:'peneliti, pembelajar, perencana', unsur:'Air', warna:'#3d7fb8', rek:'bubo', opsi:[
+    { s:'bubo', nama:'Bubo Kacamata', ket:'burung hantu biru berkacamata', kutip:'"Sudah kubaca semuanya. Ini rencananya."',
+      karakter:'Teliti, sabar, penjaga ingatan dan rencana.', catatan:'Ikon pengetahuan paling jelas; kacamata emas membedakannya dari burung hantu biasa. Biru adalah warna air.' },
+    { s:'aksolotl', nama:'Aksolotl', ket:'si pembelajar yang tumbuh terus', kutip:'"Menarik! Boleh kuselidiki lebih jauh?"',
+      karakter:'Penasaran dan pantang menyerah; seperti aksolotl yang bisa tumbuh kembali, ia belajar dari kesalahan.', catatan:'Unik dan lucu, tetapi kurang langsung terbaca sebagai "serba tahu".' } ] },
+  { id:'yetzirah', nama:'Yetzirah', peran:'pembentuk: koding dan rancangan', unsur:'Udara', warna:'#9a7be0', rek:'kucingVisor', opsi:[
+    { s:'kucingVisor', nama:'Kucing Visor', ket:'wajah android, mata visor menyala', kutip:'"Kodenya sudah kubentuk. Tinggal diuji."',
+      karakter:'Kucing berwajah android: keluarga langsung dari Panel dan Koding di PSE.', catatan:'Mata visor bisa berubah warna sesuai status (cyan saat kerja, jingga saat menunggu, merah saat galat).' },
+    { s:'kucingPhone', nama:'Kucing Headphone', ket:'wajah kucing, fokus dengan musik', kutip:'"Sebentar, lagi di zona. Tinggal satu fungsi lagi."',
+      karakter:'Kucing berkepala hangat dengan headphone; pilihan rekomendasi untuk Rakit di PSE.', catatan:'Lebih hidup dan ramah daripada visor, tapi kurang terlihat "mesin".' },
+    { s:'kucingHoodie', nama:'Kucing Hoodie', ket:'koder malam dalam hoodie', kutip:'"Commit dulu, kopi belakangan."',
+      karakter:'Koder yang bekerja malam, nyaman dan sedikit misterius.', catatan:'Siluet paling unik di antara varian kucing; wajah tetap terbaca di dalam tudung hoodie.' },
+    { s:'kucingIkon', nama:'Kucing Ikon', ket:'kepala saja, gaya logo PSE', kutip:'"Siap. Aku di sini kalau dibutuhkan."',
+      karakter:'Kepala solid dengan mata berlubang dan gril mulut, naik kelas dari logo PSE.', catatan:'Terbaik untuk ikon, avatar, dan favicon. Tidak punya tubuh, jadi pose terbatas.' } ] },
+  { id:'assiah', nama:'Assiah', peran:'pelaksana yang menjalankan', unsur:'Tanah', warna:'#5aa33c', rek:'golem', opsi:[
+    { s:'golem', nama:'Golem Pekerja', ket:'golem batu berlumut, helm proyek', kutip:'"Selesai. Sudah kuletakkan di folder yang kamu minta."',
+      karakter:'Kokoh, pendiam, menuntaskan pekerjaan. Mata menyala saat bekerja.', catatan:'Bentuk kotak tegas, paling mudah dibedakan dari tiga asisten lain. Lumut = unsur tanah.' },
+    { s:'berang', nama:'Berang-berang Pekerja', ket:'tukang bangunan yang ramah', kutip:'"Satu per satu, sampai beres."',
+      karakter:'Rajin membangun dan memperbaiki, ramah.', catatan:'Lebih akrab dan lucu, tetapi kurang terasa "mesin eksekusi".' } ] }
+];
+const TEKS = { diam:'', berpikir:'…', bekerja:'mengetik…', persetujuan:'boleh lanjut?', galat:'ups, gagal' };
+
+function kartuHTML(o, idx, rek, kecil) {
+  return `<article class="kartu${rek?' rek':''}" data-st="diam">
+    <div class="panggung"><span class="tanda">${idx}</span>${rek?'<span class="rekomendasi">rekomendasi</span>':''}
+      <div class="badan"><span class="gelembung"></span><div class="bungkus"><canvas width="32" height="32" data-s="${o.s}"></canvas></div><span class="bayangan"></span></div></div>
+    <div class="info"><h3>${o.nama}<small>${o.ket}</small></h3><p class="kutip">${o.kutip}</p>
+      <dl><dt>Karakter</dt><dd>${o.karakter}</dd><dt>Catatan</dt><dd>${o.catatan}</dd></dl>
+      ${kecil?'':`<div class="ukuran"><span>Uji ukuran</span><div><span class="mini"><canvas width="32" height="32" data-s="${o.s}" class="s1"></canvas></span>32 px</div><div><span class="mini"><canvas width="32" height="32" data-s="${o.s}" class="s2"></canvas></span>64 px</div></div>`}
+    </div></article>`;
+}
+const sp = id => DUNIA.flatMap(d => d.opsi).find(o => o.s === id);
+document.getElementById('keluarga').innerHTML = DUNIA.map(d => {
+  const o = sp(d.rek);
+  return `<article class="kartu" data-st="diam"><div class="panggung"><span class="tanda" style="color:${d.warna}">${d.unsur.toUpperCase()}</span>
+    <div class="badan"><span class="gelembung"></span><div class="bungkus"><canvas width="32" height="32" data-s="${o.s}"></canvas></div><span class="bayangan"></span></div></div>
+    <div class="info"><h3 style="color:${d.warna}">${d.nama}<small>${o.nama}</small></h3><p class="redup" style="font-size:13px">${d.peran}</p></div></article>`;
+}).join('');
+document.getElementById('bagian').innerHTML = DUNIA.map(d => `
+  <h2 class="bagian"><span class="titik" style="background:${d.warna}"></span>${d.nama}<span class="unsur" style="background:${d.warna}">${d.unsur}</span><span class="peran">${d.peran}</span></h2>
+  <div class="grid">${d.opsi.map((o,i) => kartuHTML(o, d.nama.slice(0,1) + (i+1), o.s === d.rek)).join('')}</div>`).join('');
+
+let tick = 0;
+function gambar() {
+  const cache = {};
+  document.querySelectorAll('canvas[data-s]').forEach(cv => {
+    const k = cv.dataset.s, g = cache[k] || (cache[k] = SPR[k](tick % 2, tick % 7 === 6)), ctx = cv.getContext('2d');
+    ctx.clearRect(0,0,N,N);
+    for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (g[y][x]) { ctx.fillStyle = g[y][x]; ctx.fillRect(x,y,1,1); }
+  });
+}
+gambar(); setInterval(() => { tick++; gambar(); }, 450);
+
+function setKeadaan(st) {
+  document.querySelectorAll('.kartu').forEach(k => { k.dataset.st = st; k.querySelector('.gelembung').textContent = TEKS[st]; });
+  document.querySelectorAll('#keadaan button').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st));
+}
+document.getElementById('keadaan').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setKeadaan(b.dataset.st); });
+document.getElementById('latar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  document.body.classList.toggle('gelap', b.dataset.tema === 'gelap');
+  document.querySelectorAll('#latar button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+</script>
+</body>
+</html>

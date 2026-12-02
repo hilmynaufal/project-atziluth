@@ -1,0 +1,94 @@
+# Rencana implementasi Tahap 1 (Node.js)
+
+Tujuan Tahap 1 dari BRIEF: server lokal, autentikasi perangkat, PWA minimal, chat dengan persona. Antarmuka antar bagian adalah kontrak di `aliran-peristiwa.md`.
+
+**Selesai bila:** dari HP lewat Tailscale kamu bisa mengirim pesan, melihat maskot berganti pose, menerima balasan dengan kepribadian Atziluth, memutus lalu menyambung ulang tanpa kehilangan riwayat, dan perangkat yang belum terdaftar ditolak.
+
+## Keputusan teknis
+
+| Hal | Pilihan | Alasan |
+|---|---|---|
+| Runtime | Node.js 24 (terpasang: v24.11.0) | Bahasa sama dengan klien, reducer bisa dipakai langsung |
+| Bahasa | JavaScript ESM + tipe JSDoc, diperiksa dengan `tsc --noEmit` | Tanpa langkah build; `bersama/reducer.mjs` dipakai apa adanya |
+| HTTP dan WebSocket | Fastify + `@fastify/websocket` | Ringan, validasi skema bawaan |
+| Validasi | Zod untuk amplop peristiwa dan perintah | Satu skema untuk server dan uji |
+| Database | `node:sqlite` bawaan Node, dibungkus lapisan repositori tipis | Nol dependensi native. Masih berstatus eksperimental, jadi bila bermasalah cukup ganti isi lapisan itu dengan `better-sqlite3` |
+| LLM | SDK `@anthropic-ai/sdk`; model dari konfigurasi (awal: Sonnet untuk chat, Haiku untuk tugas ringan) | Model tidak ditanam di kode |
+| PWA | Vite + Preact | Mockup sudah berbentuk keadaan → tampilan; Preact kecil dan cepat |
+| Uji | `node:test` bawaan | Tanpa kerangka tambahan |
+
+## Struktur berkas
+
+Satu repositori dengan npm workspaces:
+
+```
+project-atziluth/
+  bersama/        reducer.mjs, skema.mjs (Zod), tipe peristiwa; dipakai server dan PWA
+  server/         Fastify, penyimpanan peristiwa, autentikasi, agen
+  app/            PWA (Vite + Preact)
+  persona/        atziluth.md (system prompt, mudah disunting tanpa kode)
+  docs/           brief, mockup, kontrak
+  .env            kunci API (tidak di-commit)
+```
+
+## Tonggak
+
+Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
+
+### T0. Kerangka (selesai 2026-12-02)
+- Workspaces `bersama` dan `server` (`app` ditambahkan di T4); reducer, contoh, dan uji dipindah ke `bersama/`.
+- Skrip `npm run dev` (server dengan `node --watch`), `npm test` (`node:test`), dan `npm run tipe` (`tsc --noEmit`).
+- `git init` dan `.gitignore` (`.env`, `*.db`, `node_modules`), serta `.env.example`.
+- **Hasil:** `npm test` 15 dari 15 lulus, `npm run tipe` bersih, server kerangka berjalan.
+
+### T1. Penyimpanan dan aliran peristiwa (selesai 2026-12-02)
+- `bersama/skema.mjs` (Zod): validasi tiap jenis peristiwa; hanya peristiwa sah yang bisa disimpan.
+- `server/src/penyimpanan.js`: tabel `peristiwa`, `tambah` (memberi `seq` dan `t`), `sejak(seq, batas)`, dan pembangunan ulang keadaan dari DB saat server menyala.
+- `server/src/aplikasi.js`: WebSocket `/ws?sejak=` (snapshot, peristiwa susulan, siaran langsung), REST `/kesehatan` dan `/peristiwa`, ping 15 detik, `sistem.status` tiap 2 detik tanpa disimpan.
+- `server/src/status.js`: CPU, RAM, dan disk dibaca dari `os` dan `fs.statfsSync`. **Baterai belum terbaca** (`null`): Node tidak punya API bawaan untuk itu; menyusul sebagai tugas kecil terpisah.
+- Server hanya mendengarkan `127.0.0.1` sampai T2 (autentikasi) selesai. Port bawaan 4747, DB bawaan `data/atziluth.db` di akar proyek.
+- **Hasil:** `npm test` 39 dari 39 lulus (3 detik), `npm run tipe` bersih, uji asap dengan server sungguhan: snapshot dan status laptop asli diterima.
+- **Perubahan kontrak yang timbul:** `pesan.pengguna` ditambahkan (riwayat chat butuh pesan pengguna, bukan hanya balasan asisten); `baterai` boleh `null`; bentuk pesan snapshot dan arti `terpotong` didefinisikan; `sistem.status` dipakai klien PWA sebagai detak jantung karena peramban tidak melihat frame ping. Reducer diperbaiki agar keadaan identik sebelum dan sesudah lewat JSON.
+
+### T2. Autentikasi perangkat
+- **Pairing:** saat server mulai tanpa perangkat terdaftar, konsol menampilkan kode sekali pakai (berlaku 5 menit). HP mengirim kode tersebut ke `/pairing` dan menerima token acak 256 bit. Server hanya menyimpan hash token, nama perangkat, lingkup (`kendali` atau `lihat`), dan waktu terakhir dipakai.
+- Token dikirim lewat header `Authorization`, tidak lewat URL. Perangkat bisa dicabut dari konsol server dan dari layar Pengaturan.
+- Server hanya mendengarkan alamat Tailscale (dan `127.0.0.1`), tidak `0.0.0.0`.
+- Modul penyaring: `saring(peristiwa, lingkup, privat)` sesuai tabel di spesifikasi. Dibuat sekarang karena murah, dipakai penuh di Tahap 6.
+- Uji: tanpa token ditolak, token dicabut ditolak, kode pairing kedaluwarsa dan sekali pakai, klien `lihat` tidak bisa memerintah, penyaringan mode privat.
+- **Selesai bila:** semua uji di atas lulus.
+
+### T3. Persona dan agen minimal
+- `persona/atziluth.md` dibaca saat mulai (dan dimuat ulang bila berkas berubah).
+- Perintah `perintah.kirim` membuat tugas: `tugas.mulai` → `langkah.mulai` (fase `berpikir`) → panggilan Claude → `pesan.asisten` → `tugas.selesai`. Kegagalan API menjadi `tugas.gagal` dengan kode `koneksi` atau `tak_terduga`.
+- Belum ada alat. Riwayat percakapan dimuat dari peristiwa `pesan.*` terakhir.
+- Batas: panjang konteks, waktu tunggu 60 detik, dan satu tugas berjalan sekaligus.
+- Uji dengan klien Claude palsu (tanpa jaringan) untuk jalur sukses dan gagal; satu uji manual dengan kunci asli.
+- **Selesai bila:** pesan lewat skrip menghasilkan urutan peristiwa yang lolos reducer.
+
+### T4. PWA minimal
+- Layar **Rumah** dan **Perintah** dari mockup HP, dihubungkan ke aliran peristiwa lewat reducer bersama. Maskot memakai pose hasil `turunkanPose`.
+- Layar pairing (masukkan kode), indikator "Laptop terputus", sambung ulang dengan jeda 1, 2, 4, 8 detik (maks 30).
+- Manifest dan service worker supaya bisa dipasang ke layar utama.
+- **HTTPS wajib:** service worker dan pemasangan PWA hanya berjalan di konteks aman. Gunakan `tailscale serve` (sertifikat HTTPS otomatis untuk nama MagicDNS) di depan server.
+- **Selesai bila:** dipasang di HP dan seluruh kriteria "Selesai bila" di atas terpenuhi.
+
+## Setelah Tahap 1 (bukan bagian Tahap 1)
+
+Layar Tugas, Izin, dan Galeri; alat dan persetujuan nyata (Tahap 4); memori (Tahap 3); overlay desktop; dashboard eksternal.
+
+## Prasyarat dan risiko
+
+| Hal | Status atau tindakan |
+|---|---|
+| Tailscale | `tailscale` tidak terdeteksi di PATH laptop ini. Pasang dan masuk di laptop dan HP, aktifkan MagicDNS dan HTTPS, sebelum T4. |
+| Kunci API Claude | Simpan di `.env` atau variabel lingkungan; jangan di repositori atau di log. Dibutuhkan di T3. |
+| Laptop tidur | Server berhenti saat laptop sleep. Atur "jangan tidur saat dicolokkan" di Windows. |
+| Firewall Windows | Izinkan Node untuk jaringan privat hanya pada antarmuka Tailscale. |
+| `node:sqlite` eksperimental | Dibungkus lapisan repositori; ganti ke `better-sqlite3` bila ada masalah. |
+| Obrolan streaming | Kontrak v1 hanya punya `pesan.asisten` utuh, jadi balasan panjang muncul sekaligus. Bila terasa lambat, tambahkan `pesan.potongan` di v1.1 (peristiwa tambahan, tidak merusak klien lama karena jenis tak dikenal diabaikan). |
+| Kepribadian Atziluth | Belum ditulis. Dibutuhkan di T3; bisa dimulai dari draf pendek lalu disempurnakan sambil dipakai. |
+
+## Urutan kerja yang disarankan
+
+T0 → T1 → T2 → T3 → T4. T3 bisa diuji sebelum PWA ada, karena T1 sampai T3 hanya butuh skrip klien. Dengan begitu server sudah terbukti benar saat antarmuka mulai dihubungkan.

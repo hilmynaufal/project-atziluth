@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atziluth · Set pose keluarga kucing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Set pose empat kucing terpilih. Tiap pose mewakili satu sinyal agen. */
+  :root {
+    --font:"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono:ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    --bg:#f3f6f1; --line:#e1e7de; --text:#14201a; --muted:#56635b; --faint:#8a968e;
+    --brand:#438a2a; --brand-700:#346d23; --brand-50:#f4fbf0; --ink:#0f1813; --card:#fff;
+    --shadow:0 1px 2px rgba(20,32,26,.05), 0 10px 30px -14px rgba(20,32,26,.22);
+    --stage-a:#ffffff; --stage-b:#eaf2e6;
+  }
+  body.gelap { --stage-a:#1c2620; --stage-b:#0f1813; --bg:#0c120f; --text:#e6efe9; --muted:#9fb0a5; --line:#24312a; --card:#141d18; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 14px/1.55 var(--font); -webkit-font-smoothing:antialiased; transition:background .2s; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; border-radius:10px; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  .halaman { max-width:1240px; margin:0 auto; padding:28px 20px 72px; }
+  .alis { font-size:12px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--brand-700); margin:0; }
+  h1 { font-size:34px; font-weight:300; letter-spacing:-.015em; line-height:1.2; margin:8px 0 6px; }
+  p { margin:0; } .redup { color:var(--muted); }
+  .kendali { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:18px -20px 18px; padding:10px 20px; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  .label { font-size:12px; font-weight:700; color:var(--faint); }
+  .seg { display:inline-flex; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px; }
+  .seg button { border:0; background:transparent; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; color:var(--muted); }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; }
+  body.gelap .seg button[aria-pressed="true"] { background:#e6efe9; color:#0c120f; }
+  h2.bagian { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:22px; font-weight:800; margin:34px 0 4px; }
+  .peran { font-size:13px; color:var(--muted); font-weight:500; }
+  .keluarga { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:14px; margin-top:14px; }
+  .kartu { background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+  .panggung { position:relative; height:236px; display:grid; place-items:center;
+    background:linear-gradient(180deg, var(--stage-a) 0%, var(--stage-a) 74%, var(--stage-b) 74%, var(--stage-b) 100%); transition:background .2s; }
+  .tanda { position:absolute; left:14px; top:12px; font:700 11px/1 var(--mono); }
+  .badan { position:relative; margin-top:30px; }
+  .bungkus { animation:bob 2.6s ease-in-out infinite; }
+  .bungkus canvas { width:176px; height:176px; }
+  .bayangan { position:absolute; left:50%; bottom:-6px; width:104px; height:11px; margin-left:-52px; border-radius:50%; background:rgba(20,32,26,.16); }
+  body.gelap .bayangan { background:rgba(0,0,0,.4); }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-5px); } }
+  .info { padding:14px 18px 16px; display:flex; flex-direction:column; gap:8px; }
+  .info h3 { margin:0; font-size:19px; font-weight:800; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .info h3 small { font-size:12px; font-weight:600; color:var(--faint); }
+  .kutip { font-size:13px; font-style:italic; color:var(--brand-700); background:var(--brand-50); border-radius:12px; padding:8px 12px; }
+  body.gelap .kutip { background:#1b2a20; color:#9be07e; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); }
+  .chip i { width:12px; height:12px; border-radius:4px; display:inline-block; border:1px solid rgba(0,0,0,.15); }
+
+  .gulir { overflow-x:auto; margin-top:14px; border:1px solid var(--line); border-radius:20px; background:var(--card); box-shadow:var(--shadow); }
+  table.pose { border-collapse:separate; border-spacing:0; min-width:880px; width:100%; }
+  table.pose th, table.pose td { padding:10px 8px; text-align:center; vertical-align:middle; border-bottom:1px solid var(--line); background:linear-gradient(180deg, var(--stage-a), var(--stage-b)); transition:background .2s; }
+  table.pose th { background:var(--card); font-size:12px; font-weight:800; }
+  table.pose th small { display:block; font-weight:500; color:var(--faint); font-size:10.5px; }
+  table.pose td.nama { background:var(--card); text-align:left; font-weight:800; font-size:13px; padding-left:16px; position:sticky; left:0; z-index:1; min-width:112px; }
+  table.pose td.nama small { display:block; font-weight:500; color:var(--faint); font-size:10.5px; }
+  table.pose tr:last-child td { border-bottom:0; }
+  table.pose td canvas { width:104px; height:104px; margin:0 auto; }
+
+  .ikon { margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px; }
+  .ikon .kartu { padding:14px 16px; gap:10px; }
+  .ikon .baris { display:flex; gap:14px; align-items:flex-end; padding:10px 12px; border-radius:14px; background:var(--stage-b); transition:background .2s; }
+  .ikon .baris div { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10.5px; color:var(--faint); font-weight:700; }
+  .ikon .app { display:flex; gap:10px; align-items:center; }
+  .catatan { margin-top:30px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 20px; box-shadow:var(--shadow); }
+  .catatan b { display:block; margin-bottom:4px; }
+  @media (prefers-reduced-motion: reduce) { .bungkus { animation:none !important; } }
+  @media (max-width: 700px) { h1 { font-size:26px; } }
+</style>
+</head>
+<body>
+<div class="halaman">
+  <p class="alis">Atziluth · set pose</p>
+  <h1>Empat kucing terpilih</h1>
+  <p class="redup">Pilihan kamu: <b>Atziluth</b> Direktur berkacamata hitam (A2), <b>Beriah</b> Kacamata dan Buku (B2), <b>Yetzirah</b> Visor dan Headphone (Y1), <b>Assiah</b> Helm Proyek (A1 milik Assiah). Setiap pose di bawah mewakili satu sinyal agen, supaya maskot bisa menampilkan apa yang sedang dikerjakan asisten.</p>
+
+  <div class="kendali">
+    <span class="label">Pose barisan atas</span>
+    <div class="seg" id="pilihPose"></div>
+    <button class="seg" id="putar" aria-pressed="false" style="padding:6px 14px;font-weight:700;font-size:12.5px">▶ Putar siklus kerja</button>
+    <span class="label">Latar</span>
+    <div class="seg" id="latar"><button data-tema="terang" aria-pressed="true">Terang</button><button data-tema="gelap" aria-pressed="false">Gelap</button></div>
+  </div>
+
+  <h2 class="bagian">Barisan keluarga <span class="peran">ikuti pose yang dipilih di atas</span></h2>
+  <div class="keluarga" id="keluarga"></div>
+
+  <h2 class="bagian">Set pose lengkap <span class="peran">tujuh pose × empat karakter, bergerak dua bingkai</span></h2>
+  <div class="gulir"><table class="pose" id="tabel"></table></div>
+
+  <h2 class="bagian">Ikon kepala <span class="peran">untuk avatar, favicon, dan notifikasi</span></h2>
+  <div class="ikon" id="ikon"></div>
+
+  <div class="catatan">
+    <b>Cara pose terhubung ke sinyal agen</b>
+    <p class="redup">Diam = menunggu perintah. Berpikir = model sedang menalar. Membaca = alat yang hanya membaca (file, web). Menulis = alat yang mengubah sesuatu (kode, file, perintah). Menunggu = butuh persetujuanmu di HP. Galat = alat gagal. Selesai = tugas beres. Karena sinyalnya sama untuk keempat asisten, semuanya bisa memakai satu aliran peristiwa dari backend.</p>
+  </div>
+</div>
+
+<script>
+/* ===== Mesin sprite ===== */
+const N = 32, INK = '#17231c', INKC = '#1d1b3a';
+const mk = () => Array.from({length:N}, () => Array(N).fill(null));
+const inb = (x,y) => x>=0 && x<N && y>=0 && y<N;
+const put = (g,x,y,m) => { x=Math.round(x); y=Math.round(y); if (inb(x,y)) g[y][x]=m; };
+const rect = (g,x,y,w,h,m) => { for (let j=0;j<h;j++) for (let i=0;i<w;i++) put(g,x+i,y+j,m); };
+const ell = (g,cx,cy,rx,ry,m) => { for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const dx=(x+.5-cx)/rx, dy=(y+.5-cy)/ry; if (dx*dx+dy*dy<=1) g[y][x]=m; } };
+const tri = (g,a,b,c,m) => { const sg=(p,q,r)=>(p[0]-r[0])*(q[1]-r[1])-(q[0]-r[0])*(p[1]-r[1]);
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const p=[x+.5,y+.5], d1=sg(p,a,b), d2=sg(p,b,c), d3=sg(p,c,a);
+    const neg=d1<0||d2<0||d3<0, pos=d1>0||d2>0||d3>0; if (!(neg&&pos)) g[y][x]=m; } };
+const fx = ([x,y]) => [N-x,y];
+const mput = (g,x,y,m) => { put(g,x,y,m); put(g,N-1-x,y,m); };
+const mrect = (g,x,y,w,h,m) => { rect(g,x,y,w,h,m); rect(g,N-x-w,y,w,h,m); };
+const mtri = (g,a,b,c,m) => { tri(g,a,b,c,m); tri(g,fx(a),fx(b),fx(c),m); };
+const ring = (g,cx,cy,r1,r2,m,ymax=N) => { for (let y=0;y<N;y++) { if (y>ymax) continue; for (let x=0;x<N;x++) { const d=Math.hypot(x+.5-cx,y+.5-cy); if (d>=r1 && d<=r2) g[y][x]=m; } } };
+const hx = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+const darken = (h,a) => hex(hx(h).map(v => v*(1-a)));
+const mix = (a,b,t) => hex(hx(a).map((v,i) => v*(1-t)+hx(b)[i]*t));
+function paint(g,P) {
+  const c = mk();
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { const m=g[y][x]; if (!m) continue; const p=P[m];
+    if (p.flat) { c[y][x]=p.b; continue; }
+    const s=(xx,yy)=>inb(xx,yy)&&g[yy][xx]===m;
+    c[y][x] = !s(x,y+1) ? p.d : (!s(x,y-1)||!s(x-1,y)) ? p.l : p.b; }
+  const o = c.map(r=>r.slice());
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) { if (c[y][x]) continue;
+    for (const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]) { const nx=x+dx, ny=y+dy;
+      if (inb(nx,ny) && g[ny][nx]) { const p=P[g[ny][nx]]; o[y][x]=p.o||darken(p.d||p.b,.55); break; } } }
+  return o;
+}
+
+/* ===== Palet dan perlengkapan ===== */
+const BAHAN = {
+  i:{b:'#f6a6c8',l:'#ffc4de',d:'#d6809f'}, c:{b:'#ffd54a',l:'#fff08a',d:'#d9a010'}, ti:{b:'#d8323a',l:'#f06068',d:'#a01820'},
+  bk:{b:'#2f6aa0',l:'#4a88c2',d:'#1f4570'}, y:{b:'#f2c230',l:'#ffe066',d:'#c08a12'}, tb:{b:'#8a5a2c',l:'#a87848',d:'#5a3a18'},
+  v:{flat:true,b:'#1d1b3a',o:'#0e0d20'}, q:{b:'#4b3f99',l:'#6a5cc4',d:'#2f2870'}
+};
+const furPal = fur => ({ h:{b:fur,l:mix(fur,'#ffffff',.3),d:mix(fur,'#000000',.25)}, p:{b:mix(fur,'#ffffff',.86),l:'#ffffff',d:mix(fur,'#ffffff',.62)}, ...BAHAN });
+const BULU = { atz:'#f09a4a', ber:'#7aa8d8', yet:'#b79cf2', ass:'#8fc06a' };
+const cupBand = { pre(g) { ring(g,16,14,12.2,14,'q',14); }, cups(g) { mrect(g,2,12,4,8,'q'); } };
+const GEAR = {
+  direktur: { shades:true, post(g) { mrect(g,12,22,3,2,'p'); rect(g,15,23,2,2,'ti'); rect(g,14,25,4,3,'ti'); rect(g,15,28,2,1,'ti'); } },
+  kacamata: { post(g) { rect(g,11,23,10,6,'bk'); mrect(g,8,27,5,3,'p'); },
+    det(c) { ring(c,11.5,15.5,3.2,4.4,'#f0c050'); ring(c,20.5,15.5,3.2,4.4,'#f0c050'); rect(c,15,15,2,1,'#f0c050'); mrect(c,5,15,2,1,'#f0c050');
+      rect(c,13,24,6,1,'#ffd54a'); rect(c,13,26,6,1,'#9fc4ee'); } },
+  visorPhone: { visor:true, tanpaKumis:true, pre:cupBand.pre, post(g) { rect(g,7,12,18,8,'v'); cupBand.cups(g); } },
+  helm: { post(g) { rect(g,11,4,10,2,'y'); rect(g,9,6,14,3,'y'); rect(g,4,9,24,2,'y'); rect(g,9,25,14,2,'tb'); },
+    det(c) { rect(c,15,4,2,5,'#ffe066'); rect(c,14,7,4,2,'#fff6c0'); rect(c,15,25,2,2,'#ffd54a'); rect(c,21,22,2,3,'#c4ced6'); rect(c,20,20,4,2,'#c4ced6'); } }
+};
+
+/* ===== Mata, mulut, simbol per pose ===== */
+const CY = '#7df9ff', HJ = '#7bf08a', OR = '#ffb030', MR = '#ff5a5a';
+function mataKucing(c,pose,b) {
+  const I = INKC;
+  if (pose==='berpikir') { mrect(c,10,13,3,3,I); put(c,12,13,'#fff'); put(c,21,13,'#fff'); }
+  else if (pose==='membaca' || pose==='mengetik') { mrect(c,10,15,3,3,I); put(c,10,15,'#fff'); put(c,19,15,'#fff'); }
+  else if (pose==='menunggu') { mrect(c,10,13,3,4,I); put(c,10,13,'#fff'); put(c,19,13,'#fff'); }
+  else if (pose==='galat') { [[10,14],[12,14],[11,15],[10,16],[12,16]].forEach(([x,y]) => mput(c,x,y,I)); }
+  else if (pose==='selesai') { [[10,15],[11,14],[12,15]].forEach(([x,y]) => mput(c,x,y,I)); }
+  else if (b) mrect(c,10,15,3,1,I); else { mrect(c,10,14,3,3,I); put(c,10,14,'#fff'); put(c,19,14,'#fff'); }
+}
+function alis(c,pose,col) {
+  if (pose==='berpikir') rect(c,9,12,4,1,col);
+  else if (pose==='menunggu') mrect(c,9,12,4,1,col);
+  else if (pose==='galat') [[9,13],[10,12],[11,12],[12,11]].forEach(([x,y]) => mput(c,x,y,col));
+}
+function mataShades(c,pose,b,f) {
+  mrect(c,8,13,7,4,'#101018'); rect(c,15,13,2,1,'#101018'); mrect(c,6,13,2,1,'#101018');
+  const G = '#7080ff';
+  if (pose==='membaca' || pose==='mengetik') mrect(c,9,16,4,1,'#9aa6ff');
+  else if (pose==='galat') [[9,13],[10,14],[11,15],[12,16]].forEach(([x,y]) => mput(c,x,y,'#e5e8ff'));
+  else if (pose==='selesai') { mput(c,9,14,'#fff'); mput(c,12,15,'#fff'); mput(c,10,16,G); }
+  else if (pose==='berpikir') { mput(c,11,14,G); mput(c,12,14,G); }
+  else mput(c,f?9:10,14,G), mput(c,f?10:11,15,G);
+}
+function mataVisor(c,pose,b,f) {
+  rect(c,8,13,2,1,'#3a3870');
+  if (pose==='berpikir') { rect(c,11,13,3,3,CY); rect(c,20,13,3,3,CY); }
+  else if (pose==='membaca') { rect(c,9+f,15,4,2,CY); rect(c,19+f,15,4,2,CY); }
+  else if (pose==='mengetik') { [[11,14],[12,15],[11,16]].forEach(([x,y]) => put(c,x,y,HJ)); if (f) rect(c,14,16,3,1,HJ); }
+  else if (pose==='menunggu') mrect(c,10,13,3,4,OR);
+  else if (pose==='galat') [[10,14],[12,14],[11,15],[10,16],[12,16]].forEach(([x,y]) => mput(c,x,y,MR));
+  else if (pose==='selesai') [[10,15],[11,14],[12,15]].forEach(([x,y]) => mput(c,x,y,HJ));
+  else if (b) mrect(c,10,15,3,1,CY); else mrect(c,10,14,3,3,CY);
+}
+function mulut(c,pose,visor) {
+  const M = visor ? '#4a3a80' : '#6a4a90', y0 = visor ? 21 : 19;
+  if (!visor) rect(c,14,18,4,1,'#f6a6c8');
+  if (pose==='selesai') { rect(c,14,y0,4,2,M); rect(c,15,y0+1,2,1,'#f06a8a'); }
+  else if (pose==='galat') { put(c,14,y0+1,M); put(c,15,y0,M); put(c,16,y0,M); put(c,17,y0+1,M); }
+  else if (pose==='menunggu') rect(c,15,y0,2,2,M);
+  else if (pose==='berpikir') rect(c,15,y0,3,1,M);
+  else if (visor) rect(c,15,y0,2,1,M);
+  else { mput(c,14,y0,M); mput(c,15,y0+1,M); }
+}
+function simbol(c,pose,f) {
+  if (pose==='berpikir') { const k = '#8a968e'; rect(c,27,5,2,2,k); rect(c,30,5,2,2,f?k:null); if (f) rect(c,28,2,2,2,k); }
+  else if (pose==='menunggu') { const k = f?'#ffb030':'#ff9a1e'; ['###','..#','.##','...','.#.'].forEach((r,j) => [...r].forEach((ch,i) => { if (ch==='#') put(c,28+i,2+j,k); })); }
+  else if (pose==='galat') { ['.#.','.#.','.#.','...','.#.'].forEach((r,j) => [...r].forEach((ch,i) => { if (ch==='#') put(c,28+i,2+j,'#e5383b'); }));
+    rect(c,3,9+f,2,3,'#6fc0ea'); put(c,3,8+f,'#6fc0ea'); }
+  else if (pose==='selesai') { [[27,6],[28,7],[29,6],[30,5],[31,4]].forEach(([x,y]) => put(c,x,y,'#2fb344'));
+    if (f) { put(c,4,6,'#ffd54a'); put(c,28,11,'#ffd54a'); } else { put(c,5,4,'#ffd54a'); put(c,29,12,'#ffd54a'); } }
+}
+function benda(c,pose,f,paw) {
+  if (pose==='membaca') { rect(c,10,23,12,6,'#fffbe8'); rect(c,15,23,2,6,'#e0c890'); [24,26,28].forEach(y => { mrect(c,11,y,4,1,'#c9b890'); }); mrect(c,9,27,3,2,paw); }
+  else if (pose==='mengetik') { rect(c,10,22,12,6,'#3a3f4a'); rect(c,15,24,2,2,'#c8d0d8'); rect(c,8,28,16,1,'#2a2e38'); rect(c,9,21-f,3,2,paw); rect(c,20,20+f,3,2,paw); }
+}
+
+/* ===== Kucing: badan bersama + pose ===== */
+function kucing(fur, gear, f, b, pose) {
+  const g = mk();
+  if (gear.pre) gear.pre(g,f);
+  mtri(g,[5,10],[6,2],[13,9],'h'); mtri(g,[8,9],[7,5],[11,8],'i');
+  rect(g,6,9,20,14,'h'); rect(g,5,11,22,10,'h');
+  rect(g,9,23,14,5,'h'); ell(g,16,26,4,3,'p'); mrect(g,8,27,5,3,'p');
+  rect(g,23,25,6,2,'h'); rect(g,27,20-f,2,7+f,'h'); rect(g,27,20-f,2,2,'p');
+  ell(g,16,18,8,5,'p');
+  if (gear.post) gear.post(g,f);
+  const P = furPal(fur), c = paint(g,P);
+  if (gear.visor) mataVisor(c,pose,b,f);
+  else { if (gear.shades) mataShades(c,pose,b,f); else mataKucing(c,pose,b); alis(c,pose,darken(fur,.6)); }
+  mulut(c,pose,!!gear.visor);
+  if (!gear.tanpaKumis) mrect(c,2,17,3,1,'#fffbf0');
+  if (gear.det) gear.det(c,b,f);
+  benda(c,pose,f,P.p.b);
+  simbol(c,pose,f);
+  return c;
+}
+const TOKOH = [
+  { id:'atz', nama:'Atziluth', label:'A2 · Direktur', peran:'pemimpin dan pembuat keputusan', unsur:'Api', warna:'#e8541c', fur:BULU.atz, gear:GEAR.direktur, kutip:'"Saya sudah memutuskan. Lanjutkan."' },
+  { id:'ber', nama:'Beriah', label:'B2 · Kacamata dan Buku', peran:'peneliti, pembelajar, perencana', unsur:'Air', warna:'#3d7fb8', fur:BULU.ber, gear:GEAR.kacamata, kutip:'"Sudah kubaca semuanya. Ini rencananya."' },
+  { id:'yet', nama:'Yetzirah', label:'Y1 · Visor dan Headphone', peran:'pembentuk: koding dan rancangan', unsur:'Udara', warna:'#9a7be0', fur:BULU.yet, gear:GEAR.visorPhone, kutip:'"Kodenya sudah kubentuk. Tinggal diuji."' },
+  { id:'ass', nama:'Assiah', label:'A1 · Helm Proyek', peran:'pelaksana yang menjalankan', unsur:'Tanah', warna:'#5aa33c', fur:BULU.ass, gear:GEAR.helm, kutip:'"Selesai. Sudah kuletakkan di folder yang kamu minta."' }
+];
+const POSE = [
+  ['diam','Diam','siaga'], ['berpikir','Berpikir','menalar'], ['membaca','Membaca','alat baca'], ['mengetik','Menulis','alat tulis'],
+  ['menunggu','Menunggu','persetujuan'], ['galat','Galat','alat gagal'], ['selesai','Selesai','tugas beres']
+];
+const spr = (id,pose,f,b) => { const t = TOKOH.find(x => x.id===id); return kucing(t.fur,t.gear,f,b,pose); };
+
+/* ===== Halaman ===== */
+const el = id => document.getElementById(id);
+let poseAktif = 'diam', tick = 0, putar = false;
+el('pilihPose').innerHTML = POSE.map(([k,n]) => `<button data-p="${k}" aria-pressed="${k==='diam'}">${n}</button>`).join('');
+el('keluarga').innerHTML = TOKOH.map(t => `<article class="kartu"><div class="panggung"><span class="tanda" style="color:${t.warna}">${t.unsur.toUpperCase()}</span>
+  <div class="badan"><div class="bungkus"><canvas width="32" height="32" data-a="${t.id}" data-pose="aktif"></canvas></div><span class="bayangan"></span></div></div>
+  <div class="info"><h3 style="color:${t.warna}">${t.nama}<small>${t.label}</small></h3><p class="redup" style="font-size:13px">${t.peran}</p><p class="kutip">${t.kutip}</p>
+  <span class="chip"><i style="background:${t.fur}"></i>bulu ${t.fur} · unsur ${t.unsur.toLowerCase()}</span></div></article>`).join('');
+el('tabel').innerHTML = `<tr><th></th>${POSE.map(([k,n,s]) => `<th>${n}<small>${s}</small></th>`).join('')}</tr>` +
+  TOKOH.map(t => `<tr><td class="nama" style="color:${t.warna}">${t.nama}<small>${t.label}</small></td>${POSE.map(([k]) => `<td><canvas width="32" height="32" data-a="${t.id}" data-pose="${k}"></canvas></td>`).join('')}</tr>`).join('');
+el('ikon').innerHTML = TOKOH.map(t => `<div class="kartu"><h3 style="margin:0;font-size:16px;color:${t.warna}">${t.nama}</h3>
+  <div class="baris"><div><canvas width="24" height="24" data-ik="${t.id}" style="width:24px;height:24px"></canvas>24</div><div><canvas width="24" height="24" data-ik="${t.id}" style="width:48px;height:48px"></canvas>48</div><div><canvas width="24" height="24" data-ik="${t.id}" style="width:96px;height:96px"></canvas>96</div></div></div>`).join('');
+
+function gambar() {
+  const cache = {}, b = tick % 7 === 6, f = tick % 2;
+  document.querySelectorAll('canvas[data-a]').forEach(cv => {
+    const pose = cv.dataset.pose === 'aktif' ? poseAktif : cv.dataset.pose, k = cv.dataset.a + pose;
+    const g = cache[k] || (cache[k] = spr(cv.dataset.a, pose, f, b)), ctx = cv.getContext('2d');
+    ctx.clearRect(0,0,N,N);
+    for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (g[y][x]) { ctx.fillStyle = g[y][x]; ctx.fillRect(x,y,1,1); }
+  });
+  document.querySelectorAll('canvas[data-ik]').forEach(cv => {
+    const g = spr(cv.dataset.ik, 'diam', 0, false), ctx = cv.getContext('2d'); ctx.clearRect(0,0,24,24);
+    for (let y=0;y<24;y++) for (let x=0;x<24;x++) { const v = g[y][x+4]; if (v) { ctx.fillStyle = v; ctx.fillRect(x,y,1,1); } }
+  });
+}
+function setPose(p) { poseAktif = p; document.querySelectorAll('#pilihPose button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p)); gambar(); }
+el('pilihPose').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { putar = false; el('putar').setAttribute('aria-pressed','false'); el('putar').textContent = '▶ Putar siklus kerja'; setPose(b.dataset.p); } });
+const SIKLUS = ['diam','berpikir','membaca','berpikir','mengetik','menunggu','mengetik','selesai'];
+let langkah = 0;
+el('putar').addEventListener('click', () => { putar = !putar; el('putar').setAttribute('aria-pressed', putar); el('putar').textContent = putar ? '■ Hentikan siklus' : '▶ Putar siklus kerja'; });
+setInterval(() => { tick++; gambar(); }, 450);
+setInterval(() => { if (!putar) return; langkah = (langkah + 1) % SIKLUS.length; setPose(SIKLUS[langkah]); }, 1800);
+el('latar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  document.body.classList.toggle('gelap', b.dataset.tema === 'gelap');
+  document.querySelectorAll('#latar button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+gambar();
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "keterangan": "Urutan contoh: Atziluth menentukan prioritas minggu ini, sama dengan skenario di mockup. Tiap 'cek' memberi keadaan yang diharapkan setelah peristiwa dengan seq tersebut.",
+  "peristiwa": [
+    { "v": 1, "seq": 1, "t": "2026-12-02T09:00:00.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "tugas.mulai", "data": { "judul": "Tentukan prioritas minggu ini", "langkahTotal": 6, "sumber": "hp" } },
+    { "v": 1, "seq": 2, "t": "2026-12-02T09:00:01.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "langkah.mulai", "data": { "idx": 0, "judul": "Menimbang tugas", "fase": "berpikir" } },
+    { "v": 1, "seq": 3, "t": "2026-12-02T09:00:03.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "langkah.mulai", "data": { "idx": 1, "judul": "Baca papan Trello", "fase": "membaca" } },
+    { "v": 1, "seq": 4, "t": "2026-12-02T09:00:03.200Z", "asisten": "atz", "tugas": "tg_1", "jenis": "alat.panggil", "data": { "panggilId": "c1", "alat": "trello.baca", "ringkas": "papan PSE" } },
+    { "v": 1, "t": "2026-12-02T09:00:03.500Z", "asisten": "atz", "jenis": "sistem.status", "data": { "cpu": 22, "ram": 51, "disk": 41, "baterai": 82, "daring": true } },
+    { "v": 1, "seq": 5, "t": "2026-12-02T09:00:04.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "alat.hasil", "data": { "panggilId": "c1", "ok": true, "ringkas": "12 kartu, 3 mendesak" } },
+    { "v": 1, "seq": 6, "t": "2026-12-02T09:00:05.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "langkah.mulai", "data": { "idx": 2, "judul": "Memutuskan", "fase": "berpikir" } },
+    { "v": 1, "seq": 7, "t": "2026-12-02T09:00:08.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "langkah.mulai", "data": { "idx": 3, "judul": "Tulis PRIORITAS.md", "fase": "menulis" } },
+    { "v": 1, "seq": 8, "t": "2026-12-02T09:00:10.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "langkah.mulai", "data": { "idx": 4, "judul": "Kirim ke tim", "fase": "menunggu" } },
+    { "v": 1, "seq": 9, "t": "2026-12-02T09:00:10.100Z", "asisten": "atz", "tugas": "tg_1", "jenis": "izin.minta", "data": { "izinId": "iz_1", "risiko": "sedang", "judul": "Kirim ringkasan prioritas ke tim lewat email?", "rinci": "email.kirim(ke=\"tim@contoh.id\", lampiran=\"PRIORITAS.md\")", "kedaluwarsa": "2026-12-02T09:10:10.100Z" } },
+    { "v": 1, "seq": 10, "t": "2026-12-02T09:00:20.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "izin.putus", "data": { "izinId": "iz_1", "keputusan": "ya", "dari": "hp" } },
+    { "v": 1, "seq": 11, "t": "2026-12-02T09:00:20.500Z", "asisten": "atz", "tugas": "tg_1", "jenis": "izin.putus", "data": { "izinId": "iz_1", "keputusan": "tidak", "dari": "desktop" } },
+    { "v": 1, "seq": 12, "t": "2026-12-02T09:00:22.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "tugas.selesai", "data": { "ringkasan": "Keputusan terkirim" } },
+    { "v": 2, "seq": 13, "t": "2026-12-02T09:00:23.000Z", "asisten": "atz", "tugas": "tg_1", "jenis": "tugas.gagal", "data": { "kode": "tak_terduga", "pesan": "peristiwa dari versi masa depan, harus diabaikan" } },
+    { "v": 1, "seq": 14, "t": "2026-12-02T09:05:00.000Z", "asisten": "atz", "tugas": "tg_2", "jenis": "tugas.mulai", "data": { "judul": "Cek dashboard", "langkahTotal": 2, "sumber": "jadwal" } },
+    { "v": 1, "seq": 15, "t": "2026-12-02T09:05:01.000Z", "asisten": "atz", "tugas": "tg_2", "jenis": "langkah.mulai", "data": { "idx": 0, "judul": "Buka dashboard", "fase": "membaca" } },
+    { "v": 1, "seq": 16, "t": "2026-12-02T09:05:04.000Z", "asisten": "atz", "tugas": "tg_2", "jenis": "tugas.gagal", "data": { "kode": "koneksi", "pesan": "Koneksi ke browser laptop terputus" } }
+  ],
+  "cek": [
+    { "setelahSeq": 1,  "sekarang": "2026-12-02T09:00:00.500Z", "mode": "jalan",   "pose": "diam" },
+    { "setelahSeq": 2,  "sekarang": "2026-12-02T09:00:01.500Z", "mode": "jalan",   "pose": "berpikir" },
+    { "setelahSeq": 3,  "sekarang": "2026-12-02T09:00:03.100Z", "mode": "jalan",   "pose": "membaca" },
+    { "setelahSeq": 7,  "sekarang": "2026-12-02T09:00:08.500Z", "mode": "jalan",   "pose": "mengetik" },
+    { "setelahSeq": 9,  "sekarang": "2026-12-02T09:00:11.000Z", "mode": "izin",    "pose": "menunggu", "izinMenunggu": 1 },
+    { "setelahSeq": 10, "sekarang": "2026-12-02T09:00:20.500Z", "mode": "jalan",   "pose": "diam", "izinMenunggu": 0, "catatan": "izin sudah diputuskan; fase langkah masih 'menunggu' dan tidak punya pose sendiri, jadi diam" },
+    { "setelahSeq": 11, "sekarang": "2026-12-02T09:00:21.000Z", "mode": "jalan",   "izinMenunggu": 0, "catatan": "keputusan kedua ('tidak') harus diabaikan, mode tetap jalan" },
+    { "setelahSeq": 12, "sekarang": "2026-12-02T09:00:23.000Z", "mode": "selesai", "pose": "selesai" },
+    { "setelahSeq": 12, "sekarang": "2026-12-02T09:00:40.000Z", "mode": "siaga",   "pose": "diam", "catatan": "klien yang baru tersambung 18 detik setelah selesai tidak boleh menampilkan pose selesai" },
+    { "setelahSeq": 13, "sekarang": "2026-12-02T09:00:23.500Z", "mode": "selesai", "catatan": "peristiwa v2 diabaikan: tidak berubah jadi galat" },
+    { "setelahSeq": 16, "sekarang": "2026-12-02T09:05:05.000Z", "mode": "galat",   "pose": "galat" },
+    { "setelahSeq": 16, "sekarang": "2026-12-02T09:05:15.000Z", "mode": "siaga",   "pose": "diam" }
+  ]
+}
