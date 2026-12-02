@@ -1,6 +1,6 @@
 // Konfigurasi bersama server dan CLI.
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dariAkar = (/** @type {string} */ jalur) => fileURLToPath(new URL(`../../${jalur}`, import.meta.url));
@@ -30,6 +30,14 @@ export const PUSH_KONTAK = (process.env.ATZILUTH_PUSH_KONTAK ?? '').trim() || un
 // Kunci Brave Search API untuk alat cari_web milik Beriah. Kosong = Beriah tanpa pencarian (hanya baca alamat).
 export const BRAVE_API_KEY = (process.env.BRAVE_API_KEY ?? '').trim();
 export const BERKAS_PERSONA_BERIAH = resolve(process.env.ATZILUTH_PERSONA_BERIAH ?? dariAkar('persona/beriah.md'));
+// Assiah (pelaksana): browser terisolasi. ATZILUTH_BROWSER = jalur Edge/Chrome (kosong = cari otomatis),
+// ATZILUTH_BROWSER_TAMPAK=ya menampilkan jendela browser, ATZILUTH_VISION=ya mengirim screenshot ke model
+// (hanya bila model di ATZILUTH_MODEL mendukung gambar).
+export const BROWSER_JALUR = (process.env.ATZILUTH_BROWSER ?? '').trim();
+export const BROWSER_TAMPAK = /^(ya|1|true|on)$/i.test((process.env.ATZILUTH_BROWSER_TAMPAK ?? '').trim());
+export const VISION = /^(ya|1|true|on)$/i.test((process.env.ATZILUTH_VISION ?? '').trim());
+export const BERKAS_PERSONA_ASSIAH = resolve(process.env.ATZILUTH_PERSONA_ASSIAH ?? dariAkar('persona/assiah.md'));
+export const FOLDER_TANGKAPAN = resolve(process.env.ATZILUTH_TANGKAPAN ?? join(dirname(BERKAS_DB), 'tangkapan'));
 export const BOLEH_TULIS = !/^(tidak|0|false|off|mati)$/i.test((process.env.ATZILUTH_TULIS ?? '').trim());
 export const RUANG_KERJA = ruangMentah === undefined ? join(homedir(), 'ruang-atziluth') : ruangMentah.trim() === '' ? null : resolve(ruangMentah.trim());
 // Folder hasil build PWA (`npm run bangun`). Bila belum ada, server hanya menyajikan API.

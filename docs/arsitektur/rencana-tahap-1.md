@@ -181,3 +181,11 @@ Beriah meneliti di web dan menyimpan hasilnya sebagai catatan. Keputusan penggun
 - **Privasi:** kueri pencarian dikirim ke Brave; kueri dan isi halaman yang dibaca ikut ke OpenRouter. Kueri tidak boleh memuat data pribadi (diatur di persona).
 - **Uji:** 10 uji alat web (SSRF, pengalihan, izin untuk URL asing, pemotongan) dan 6 uji server Beriah (perutean, persona dan alat sendiri, riwayat terpisah, injeksi ditolak dan disetujui, satu tugas global, menulis hanya di `riset/`); total 208 lulus. Uji asap peramban: pemilih, maskot Beriah, izin, berkas jatuh di `riset/`. **Terverifikasi (2026-12-03):** pengguna mencari dari HP dengan Brave asli; `cari_web` memberi 5 hasil, lalu `baca_halaman` membuka halaman dari hasil itu tanpa izin dan tugas selesai. **Belum terverifikasi:** izin untuk URL asing dan menulis catatan riset dari HP dengan model asli.
 - **Sengaja belum ada:** serah-terima Atziluth ke Beriah, dua tugas paralel, Yetzirah dan Assiah, unduh PDF, eksekusi JavaScript halaman.
+
+## Asisten ketiga: Assiah (pelaksana), tingkat 1: browser terisolasi
+
+- **Cakupan:** `buka_halaman`, `screenshot_halaman`, `tutup_browser`. Belum ada klik, ketik, atau kendali desktop (tingkat 2 dan 3).
+- **Isolasi:** `playwright-core` dengan Edge/Chrome sistem, konteks baru dan kosong (tanpa login pemilik). Semua permintaan lewat satu penjaga: hanya https publik, navigasi frame utama hanya ke host yang sudah disetujui. Popup ditutup, unduhan dibatalkan, dialog ditolak, izin perangkat dan service worker diblokir. Host baru wajib izin dari HP; browser menutup sendiri setelah 5 menit menganggur.
+- **Pengalihan:** uji asap dengan Edge nyata menunjukkan pengalihan HTTP lintas host tidak melewati penjaga lagi. Karena itu URL akhir diperiksa setelah `goto`; bila host belum disetujui, halaman dikosongkan dan hasilnya "Pengalihan diblokir". Sisa risiko: satu GET buta ke host tujuan pengalihan sebelum diblokir, dan DNS rebinding.
+- **Screenshot:** PNG di `data/tangkapan` (`FOLDER_TANGKAPAN`), peristiwa `screenshot.baru`, `GET /tangkapan/:berkas` hanya lingkup `kendali`, `no-store`, dibersihkan setelah 7 hari. Layar lihat tidak pernah menerimanya. Gambar ke model hanya bila `ATZILUTH_VISION=ya`, dan hanya yang terbaru.
+- **Uji:** 223 lulus; uji asap Edge nyata lulus. **Belum terverifikasi:** tampilan dari HP, vision dengan model asli.

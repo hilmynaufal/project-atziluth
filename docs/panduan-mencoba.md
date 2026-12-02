@@ -195,3 +195,10 @@ Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke laya
 5. Hanya satu asisten bekerja pada satu waktu. Saat Beriah bekerja, tab Atziluth menampilkan catatan dan menunggu.
 
 **Privasi:** kueri pencarian dikirim ke Brave, dan kueri serta isi halaman yang dibaca ikut dikirim ke OpenRouter. Jangan memintanya mencari data pribadi Anda. Halaman web bisa memuat instruksi tersembunyi; pelindung utamanya adalah izin untuk alamat asing dan izin menulis.
+
+## I. Assiah: browser terisolasi (tingkat 1)
+
+1. Pastikan Edge atau Chrome terpasang (atau isi `ATZILUTH_BROWSER`). Mulai ulang server; log menyebut Assiah aktif.
+2. Di tab Perintah pilih **Assiah**. Coba: "Buka https://example.com dan ambil screenshot." Tab Izin menampilkan "Membuka example.com di browser?" dengan alamat lengkap; setujui.
+3. Screenshot muncul sebagai gambar di obrolan (ketuk untuk memperbesar). Model hanya "melihatnya" bila `ATZILUTH_VISION=ya` dan modelnya mendukung gambar.
+4. Browser ini kosong, tanpa login Anda, dan belum bisa mengklik atau mengetik.

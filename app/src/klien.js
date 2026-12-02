@@ -11,7 +11,7 @@ const RIWAYAT_PERISTIWA = 300;
 
 /**
  * @typedef {'pairing' | 'menyambung' | 'terhubung' | 'terputus'} Fase
- * @typedef {{ seq: number, a: string, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat', teks: string, t: string }} Pesan
+ * @typedef {{ seq: number, a: string, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat' | 'gambar', teks: string, t: string, gambar?: string }} Pesan
  * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
  * @typedef {{ get: (k: string) => string | null, set: (k: string, v: string) => void, remove: (k: string) => void }} Simpanan
  */
@@ -65,6 +65,7 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       case 'tugas.gagal': return { seq: p.seq, a, d: 'galat', teks: String(p.data?.pesan ?? 'Tugas gagal.'), t };
       case 'alat.panggil': return { seq: p.seq, a, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
       case 'alat.hasil': return { seq: p.seq, a, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
+      case 'screenshot.baru': return typeof p.data?.id === 'string' && /^tk_[0-9a-f]{10}$/.test(p.data.id) ? { seq: p.seq, a, d: 'gambar', teks: String(p.data?.judul ?? 'Screenshot'), t, gambar: p.data.id } : null;
       case 'izin.minta': return { seq: p.seq, a, d: 'info', teks: 'Menunggu persetujuanmu: ' + String(p.data?.judul ?? 'izin'), t };
       case 'izin.putus': return { seq: p.seq, a, d: 'alat', teks: '→ ' + ({ ya: 'Disetujui', tidak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa' }[/** @type {string} */ (p.data?.keputusan)] ?? 'Diputuskan'), t };
       case 'tugas.dihentikan': return { seq: p.seq, a, d: 'info', teks: 'Tugas dihentikan.', t };
@@ -198,6 +199,14 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Menyetujui atau menolak izin yang menunggu. @param {string} izinId @param {'ya' | 'tidak'} keputusan */
     putuskanIzin: (izinId, keputusan) => panggil(`/izin/${encodeURIComponent(izinId)}`, { keputusan }),
 
+    /** Mengambil screenshot (butuh token, jadi lewat fetch, bukan <img src>). Hasilnya URL objek; panggil URL.revokeObjectURL bila selesai. @param {string} id */
+    async ambilTangkapan(id) {
+      try {
+        const r = await fetchFn(`${awal()}/tangkapan/${encodeURIComponent(id)}.png`, { headers: auth() });
+        if (!r.ok) return { ok: false, url: null, galat: r.status === 404 ? 'Screenshot sudah dihapus.' : `Gagal (${r.status}).` };
+        return { ok: true, url: URL.createObjectURL(await r.blob()), galat: null };
+      } catch { return { ok: false, url: null, galat: 'Laptop tidak terjangkau.' }; }
+    },
     /** Kunci publik VAPID untuk berlangganan push. */
     async ambilKunciPush() {
       try {

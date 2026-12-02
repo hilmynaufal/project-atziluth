@@ -2,6 +2,8 @@
 // Hanya mendengarkan 127.0.0.1; akses dari HP lewat `tailscale serve` (HTTPS di depan server).
 // Semua rute kecuali /kesehatan dan /pairing butuh token perangkat.
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
@@ -35,6 +37,8 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
+ * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string, lihatGambar?: boolean, tutup?: () => Promise<void> } | null} [opsi.assiah]  asisten ketiga (pelaksana, browser); null = tidak ada
+ * @param {string | null} [opsi.folderTangkapan]  tempat file screenshot; disajikan lewat GET /tangkapan/:berkas (lingkup kendali)
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
  * @param {import('./dorong.js').PengirimPush} [opsi.kirimPush]  pengirim Web Push (diganti saat uji)
@@ -42,7 +46,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -104,6 +108,7 @@ export async function buatAplikasi(opsi = {}) {
   /** @type {Record<string, ReturnType<typeof buatAgen>>} */
   const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat, asisten: 'atz' }) };
   if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
+  if (assiah) agenPer.ass = buatAgen({ ...baseAgen, ambilPersona: assiah.ambilPersona, alat: assiah.alat, catatanAlat: assiah.catatanAlat, lihatGambar: assiah.lihatGambar, asisten: 'ass' });
   const semuaAgen = () => Object.values(agenPer);
   const agen = {
     /** @param {string} teks @param {string} [asisten] */
@@ -240,6 +245,14 @@ export async function buatAplikasi(opsi = {}) {
     return { ok: dorong.batalkan(/** @type {any} */ (req).perangkat.id, b.data.endpoint) };
   });
 
+  // Screenshot hanya untuk perangkat kendali; layar eksternal (lihat) tidak pernah menerimanya.
+  app.get('/tangkapan/:berkas', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const { berkas } = /** @type {{ berkas: string }} */ (req.params);
+    const jalur = folderTangkapan && /^tk_[0-9a-f]{10}\.png$/.test(berkas) ? join(folderTangkapan, berkas) : null;
+    if (!jalur || !existsSync(jalur)) return reply.code(404).send({ galat: 'tangkapan tidak ditemukan' });
+    return reply.header('content-type', 'image/png').header('cache-control', 'private, no-store').send(readFileSync(jalur));
+  });
+
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));
 
   app.get('/perangkat', { preHandler: wajib('kendali') }, async () => ({ perangkat: autentikasi.daftar() }));
@@ -317,6 +330,7 @@ export async function buatAplikasi(opsi = {}) {
     tertutup = true;
     for (const w of pewaktu) clearInterval(w);
     agen.tutup();
+    await assiah?.tutup?.();
     for (const s of klien.keys()) s.terminate();
     await app.close();
     penyimpanan.tutup();

@@ -10,7 +10,7 @@
 
 /** @typedef {{ id: string, nama: string, argumenMentah: string }} PanggilanAlat  argumen berupa teks JSON dari model; belum tentu sah */
 /** @typedef {{ id: string, type: 'function', function: { name: string, arguments: string } }} PanggilanOpenAi */
-/** @typedef {{ role: 'user', content: string } | { role: 'assistant', content: string | null, tool_calls?: PanggilanOpenAi[] } | { role: 'tool', tool_call_id: string, content: string }} PesanLlm */
+/** @typedef {{ role: 'user', content: string | ({ type: 'text', text: string } | { type: 'image_url', image_url: { url: string } })[] } | { role: 'assistant', content: string | null, tool_calls?: PanggilanOpenAi[] } | { role: 'tool', tool_call_id: string, content: string }} PesanLlm */
 /** @typedef {{ teks: string, panggilan: PanggilanAlat[], pemakaian: { masuk: number, keluar: number } | null }} HasilLlm  `teks` boleh kosong bila ada `panggilan` */
 /** @typedef {{ selesaikan: (a: { sistem: string, pesan: PesanLlm[], alat?: object[], sinyal?: AbortSignal }) => Promise<HasilLlm> }} KlienLlm */
 

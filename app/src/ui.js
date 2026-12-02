@@ -18,7 +18,7 @@ function useDetak(ms = 450) {
 }
 
 /** Asisten yang sudah ada. Yetzirah dan Assiah menyusul. */
-export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti']];
+export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti'], ['ass', 'Assiah', 'pelaksana']];
 const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
 const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
 
@@ -46,6 +46,21 @@ function Kepala({ fase, judul, id = 'atz' }) {
     <span class="chip"><span class="ava"><${Maskot} id=${id} pose="diam" bingkai=${0} kelas="kecil" /></span>${judul ?? namaDari(id)}</span>
     <span class="isi"></span><${Pil} fase=${fase} />
   </div>`;
+}
+
+function Tangkapan({ klien, m }) {
+  const [url, setUrl] = useState(/** @type {string | null} */ (null));
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const [besar, setBesar] = useState(false);
+  useEffect(() => {
+    let batal = false; /** @type {string | null} */ let dibuat = null;
+    klien.ambilTangkapan(m.gambar).then((/** @type {any} */ r) => { if (batal) { if (r.url) URL.revokeObjectURL(r.url); return; } dibuat = r.url; if (r.ok) setUrl(r.url); else setGalat(r.galat); });
+    return () => { batal = true; if (dibuat) URL.revokeObjectURL(dibuat); };
+  }, [m.gambar]);
+  return html`<figure class=${'tangkapan' + (besar ? ' besar' : '')}>
+    ${url ? html`<button type="button" class="tk-gambar" aria-label=${(besar ? 'Perkecil' : 'Perbesar') + ' screenshot: ' + m.teks} onClick=${() => setBesar(!besar)}><img src=${url} alt=${'Screenshot: ' + m.teks} /></button>` : html`<div class="tk-kosong">${galat ?? 'Memuat screenshot…'}</div>`}
+    <figcaption>${m.teks} · ${jam(m.t)}</figcaption>
+  </figure>`;
 }
 
 function Meter({ nama, nilai }) {
@@ -186,6 +201,7 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
       ${pesan.map((m) => m.d === 'asisten'
         ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} id=${m.a} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as">${m.teks}<time>${jam(m.t)}</time></div></div>`
         : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
+        : m.d === 'gambar' ? html`<${Tangkapan} key=${m.seq} klien=${klien} m=${m} />`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
       ${bekerjaDiSini ? html`<div class="asisten-baris"><span class="ava"><${Maskot} id=${aktif} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label=${namaDari(aktif) + ' sedang menyusun jawaban'}><i></i><i></i><i></i></div></div>` : null}
       ${keadaan.izin.length ? html`<div class="catatan izin-tunggu" role="status"><b>Menunggu persetujuanmu</b><span>${keadaan.izin[0].judul}</span><button onClick=${() => pindah?.('izin')}>Tinjau ›</button></div>` : null}
