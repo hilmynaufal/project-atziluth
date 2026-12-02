@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
+import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
 
 const html = htm.bind(h);
 
@@ -76,6 +77,28 @@ export function Pairing({ klien, status }) {
   </main>`;
 }
 
+function Notifikasi({ klien }) {
+  const [st, setSt] = useState(/** @type {import('./dorong.js').StatusPush | null} */ (null));
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  useEffect(() => { statusPush().then(setSt); }, []);
+  async function ubah() {
+    if (sibuk) return;
+    setSibuk(true); setGalat(null);
+    const r = st === 'aktif' ? await matikanPush(klien) : await aktifkanPush(klien);
+    if (!r.ok) setGalat(r.galat);
+    setSt(await statusPush());
+    setSibuk(false);
+  }
+  if (st === null) return null;
+  const teks = { 'tak-didukung': 'Tidak didukung di peramban ini', ditolak: 'Diblokir di pengaturan peramban', mati: 'Mati', aktif: 'Aktif' }[st];
+  return html`<div class="notif">
+    <p><b>Notifikasi izin</b><small>${teks}</small></p>
+    ${st === 'mati' || st === 'aktif' ? html`<button disabled=${sibuk} onClick=${ubah}>${st === 'aktif' ? 'Matikan' : 'Aktifkan'}</button>` : null}
+    ${galat ? html`<p class="galat" role="alert">${galat}</p>` : null}
+  </div>`;
+}
+
 export function Rumah({ klien, status, pindah }) {
   const bingkai = useDetak();
   const sekarang = Date.now();
@@ -114,6 +137,7 @@ export function Rumah({ klien, status, pindah }) {
     <h3 class="sub">Perangkat ini</h3>
     <section class="kartu perangkat">
       <p><b>${status.perangkat?.nama ?? 'Perangkat ini'}</b><small>${status.perangkat?.lingkup === 'lihat' ? 'hanya melihat' : 'kendali penuh'}</small></p>
+      ${status.perangkat?.lingkup === 'lihat' ? null : html`<${Notifikasi} klien=${klien} />`}
       <div class="baris-tombol">
         <button class="bahaya" onClick=${() => { if (confirm('Hentikan semua tugas sekarang?')) klien.berhentiDarurat(); }}>Berhenti darurat</button>
         <button onClick=${() => { if (confirm('Lepas perangkat ini? Kamu perlu kode pairing baru untuk menyambung lagi.')) klien.keluar(); }}>Lepas perangkat</button>
@@ -227,6 +251,14 @@ export function App({ klien }) {
     return () => { document.removeEventListener('visibilitychange', ulang); globalThis.removeEventListener('online', ulang); };
   }, [klien]);
   const pindah = (/** @type {string} */ k) => { setLayar(k); globalThis.history.replaceState(null, '', '#' + k); };
+  // Klik notifikasi saat aplikasi sudah terbuka: service worker meminta kita membuka layar Izin.
+  useEffect(() => {
+    const sw = globalThis.navigator?.serviceWorker;
+    if (!sw) return;
+    const dengar = (/** @type {MessageEvent} */ e) => { if (e.data?.jenis === 'buka-izin') pindah('izin'); };
+    sw.addEventListener('message', dengar);
+    return () => sw.removeEventListener('message', dengar);
+  }, []);
 
   if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
   return html`<div class="app">

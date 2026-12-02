@@ -115,3 +115,8 @@ button.utama:disabled { opacity: .45; cursor: default; }
 .baris-tombol button:disabled { opacity: .5; }
 .catatan.izin-tunggu { display: flex; flex-direction: column; gap: 4px; align-items: center; border-radius: 18px; background: color-mix(in srgb, var(--tunggu) 22%, var(--kartu)); color: var(--tx); }
 .catatan.izin-tunggu button { font-weight: 800; text-decoration: underline; min-height: 32px; }
+
+/* Notifikasi push */
+.notif { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.notif p { margin: 0; } .notif small { display: block; color: var(--mut); font-size: 12px; font-weight: 500; }
+.notif button { font-weight: 800; padding: 8px 14px; border-radius: 99px; background: var(--lembut); min-height: 36px; }

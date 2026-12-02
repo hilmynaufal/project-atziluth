@@ -170,3 +170,11 @@ Atziluth bisa membuat atau menimpa berkas teks di folder kerja, tetapi **tidak p
 ## Mulai dari nol
 
 Data (perangkat, riwayat obrolan) ada di `data/atziluth.db`. Untuk mengulang dari awal: matikan server, hapus berkas itu, dan jalankan lagi. Di HP, pilih **Lepas perangkat** di layar Rumah.
+
+## F. Notifikasi saat izin menunggu
+
+1. `npm run bangun`, mulai ulang server, buka aplikasi di HP (di iPhone: dari ikon layar utama).
+2. Di Rumah, kartu **Perangkat ini** → **Notifikasi izin** → **Aktifkan**, izinkan notifikasi.
+3. Tutup aplikasi (atau kunci layar), lalu dari tab lain/HP lain minta Atziluth menulis berkas. HP harus menerima "Atziluth menunggu persetujuanmu"; mengetuknya membuka layar Izin.
+
+Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke layanan push. Bila tidak ada notifikasi: cek status di kartu (Diblokir = ubah izin situs di peramban), dan konsol server (baris "Push gagal ...").

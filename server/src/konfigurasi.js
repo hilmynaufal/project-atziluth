@@ -24,6 +24,8 @@ export const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL ?? '').trim(
 // Folder kerja: satu-satunya tempat Atziluth boleh membaca berkas. Bawaan: ~/ruang-atziluth (dibuat bila belum ada).
 // ATZILUTH_RUANG= (kosong) mematikan alat berkas; Atziluth lalu hanya bercakap.
 const ruangMentah = process.env.ATZILUTH_RUANG;
+// Subjek VAPID untuk layanan push (mailto: atau https:). Bukan data pribadi; bawaannya alamat contoh.
+export const PUSH_KONTAK = (process.env.ATZILUTH_PUSH_KONTAK ?? '').trim() || undefined;
 // ATZILUTH_TULIS=tidak mematikan penulisan berkas (alat baca tetap aktif). Menulis selalu butuh persetujuan dari HP.
 export const BOLEH_TULIS = !/^(tidak|0|false|off|mati)$/i.test((process.env.ATZILUTH_TULIS ?? '').trim());
 export const RUANG_KERJA = ruangMentah === undefined ? join(homedir(), 'ruang-atziluth') : ruangMentah.trim() === '' ? null : resolve(ruangMentah.trim());

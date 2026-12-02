@@ -13,6 +13,7 @@ import { Autentikasi } from './autentikasi.js';
 import { saring, saringKeadaan } from './saring.js';
 import { bacaStatusLaptop } from './status.js';
 import { buatAgen, GalatAgen } from './agen.js';
+import { buatDorong } from './dorong.js';
 import { PERSONA_CADANGAN } from './persona.js';
 
 const MASA_TIKET_MS = 30_000;
@@ -35,10 +36,12 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
+ * @param {import('./dorong.js').PengirimPush} [opsi.kirimPush]  pengirim Web Push (diganti saat uji)
+ * @param {string} [opsi.kontakPush]           subjek VAPID (mailto: atau https:)
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -55,6 +58,8 @@ export async function buatAplikasi(opsi = {}) {
       },
     });
   }
+
+  const dorong = buatDorong({ db: penyimpanan.db, kirim: kirimPush, kontak: kontakPush });
 
   let keadaan = keadaanAwal();
   for (const p of penyimpanan.dariTugasTerakhir()) keadaan = terapkan(keadaan, p);
@@ -80,6 +85,8 @@ export async function buatAplikasi(opsi = {}) {
     const p = penyimpanan.tambah(masukan);
     keadaan = terapkan(keadaan, p);
     siarkan(p);
+    // Isi notifikasi generik: layar kunci HP bisa dilihat orang lain.
+    if (p.jenis === 'izin.minta') void dorong.kabari({ judul: 'Atziluth menunggu persetujuanmu', isi: 'Ketuk untuk meninjau permintaan.', tag: 'izin' }).catch(() => {});
     return p;
   }
 
@@ -194,6 +201,21 @@ export async function buatAplikasi(opsi = {}) {
     if (!b.success) return reply.code(400).send({ galat: "keputusan harus 'ya' atau 'tidak'" });
     if (!agen.putuskanIzin(id, b.data.keputusan, 'hp')) return reply.code(404).send({ galat: 'izin tidak ditemukan atau sudah diputuskan' });
     return { ok: true };
+  });
+
+  // ---- Notifikasi push (lingkup kendali) ----
+
+  app.get('/push/kunci', { preHandler: wajib('kendali') }, async () => ({ kunci: dorong.kunciPublik() }));
+
+  app.post('/push/langganan', { preHandler: wajib('kendali') }, async (req, reply) => {
+    if (!dorong.daftarkan(/** @type {any} */ (req).perangkat.id, req.body)) return reply.code(400).send({ galat: 'langganan push tidak sah' });
+    return { ok: true };
+  });
+
+  app.post('/push/batal', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = z.object({ endpoint: z.string().max(2048) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'endpoint wajib diisi' });
+    return { ok: dorong.batalkan(/** @type {any} */ (req).perangkat.id, b.data.endpoint) };
   });
 
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));

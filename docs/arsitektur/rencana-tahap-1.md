@@ -147,3 +147,12 @@ Layar Tugas, Izin, dan Galeri; alat dan persetujuan nyata (Tahap 4); memori (Tah
 ## Urutan kerja yang disarankan
 
 T0 → T1 → T2 → T3 → T4. T3 bisa diuji sebelum PWA ada, karena T1 sampai T3 hanya butuh skrip klien. Dengan begitu server sudah terbukti benar saat antarmuka mulai dihubungkan.
+
+## Notifikasi push untuk izin (kode selesai 2026-12-03, belum diuji dari HP)
+
+Saat `izin.minta` dicatat, server mengirim Web Push ke semua perangkat **kendali** aktif yang berlangganan, supaya izin terlihat walau aplikasi tertutup (izin kedaluwarsa dalam 2 menit).
+
+- **Server** (`server/src/dorong.js`, paket `web-push`): kunci VAPID dibuat sekali dan disimpan di tabel `pengaturan`; langganan di tabel `langganan_push`. Endpoint harus `https`. Langganan yang dijawab 404/410 dihapus; perangkat yang dicabut dan perangkat `lihat` tidak menerima. REST: `GET /push/kunci`, `POST /push/langganan`, `POST /push/batal` (lingkup `kendali`, batal hanya oleh pemilik).
+- **Privasi:** muatan generik ("Atziluth menunggu persetujuanmu", "Ketuk untuk meninjau permintaan.") tanpa nama berkas atau isi tulisan, karena layar kunci bisa dilihat orang lain. Muatan dienkripsi untuk perangkat pelanggan; layanan push (Google/Apple/Mozilla) hanya mengetahui adanya pesan untuk endpoint itu. Konsekuensinya laptop harus bisa keluar ke layanan push. Subjek VAPID bawaan `mailto:atziluth@example.com`, ganti lewat `ATZILUTH_PUSH_KONTAK` bila ditolak.
+- **PWA:** `sw.js` menangani `push` dan `notificationclick` (membuka layar Izin); `app/src/dorong.js` mengurus izin notifikasi dan langganan; kartu "Notifikasi izin" (Aktifkan/Matikan) di Rumah. Di iPhone, notifikasi hanya jalan bila aplikasi dipasang ke layar utama.
+- **Uji:** 5 uji server (kunci, pengiriman generik, batal, perangkat dicabut, 410) dan 5 uji klien; total 185. Pengiriman nyata ke layanan push belum diuji.

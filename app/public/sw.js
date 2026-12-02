@@ -28,3 +28,24 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const salin = r.clone(); caches.open(VERSI).then((c) => c.put(req, salin)); } return r; })));
   }
 });
+
+// Notifikasi push: server hanya mengirim pemberitahuan generik bahwa ada izin yang menunggu.
+// Isi tulisan tidak pernah ikut; jawabannya dilakukan di aplikasi.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { /* muatan tidak sah: pakai teks bawaan */ }
+  e.waitUntil(self.registration.showNotification(String(m.judul || 'Atziluth'), {
+    body: String(m.isi || 'Ada yang menunggu.'), tag: String(m.tag || 'atziluth'), renotify: true,
+    icon: '/ikon-192.png', badge: '/ikon-192.png', data: { url: '/#izin' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const tujuan = new URL('/#izin', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((daftar) => {
+    const buka = daftar.find((c) => new URL(c.url).origin === self.location.origin);
+    if (buka) return buka.focus().then((c) => { try { c.postMessage({ jenis: 'buka-izin' }); } catch { /* */ } return c; });
+    return self.clients.openWindow(tujuan);
+  }));
+});

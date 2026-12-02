@@ -197,6 +197,19 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Menyetujui atau menolak izin yang menunggu. @param {string} izinId @param {'ya' | 'tidak'} keputusan */
     putuskanIzin: (izinId, keputusan) => panggil(`/izin/${encodeURIComponent(izinId)}`, { keputusan }),
 
+    /** Kunci publik VAPID untuk berlangganan push. */
+    async ambilKunciPush() {
+      try {
+        const r = await fetchFn(`${awal()}/push/kunci`, { headers: auth() });
+        const isi = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, kunci: String(isi.kunci), galat: null } : { ok: false, galat: String(isi.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** @param {unknown} langganan hasil PushSubscription.toJSON() */
+    daftarkanPush: (langganan) => panggil('/push/langganan', /** @type {object} */ (langganan)),
+    /** @param {string} endpoint */
+    batalkanPush: (endpoint) => panggil('/push/batal', { endpoint }),
+
     /** Melepas perangkat ini dari laptop (hanya di sisi HP; pencabutan di server lewat CLI atau REST). */
     keluar() { cabutLokal(null); },
 

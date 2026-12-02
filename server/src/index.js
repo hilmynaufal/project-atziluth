@@ -5,7 +5,7 @@ import { buatAplikasi } from './aplikasi.js';
 import { buatKlienOpenRouter } from './llm.js';
 import { buatPemuatPersona } from './persona.js';
 import { buatAlatBerkas } from './alat/berkas.js';
-import { ASAL_DIIZINKAN, BERKAS_DB, BOLEH_TULIS, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA } from './konfigurasi.js';
+import { ASAL_DIIZINKAN, BERKAS_DB, BOLEH_TULIS, PUSH_KONTAK, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA } from './konfigurasi.js';
 
 mkdirSync(dirname(BERKAS_DB), { recursive: true });
 
@@ -37,7 +37,7 @@ if (RUANG_KERJA) {
 }
 
 const adaApp = existsSync(resolve(DIREKTORI_APP, 'index.html'));
-const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat });
+const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat, kontakPush: PUSH_KONTAK });
 await server.app.listen({ host: HOST, port: PORT });
 console.log(`Atziluth server berjalan di http://${HOST}:${PORT} · DB: ${BERKAS_DB}`);
 console.log(adaApp ? `Aplikasi HP: http://${HOST}:${PORT}/ (dari ${DIREKTORI_APP})` : 'Aplikasi HP belum dibangun (jalankan: npm run bangun). Hanya API yang aktif.');
