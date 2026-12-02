@@ -50,13 +50,17 @@ Tiap tonggak bisa diuji sendiri. Kerjakan berurutan.
 - **Hasil:** `npm test` 39 dari 39 lulus (3 detik), `npm run tipe` bersih, uji asap dengan server sungguhan: snapshot dan status laptop asli diterima.
 - **Perubahan kontrak yang timbul:** `pesan.pengguna` ditambahkan (riwayat chat butuh pesan pengguna, bukan hanya balasan asisten); `baterai` boleh `null`; bentuk pesan snapshot dan arti `terpotong` didefinisikan; `sistem.status` dipakai klien PWA sebagai detak jantung karena peramban tidak melihat frame ping. Reducer diperbaiki agar keadaan identik sebelum dan sesudah lewat JSON.
 
-### T2. Autentikasi perangkat
-- **Pairing:** saat server mulai tanpa perangkat terdaftar, konsol menampilkan kode sekali pakai (berlaku 5 menit). HP mengirim kode tersebut ke `/pairing` dan menerima token acak 256 bit. Server hanya menyimpan hash token, nama perangkat, lingkup (`kendali` atau `lihat`), dan waktu terakhir dipakai.
-- Token dikirim lewat header `Authorization`, tidak lewat URL. Perangkat bisa dicabut dari konsol server dan dari layar Pengaturan.
-- Server hanya mendengarkan alamat Tailscale (dan `127.0.0.1`), tidak `0.0.0.0`.
-- Modul penyaring: `saring(peristiwa, lingkup, privat)` sesuai tabel di spesifikasi. Dibuat sekarang karena murah, dipakai penuh di Tahap 6.
-- Uji: tanpa token ditolak, token dicabut ditolak, kode pairing kedaluwarsa dan sekali pakai, klien `lihat` tidak bisa memerintah, penyaringan mode privat.
-- **Selesai bila:** semua uji di atas lulus.
+### T2. Autentikasi perangkat (selesai 2026-12-02)
+- **Pairing:** saat server mulai tanpa perangkat dan tanpa kode berlaku, konsol menampilkan kode sekali pakai `XXXX-XXXX` (berlaku 5 menit, 8 karakter tanpa huruf mirip). HP mengirimnya ke `POST /pairing` dan menerima token acak 256 bit. Server hanya menyimpan hash SHA-256 token dan kode. Lingkup (`kendali` atau `lihat`) ditentukan oleh kode, bukan oleh peminta. Lima kode salah mengunci `/pairing` selama semenit.
+- **CLI:** `npm run perangkat -w server -- baru [kendali|lihat]`, `daftar`, `cabut <id>`. Bekerja langsung pada DB; perangkat yang dicabut lewat CLI diputus server paling lambat 15 detik kemudian, sedangkan lewat REST (`DELETE /perangkat/:id`) seketika.
+- **Token di header, tiket untuk WebSocket.** REST memakai `Authorization: Bearer`. API WebSocket di peramban tidak bisa memasang header, jadi PWA menukar token dengan tiket sekali pakai berumur 30 detik (`POST /tiket`) lalu menyambung ke `/ws?tiket=...`. Token tidak pernah masuk URL, dan `?token=` ditolak.
+- **Hanya `127.0.0.1`.** Rencana awal (mendengarkan alamat Tailscale) diganti: server tetap di `127.0.0.1` dan `tailscale serve` di depannya memberi akses tailnet sekaligus HTTPS yang dibutuhkan T4. Permukaan serangan lebih kecil.
+- **Pertahanan Origin.** Permintaan dengan header `Origin` asing ditolak (403), supaya halaman web lain di laptop tidak bisa menyambung ke server lokal. Yang diizinkan: `localhost`/`127.0.0.1` dan daftar di `ATZILUTH_ASAL` (mis. nama `ts.net` milik laptop).
+- **Penyaring** (`server/src/saring.js`): klien `lihat` memakai daftar putih jenis peristiwa; obrolan dan screenshot tidak pernah dikirim. Mode privat (`POST /privat`, tersimpan di DB) menyamarkan judul, perintah, hasil, dan isi izin, dan klien `lihat` langsung menerima snapshot baru saat mode berubah.
+- Rute: `/kesehatan` dan `/pairing` publik; `/saya`, `/peristiwa`, `/tiket`, `/ws` butuh token apa pun; `/perangkat` dan `/privat` butuh `kendali`.
+- **Hasil:** `npm test` 73 dari 73 lulus (3 detik), `npm run tipe` bersih, uji asap dengan server sungguhan: kode di konsol → pairing → token → tiket → WebSocket → cabut lewat CLI → token ditolak.
+- **Keputusan yang melebihi spesifikasi awal:** (1) Mode privat juga menyamarkan judul tugas dan langkah; mockup dashboard masih menampilkannya. (2) Obrolan tidak pernah sampai ke layar eksternal, bahkan saat privat mati.
+- **Belum dikerjakan:** pembatasan laju untuk rute selain `/pairing`; layar Pengaturan di PWA untuk mencabut perangkat (butuh T4); kedaluwarsa token otomatis (token berlaku sampai dicabut).
 
 ### T3. Persona dan agen minimal
 - `persona/atziluth.md` dibaca saat mulai (dan dimuat ulang bila berkas berubah).

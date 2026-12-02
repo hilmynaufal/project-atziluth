@@ -1,33 +1,57 @@
-// Server: aliran peristiwa lewat WebSocket, riwayat lewat REST. Autentikasi menyusul di T2,
-// jadi di T1 server hanya boleh mendengarkan 127.0.0.1.
+// Server: aliran peristiwa lewat WebSocket, riwayat dan pengelolaan perangkat lewat REST.
+// Hanya mendengarkan 127.0.0.1; akses dari HP lewat `tailscale serve` (HTTPS di depan server).
+// Semua rute kecuali /kesehatan dan /pairing butuh token perangkat.
+import { randomBytes } from 'node:crypto';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
+import { z } from 'zod';
 import { keadaanAwal, terapkan } from '@atziluth/bersama/reducer';
 import { DATA_STATUS } from '@atziluth/bersama/skema';
 import { Penyimpanan } from './penyimpanan.js';
+import { Autentikasi } from './autentikasi.js';
+import { saring, saringKeadaan } from './saring.js';
 import { bacaStatusLaptop } from './status.js';
+
+const MASA_TIKET_MS = 30_000;
+const JENDELA_PAIRING_MS = 60_000;
+const BATAS_GAGAL_PAIRING = 5;
+const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
  * @param {object} [opsi]
- * @param {string} [opsi.berkasDb]       jalur DB, default ':memory:'
- * @param {number} [opsi.batasReplay]    jumlah peristiwa tertinggal maksimal yang dikirim ulang
- * @param {number} [opsi.detakMs]        selang ping; klien yang melewatkan 2 detak diputus
- * @param {number} [opsi.statusMs]       selang `sistem.status`; 0 untuk mematikan
- * @param {() => any} [opsi.bacaStatus]  pembaca status laptop (bisa diganti saat uji)
+ * @param {string} [opsi.berkasDb]          jalur DB, default ':memory:'
+ * @param {number} [opsi.batasReplay]       jumlah peristiwa tertinggal maksimal yang dikirim ulang
+ * @param {number} [opsi.detakMs]           selang ping dan pemeriksaan perangkat dicabut
+ * @param {number} [opsi.statusMs]          selang `sistem.status`; 0 untuk mematikan
+ * @param {() => any} [opsi.bacaStatus]     pembaca status laptop (bisa diganti saat uji)
+ * @param {() => Date} [opsi.jam]           sumber waktu (bisa diganti saat uji)
+ * @param {string[]} [opsi.asalDiizinkan]   Origin tambahan yang boleh, mis. 'https://laptop.tailnet.ts.net'
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [] } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
+  const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
   await app.register(websocket);
 
   let keadaan = keadaanAwal();
   for (const p of penyimpanan.dariTugasTerakhir()) keadaan = terapkan(keadaan, p);
+  let privat = autentikasi.ambilPrivat();
 
-  /** @type {Map<any, { terlewat: number }>} */
+  /** @typedef {import('./autentikasi.js').Perangkat} Perangkat */
+  /** @type {Map<any, { terlewat: number, perangkat: Perangkat }>} */
   const klien = new Map();
-  const kirim = (/** @type {any} */ s, /** @type {object} */ obj) => { if (s.readyState === 1) s.send(JSON.stringify(obj)); };
-  const siarkan = (/** @type {object} */ obj) => { for (const s of klien.keys()) kirim(s, obj); };
+  /** @type {Map<string, { perangkatId: string, sampai: number }>} */
+  const tiket = new Map();
+  /** @type {number[]} */
+  let gagalPairing = [];
+
+  const kirim = (/** @type {any} */ s, /** @type {object | null} */ obj) => { if (obj && s.readyState === 1) s.send(JSON.stringify(obj)); };
+  const siarkan = (/** @type {any} */ p) => { for (const [s, k] of klien) kirim(s, saring(p, k.perangkat.lingkup, privat)); };
+  const snapshotUntuk = (/** @type {Perangkat} */ pr, /** @type {boolean} */ terpotong) => ({
+    v: 1, jenis: 'keadaan.snapshot',
+    data: { keadaan: saringKeadaan(keadaan, pr.lingkup, privat), seq: penyimpanan.seqTerakhir(), terpotong },
+  });
 
   /** Menyimpan, memperbarui keadaan, dan menyiarkan satu peristiwa. */
   function catat(/** @type {Parameters<Penyimpanan['tambah']>[0]} */ masukan) {
@@ -40,23 +64,117 @@ export async function buatAplikasi(opsi = {}) {
   /** Menyiarkan status laptop. Tidak disimpan dan tidak punya seq. */
   function siarkanStatus() {
     const data = DATA_STATUS.parse(bacaStatus());
-    const p = { v: 1, t: new Date().toISOString(), asisten: 'atz', jenis: 'sistem.status', data };
+    const p = { v: 1, t: jam().toISOString(), asisten: 'atz', jenis: 'sistem.status', data };
     keadaan = terapkan(keadaan, p);
     siarkan(p);
   }
 
-  const snapshot = (/** @type {boolean} */ terpotong) => ({ v: 1, jenis: 'keadaan.snapshot', data: { keadaan, seq: penyimpanan.seqTerakhir(), terpotong } });
+  function putusPerangkat(/** @type {string} */ id) {
+    for (const [s, k] of klien) if (k.perangkat.id === id) { s.terminate(); klien.delete(s); }
+  }
 
-  app.get('/kesehatan', async () => ({ ok: true, seq: penyimpanan.seqTerakhir(), klien: klien.size }));
+  // ---- Penjagaan umum ----
 
-  app.get('/peristiwa', async (req) => {
+  // Origin asing ditolak (mencegah halaman web lain menyambung ke server lokal dari peramban).
+  // Permintaan tanpa Origin (klien non-peramban) dibiarkan; token tetap wajib.
+  const asalSah = (/** @type {string} */ asal) => {
+    if (asalDiizinkan.includes(asal)) return true;
+    try { return HOST_LOKAL.has(new URL(asal).hostname); } catch { return false; }
+  };
+  app.addHook('onRequest', async (req, reply) => {
+    const asal = req.headers.origin;
+    if (asal && !asalSah(asal)) return reply.code(403).send({ galat: 'asal tidak diizinkan' });
+  });
+
+  const ambilToken = (/** @type {any} */ req) => {
+    const h = req.headers.authorization;
+    return typeof h === 'string' && h.startsWith('Bearer ') ? h.slice(7).trim() : undefined;
+  };
+
+  /** @param {'kendali' | 'lihat'} [lingkupMin] */
+  const wajib = (lingkupMin = 'lihat') => async (/** @type {any} */ req, /** @type {any} */ reply) => {
+    const pr = autentikasi.cariToken(ambilToken(req));
+    if (!pr) return reply.code(401).send({ galat: 'tidak terautentikasi' });
+    if (lingkupMin === 'kendali' && pr.lingkup !== 'kendali') return reply.code(403).send({ galat: 'butuh lingkup kendali' });
+    req.perangkat = pr;
+  };
+
+  // ---- Rute publik ----
+
+  app.get('/kesehatan', async () => ({ ok: true }));
+
+  const SkemaPairing = z.object({ kode: z.string().max(32), nama: z.string().trim().min(1).max(40) });
+  app.post('/pairing', async (req, reply) => {
+    const sekarang = jam().getTime();
+    gagalPairing = gagalPairing.filter((t) => sekarang - t < JENDELA_PAIRING_MS);
+    if (gagalPairing.length >= BATAS_GAGAL_PAIRING) return reply.code(429).send({ galat: 'terlalu banyak percobaan, coba lagi sebentar' });
+    const b = SkemaPairing.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'kode dan nama wajib diisi' });
+    const hasil = autentikasi.tukarKode(b.data.kode, b.data.nama);
+    if (!hasil) { gagalPairing.push(sekarang); return reply.code(401).send({ galat: 'kode tidak sah atau kedaluwarsa' }); }
+    return hasil;
+  });
+
+  // ---- Rute berautentikasi ----
+
+  app.get('/saya', { preHandler: wajib() }, async (req) => ({ perangkat: /** @type {any} */ (req).perangkat, privat }));
+
+  app.get('/peristiwa', { preHandler: wajib() }, async (req) => {
+    const pr = /** @type {Perangkat} */ (/** @type {any} */ (req).perangkat);
     const q = /** @type {Record<string, string>} */ (req.query);
     const sejak = Math.max(0, Number.parseInt(q.sejak ?? '0', 10) || 0);
     const batas = Math.min(batasReplay, Math.max(1, Number.parseInt(q.batas ?? String(batasReplay), 10) || batasReplay));
-    return { peristiwa: penyimpanan.sejak(sejak, batas) };
+    return { peristiwa: penyimpanan.sejak(sejak, batas).map((p) => saring(p, pr.lingkup, privat)).filter(Boolean) };
   });
 
-  app.get('/ws', { websocket: true }, (socket, req) => {
+  // Peramban tidak bisa memasang header di WebSocket, jadi token ditukar dulu dengan tiket
+  // sekali pakai berumur 30 detik. Token itu sendiri tidak pernah masuk URL.
+  app.post('/tiket', { preHandler: wajib() }, async (req) => {
+    const pr = /** @type {Perangkat} */ (/** @type {any} */ (req).perangkat);
+    const sekarang = jam().getTime();
+    for (const [t, v] of tiket) if (v.sampai < sekarang) tiket.delete(t);
+    const t = randomBytes(18).toString('base64url');
+    tiket.set(t, { perangkatId: pr.id, sampai: sekarang + MASA_TIKET_MS });
+    return { tiket: t, berlaku: MASA_TIKET_MS / 1000 };
+  });
+
+  app.get('/perangkat', { preHandler: wajib('kendali') }, async () => ({ perangkat: autentikasi.daftar() }));
+
+  app.delete('/perangkat/:id', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const { id } = /** @type {{ id: string }} */ (req.params);
+    if (!autentikasi.cabut(id)) return reply.code(404).send({ galat: 'perangkat tidak ditemukan atau sudah dicabut' });
+    putusPerangkat(id);
+    return { ok: true };
+  });
+
+  app.post('/privat', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = z.object({ nyala: z.boolean() }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'nyala harus berupa true atau false' });
+    privat = b.data.nyala;
+    autentikasi.setPrivat(privat);
+    // Klien hanya-lihat langsung mendapat keadaan baru yang sudah disaring.
+    for (const [s, k] of klien) if (k.perangkat.lingkup === 'lihat') kirim(s, snapshotUntuk(k.perangkat, false));
+    return { privat };
+  });
+
+  // ---- WebSocket ----
+
+  const autentikasiWs = async (/** @type {any} */ req, /** @type {any} */ reply) => {
+    const q = /** @type {Record<string, string>} */ (req.query);
+    let pr = null;
+    if (q.tiket) {
+      const t = tiket.get(q.tiket);
+      tiket.delete(q.tiket); // sekali pakai, berhasil atau tidak
+      if (t && t.sampai >= jam().getTime()) pr = autentikasi.cariId(t.perangkatId);
+    } else {
+      pr = autentikasi.cariToken(ambilToken(req));
+    }
+    if (!pr) return reply.code(401).send({ galat: 'tidak terautentikasi' });
+    req.perangkat = pr;
+  };
+
+  app.get('/ws', { websocket: true, preValidation: autentikasiWs }, (socket, req) => {
+    const pr = /** @type {Perangkat} */ (/** @type {any} */ (req).perangkat);
     const q = /** @type {Record<string, string>} */ (req.query);
     const seqKini = penyimpanan.seqTerakhir();
     // Tanpa `sejak`, klien baru hanya menerima snapshot (riwayat diambil lewat REST bila perlu).
@@ -66,20 +184,23 @@ export async function buatAplikasi(opsi = {}) {
     const terpotong = !sah || tertinggal.length > batasReplay;
 
     // Semua dikirim dalam satu putaran sinkron, jadi tidak ada peristiwa baru yang menyela.
-    kirim(socket, snapshot(terpotong));
-    if (!terpotong) for (const p of tertinggal) kirim(socket, p);
-    klien.set(socket, { terlewat: 0 });
+    kirim(socket, snapshotUntuk(pr, terpotong));
+    if (!terpotong) for (const p of tertinggal) kirim(socket, saring(p, pr.lingkup, privat));
+    klien.set(socket, { terlewat: 0, perangkat: pr });
 
     socket.on('pong', () => { const k = klien.get(socket); if (k) k.terlewat = 0; });
     socket.on('close', () => klien.delete(socket));
     socket.on('error', () => klien.delete(socket));
   });
 
+  // ---- Pewaktu ----
+
   /** @type {ReturnType<typeof setInterval>[]} */
   const pewaktu = [];
   if (detakMs > 0) pewaktu.push(setInterval(() => {
     for (const [s, k] of klien) {
-      if (k.terlewat >= 2) { s.terminate(); klien.delete(s); continue; }
+      // Perangkat yang dicabut dari luar (misalnya lewat CLI) ikut diputus di sini.
+      if (k.terlewat >= 2 || !autentikasi.masihAktif(k.perangkat.id)) { s.terminate(); klien.delete(s); continue; }
       k.terlewat++;
       try { s.ping(); } catch { /* sudah putus */ }
     }
@@ -96,5 +217,5 @@ export async function buatAplikasi(opsi = {}) {
     penyimpanan.tutup();
   }
 
-  return { app, penyimpanan, catat, siarkanStatus, tutup, keadaan: () => keadaan, jumlahKlien: () => klien.size };
+  return { app, penyimpanan, autentikasi, catat, siarkanStatus, tutup, keadaan: () => keadaan, jumlahKlien: () => klien.size };
 }

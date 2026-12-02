@@ -18,12 +18,14 @@ async function nyalakan(t, opsi = {}) {
   await s.app.listen({ host: '127.0.0.1', port: 0 });
   s.port = s.app.server.address().port;
   t.after(() => s.tutup());
+  // Perangkat `kendali` bawaan untuk semua uji (cara pairing yang sebenarnya diuji di autentikasi.test.mjs).
+  s.token = s.autentikasi.tukarKode(s.autentikasi.buatKode('kendali').kode, 'uji').token;
   return s;
 }
 
 /** Klien uji: mengumpulkan pesan dan bisa menunggu sampai jumlah tertentu. */
 function sambung(t, s, query = '', opsiWs = {}) {
-  const ws = new WsKlien(`ws://127.0.0.1:${s.port}/ws${query}`, opsiWs);
+  const ws = new WsKlien(`ws://127.0.0.1:${s.port}/ws${query}`, { ...opsiWs, headers: { Authorization: `Bearer ${s.token}` } });
   const pesan = [];
   let ditutup = false;
   ws.on('message', (d) => pesan.push(JSON.parse(d.toString())));
@@ -123,8 +125,8 @@ test('REST /peristiwa dan /kesehatan', async (t) => {
   const s = await nyalakan(t);
   s.catat(mulai()); s.catat(langkah(0));
   const sehat = await (await fetch(`http://127.0.0.1:${s.port}/kesehatan`)).json();
-  assert.deepEqual({ ok: sehat.ok, seq: sehat.seq }, { ok: true, seq: 2 });
-  const r = await (await fetch(`http://127.0.0.1:${s.port}/peristiwa?sejak=1`)).json();
+  assert.deepEqual(sehat, { ok: true }); // publik dan tidak membocorkan apa pun
+  const r = await (await fetch(`http://127.0.0.1:${s.port}/peristiwa?sejak=1`, { headers: { Authorization: `Bearer ${s.token}` } })).json();
   assert.deepEqual(r.peristiwa.map((p) => p.seq), [2]);
 });
 

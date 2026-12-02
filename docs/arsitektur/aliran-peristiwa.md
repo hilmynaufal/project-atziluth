@@ -116,11 +116,16 @@ Keadaan hasil reducer:
 | Layar eksternal | `lihat` | Hanya jika mode privat mati | Tidak |
 | Telegram (opsional) | `kendali`, terbatas | Ringkas saja | Hanya izin dan hentikan |
 
-Dalam mode privat, server mengganti `judul` izin menjadi teks netral ("Permintaan persetujuan baru") dan menghapus `rinci` serta `ringkas` pada `alat.panggil` dan `alat.hasil` sebelum mengirim ke klien `lihat`.
+Aturan untuk klien `lihat` (diterapkan di server, `server/src/saring.js`):
+
+- **Daftar putih.** Hanya `tugas.*`, `langkah.mulai`, `alat.*`, `izin.*`, dan `sistem.status` yang dikirim. `pesan.*` dan `screenshot.baru` tidak pernah dikirim, dan jenis baru di masa depan tersembunyi secara bawaan.
+- **Mode privat nyala** (`POST /privat`, tersimpan di DB): `judul` tugas menjadi "Tugas", `judul` langkah menjadi "Langkah n", `judul` izin menjadi "Permintaan persetujuan baru", `rinci` dihapus, `ringkas` pada alat dikosongkan, `ringkasan` dan `berkas` tugas selesai dihapus, dan `pesan` galat menjadi "Tugas dihentikan.". Yang tetap: `fase`, `risiko`, `ok`, `kode`, dan status, supaya maskot dan banner izin tetap hidup.
+- Snapshot dan riwayat REST disaring dengan aturan yang sama, dan klien `lihat` yang sedang tersambung langsung menerima snapshot baru saat mode privat berubah.
 
 ## Transport
 
-- **WebSocket** `ws://<host-tailscale>:PORT/ws?sejak=<seq>`; token perangkat di header `Authorization`, bukan di URL.
+- **WebSocket** `/ws?sejak=<seq>`. Klien non-peramban memakai header `Authorization: Bearer <token>`. Peramban tidak bisa memasang header pada WebSocket, jadi PWA memanggil `POST /tiket` (dengan token di header) dan menyambung ke `/ws?tiket=<tiket>&sejak=<seq>`. Tiket berlaku sekali dan 30 detik. Token tidak pernah ditaruh di URL.
+- Server hanya mendengarkan `127.0.0.1`; HP mengakses lewat `tailscale serve` (HTTPS di depan server). Permintaan dengan `Origin` asing ditolak.
 - Setiap pesan WebSocket adalah satu JSON dengan bidang `jenis`. Peristiwa berbentuk amplop di atas; snapshot berbentuk `{ "v": 1, "jenis": "keadaan.snapshot", "data": { "keadaan", "seq", "terpotong" } }` (tanpa `seq` di amplop, tidak disimpan).
 - Saat tersambung, server mengirim `keadaan.snapshot` (keadaan hasil reducer pada `seq` terkini), lalu peristiwa dengan `seq > sejak`. Keadaan klien berasal dari snapshot, jadi peristiwa susulan itu untuk riwayat (misalnya daftar aktivitas dan pesan chat); reducer mengabaikannya karena `seq`-nya tidak lebih baru dari snapshot.
 - Tanpa parameter `sejak`, klien hanya menerima snapshot. Bila `sejak` lebih besar dari `seq` server (DB diganti) atau selisihnya lebih dari 500, snapshot membawa `terpotong: true` dan tidak ada peristiwa susulan; klien mengambil riwayat lewat REST bila perlu.
