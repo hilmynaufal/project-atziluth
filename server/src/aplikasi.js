@@ -40,6 +40,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {() => string} [opsi.ambilPersona]   pemuat kepribadian
  * @param {number} [opsi.batasRiwayat]         jumlah pesan riwayat yang dikirim ke model
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
+ * @param {string} [opsi.catatanAlat]  penjelasan alat Atziluth untuk model; kosong = catatan bawaan alat berkas
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string, lihatGambar?: boolean, tutup?: () => Promise<void> } | null} [opsi.assiah]  asisten ketiga (pelaksana, browser); null = tidak ada
  * @param {string | null} [opsi.folderTangkapan]  tempat file screenshot; disajikan lewat GET /tangkapan/:berkas (lingkup kendali)
@@ -54,7 +55,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000 } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, catatanAlat, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000 } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -177,7 +178,7 @@ export async function buatAplikasi(opsi = {}) {
   /** Satu agen per asisten. Hanya SATU tugas yang boleh berjalan di seluruh sistem (keadaan bersama hanya punya satu tugas aktif). */
   const baseAgen = { catat, penyimpanan, llm, batasLangkah, batasRiwayat, masaIzinMs };
   /** @type {Record<string, ReturnType<typeof buatAgen>>} */
-  const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat, asisten: 'atz' }) };
+  const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat, catatanAlat, asisten: 'atz' }) };
   if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
   if (assiah) agenPer.ass = buatAgen({ ...baseAgen, ambilPersona: assiah.ambilPersona, alat: assiah.alat ? gabungAlat(gabungAlat(assiah.alat, buatAlatPresentasi(kendaliPresentasi)), buatAlatLayar({ kendali: { aktifUrl: () => kendaliPresentasi.aktifUrl(), jalankan: (p) => kendaliPresentasi.perintahLayar(p) }, jam: () => jam().getTime() })) : null, catatanAlat: assiah.catatanAlat, lihatGambar: assiah.lihatGambar, asisten: 'ass' });
   const semuaAgen = () => Object.values(agenPer);

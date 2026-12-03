@@ -43,3 +43,12 @@ export const RUANG_KERJA = ruangMentah === undefined ? join(homedir(), 'ruang-at
 // Folder hasil build PWA (`npm run bangun`). Bila belum ada, server hanya menyajikan API.
 export const DIREKTORI_APP = resolve(process.env.ATZILUTH_APP ?? dariAkar('app/dist'));
 export const BERKAS_PERSONA = resolve(process.env.ATZILUTH_PERSONA ?? dariAkar('persona/atziluth.md'));
+// Integrasi PSE (docs/BRIEF-integrasi-pse-rakit.md). PSE_URL = alamat dasar Panel (mis. http://localhost:3100 untuk PSE
+// dummy), PSE_TOKEN = token pribadi pse_prb_. Keduanya kosong = integrasi mati.
+// ATZILUTH_PSE_ALAT = daftar putih nama alat dipisah koma; kosong = semua alat hanya-baca.
+// ATZILUTH_DATA = dummy (bawaan) | asli. Dengan dummy, server yang tidak menyatakan X-Mode-Data: dummy ditolak.
+// Selama model berjalan di penyedia pihak ketiga, biarkan dummy.
+export const PSE_URL = (process.env.PSE_URL ?? '').trim().replace(/\/+$/, '');
+export const PSE_TOKEN = (process.env.PSE_TOKEN ?? '').trim();
+export const PSE_ALAT = (process.env.ATZILUTH_PSE_ALAT ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+export const MODE_DATA = /^asli$/i.test((process.env.ATZILUTH_DATA ?? '').trim()) ? 'asli' : 'dummy';
