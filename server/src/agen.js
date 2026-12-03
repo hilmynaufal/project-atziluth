@@ -21,6 +21,8 @@ const MASA_IZIN_MS = 120_000;
 function judulLangkah(nama) {
   if (nama.some((n) => ['baca_layar', 'klik_layar', 'ketik_layar', 'gulir_layar'].includes(n))) return 'Berinteraksi dengan layar laptop';
   if (nama.some((n) => ['presentasikan', 'tombol_presentasi', 'halaman_presentasi', 'tutup_presentasi'].includes(n))) return 'Mengatur presentasi';
+  if (nama.includes('ambil_dokumen_pse')) return 'Mengambil dokumen PSE';
+  if (nama.includes('pse_deploy_periksa')) return 'Memeriksa kesehatan server';
   if (nama.some((n) => n.startsWith('pse_'))) return 'Membaca data PSE';
   if (nama.includes('cari_web')) return 'Mencari di web';
   if (nama.includes('baca_halaman')) return 'Membaca halaman web';

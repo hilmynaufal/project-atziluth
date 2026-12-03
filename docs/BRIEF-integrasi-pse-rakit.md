@@ -1,6 +1,6 @@
 # Brief: Atziluth tersambung ke Panel/Koding (PSE) dan Rakit
 
-Status: **F0 selesai (2026-12-03)**, F1 sampai F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
+Status: **F0 dan F1 selesai (2026-12-03)**, F2 sampai F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
 `dashboard-pse` (Panel dan Koding), dan `peminjaman-alat` (Rakit). Rujukan di sisi lain:
 `dashboard-pse/docs/BRIEF-integrasi-agen.md`, `BRIEF-token-pribadi.md`, `BRIEF-rakit-low-code.md`,
 `BRIEF-modul-deploy.md`, dan `peminjaman-alat/RAKIT-POC.md`.
@@ -105,10 +105,10 @@ dicentang saat membuat token. Semua hasil tetap dibatasi hak pemilik token (`loa
 | `pse_deploy_status` | Lingkungan staging utama (dan production bila ada): status, cabang, penanda rilis, pemeriksaan terakhir (`sehat`, waktu, jalur yang gagal) | `PEMANTAUAN_BACA` | P4 |
 | `pse_deploy_periksa` | Memicu pemeriksaan kesehatan ulang (pemicu `AGEN`) | `PEMANTAUAN_PERIKSA` | P4 (dengan izin) |
 | `pse_dokumen_cari` | Dokumen **final** sebuah aplikasi menurut jenis (manual book, panduan, dan sebagainya): judul, jenis, versi, nama berkas, ukuran, tanggal. Tanpa isi. | `DOKUMEN_FINAL_BACA` | P3 |
-| `pse_dokumen_unduh` | Tautan unduh berwaktu (beberapa menit, sekali pakai) untuk berkas versi final. Bukan isi. | `DOKUMEN_FINAL_BACA` | P3 |
+| `GET /saya/dokumen/{id}/berkas` (REST, bukan alat MCP) | Biner berkas versi final, diunduh oleh server Atziluth. Bukan isi untuk model. | `DOKUMEN_FINAL_BACA` | P3 |
 
 **P3 tanpa membaca isi (keputusan 2026-12-03).** Alur: `pse_dokumen_cari("SPMB", "manual book")`, lalu alat Atziluth
-`ambil_dokumen_pse(id)`. Server Atziluth (bukan LLM) memanggil `pse_dokumen_unduh`, mengunduh PDF ke `<ruang>/kotak`,
+`ambil_dokumen_pse(id)`. Server Atziluth (bukan LLM) memanggil rute REST berkas itu, mengunduh PDF ke `<ruang>/kotak`,
 dan Atziluth menjawab dengan nama berkas di Kotak sehingga bisa diunduh dari HP, atau dibuka di layar laptop lewat
 presentasi PDF yang sudah ada. LLM hanya melihat metadata (judul, versi, ukuran); tautan unduh tidak pernah masuk ke
 LLM atau aliran peristiwa. Ringkasan isi PDF bisa ditambahkan setelah LLM lokal siap.
@@ -275,3 +275,33 @@ narahubung), sama seperti `rakit_poc`. Keduanya tidak boleh disambungkan ke Atzi
 "Tugas saya di PSE apa saja?" (K-6 dan K-7 SIAPPPA) dan "Ada permintaan apa yang menunggu saya?" (eskalasi SLA dan dua
 permintaan menunggu keputusan) dijawab benar dengan tautan. Belum dicoba dari HP. Model sempat menafsirkan
 `gagalUat: false` sebagai "lulus UAT"; perlu diperhatikan saat menulis alat F1 (nama field yang tidak ambigu).
+
+### F1 (2026-12-03)
+
+**dashboard-pse** (cabang `feat/atziluth-f0`, commit 251a54a):
+- Migrasi `20261203120000_cakupan_asisten`: `REGISTRI_BACA`, `PEMANTAUAN_BACA`, `PEMANTAUAN_PERIKSA`,
+  `DOKUMEN_FINAL_BACA` di `AgentScope`, hanya untuk token pribadi (`SCOPE_ASISTEN`), mati secara bawaan. Halaman Agen saya
+  mendapat kelompok "Untuk asisten" dan kalimat persetujuan ikut menyebut data asisten bila dicentang.
+- Rute `/api/agent/v1/saya/{aplikasi, aplikasi/rekap, kemajuan, deploy, deploy/periksa, dokumen, dokumen/{id}/berkas}`
+  dan enam alat MCP (`pse_aplikasi_rekap`, `pse_aplikasi_cari`, `pse_kemajuan`, `pse_deploy_status`,
+  `pse_deploy_periksa`, `pse_dokumen_cari`). Modul `src/lib/agent-asisten*.ts` berawalan `agent-` supaya berada di sisi
+  Koding menurut aturan batas Panel/Koding (lint `eslint-batas.mjs`).
+- Perubahan dari rancangan: `pse_dokumen_unduh` (tautan berwaktu) diganti rute REST berkas yang dipanggil langsung oleh
+  server Atziluth dengan token yang sama. Lebih sederhana dan tautan tidak pernah ada, jadi tidak bisa bocor ke model.
+- Nama field eksplisit (`kesehatanTerakhir: "TIDAK_SEHAT"`, `hasil`, waktu dalam WIB), menanggapi salah tafsir
+  `gagalUat` di F0. "Registri" bawaan = Aktif + Nonaktif (seperti hitungan Panel); `semua` ikut menghitung yang belum
+  terdaftar.
+- `pse_deploy_periksa` memakai `periksaSekarang` yang sama dengan tombol di UI (hak tim/admin, audit atas nama pemilik
+  token). Seed dummy: DHE bertarget cloud dengan alamat `.test` sehingga pemeriksaan ulang benar-benar berjalan dan gagal.
+- Uji: `src/lib/agent-asisten.test.ts` (10) dan penyesuaian dua uji lama; suite penuh 1517 lulus.
+- DB `pse` lokal Anda belum dimigrasi; jalankan `npm run db:migrate` sebelum memakai cabang ini dengan DB itu.
+
+**project-atziluth:**
+- `server/src/alat/dokumen-pse.js`: alat `ambil_dokumen_pse` (tanpa izin: tidak menimpa, isi tidak ke model), cek mode
+  data, batas 25 MB yang dibaca bertahap, nama dibersihkan oleh Kotak. 3 uji; suite penuh 318 lulus.
+- Catatan alat PSE di persona menjelaskan status kesehatan terakhir vs periksa ulang, dan bahwa isi dokumen tidak dibaca.
+
+**Diverifikasi** dengan model asli lewat instans Atziluth terpisah ke PSE dummy, kelima pertanyaan dijawab benar:
+P1 27 aplikasi terdaftar, 11 Diskominfo, 8 pihak ketiga, beserta daftarnya; P2 tahap, tim, 25% kartu, perpindahan kartu
+dan commit hari ini; P3 manual book SPMB masuk Kotak tanpa isinya dikirim ke model; P4 DHE tidak sehat dengan waktu
+pemeriksaan dan jalur yang gagal; "cek ulang sekarang" meminta izin lalu menjalankan pemeriksaan. Belum dicoba dari HP.
