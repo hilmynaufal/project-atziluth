@@ -60,6 +60,15 @@ export class Penyimpanan {
     return this.pilihPesan.all(asisten, n).map(baris).reverse();
   }
 
+  /** Menghapus pesan obrolan (pengguna dan asisten) milik satu asisten. Peristiwa tugas dan izin tidak disentuh. @param {string} asisten @returns {number} jumlah baris dihapus */
+  hapusPesan(asisten) {
+    const r = this.db.prepare("DELETE FROM peristiwa WHERE asisten = ? AND jenis IN ('pesan.pengguna', 'pesan.asisten')").run(asisten);
+    return Number(r.changes);
+  }
+
+  /** Salinan utuh DB ke berkas lain (sebelum menghapus sesuatu). @param {string} tujuan */
+  cadangkan(tujuan) { this.db.exec(`VACUUM INTO '${tujuan.replace(/'/g, "''")}'`); }
+
   /** Seq peristiwa terakhir (0 bila kosong). */
   seqTerakhir() { return Number(this.pilihTerakhir.get()?.seq ?? 0); }
 

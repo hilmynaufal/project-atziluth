@@ -4,8 +4,9 @@
 //   npm run perangkat -w server -- baru [kendali|lihat]   buat kode pairing
 //   npm run perangkat -w server -- daftar                 tampilkan perangkat
 //   npm run perangkat -w server -- cabut <id>             cabut perangkat
+//   npm run perangkat -w server -- hapus-chat <atz|ber|ass>  hapus obrolan satu asisten (DB dicadangkan dulu)
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Penyimpanan } from './penyimpanan.js';
 import { Autentikasi, LINGKUP } from './autentikasi.js';
 import { BERKAS_DB } from './konfigurasi.js';
@@ -33,8 +34,16 @@ if (perintah === 'baru') {
   if (!argumen) { console.error('Sebutkan ID perangkat. Lihat: npm run perangkat -w server -- daftar'); kode = 1; }
   else if (autentikasi.cabut(argumen)) console.log(`Perangkat ${argumen} dicabut.`);
   else { console.error('Perangkat tidak ditemukan atau sudah dicabut.'); kode = 1; }
+} else if (perintah === 'hapus-chat') {
+  if (!argumen || !/^[a-z]{3}$/.test(argumen)) { console.error('Sebutkan asisten: atz, ber, atau ass.'); kode = 1; }
+  else {
+    const cadangan = join(dirname(BERKAS_DB), `cadangan-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+    penyimpanan.cadangkan(cadangan);
+    console.log(`Cadangan DB: ${cadangan}`);
+    console.log(`${penyimpanan.hapusPesan(argumen)} pesan obrolan '${argumen}' dihapus. Muat ulang aplikasi di HP.`);
+  }
 } else {
-  console.error('Perintah: baru [kendali|lihat] | daftar | cabut <id>');
+  console.error('Perintah: baru [kendali|lihat] | daftar | cabut <id> | hapus-chat <asisten>');
   kode = 1;
 }
 

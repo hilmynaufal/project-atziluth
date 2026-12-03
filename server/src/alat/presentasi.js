@@ -22,7 +22,7 @@ export const DEFINISI_PRESENTASI = {
     type: 'function',
     function: {
       name: 'presentasikan',
-      description: 'Menampilkan presentasi layar penuh di layar laptop pengguna. Isi SALAH SATU: url (alamat https situs publik tanpa login) atau berkas (nama PDF di folder presentasi). Butuh persetujuan pengguna di HP. Ini BUKAN browser terisolasi: untuk membaca atau berinteraksi dengan halaman, pakai buka_halaman.',
+      description: 'WAJIB dipakai bila pengguna meminta mempresentasikan, menampilkan, menayangkan, atau membuka sesuatu DI LAYAR atau LAPTOP (layar penuh). Menampilkan presentasi layar penuh di layar laptop pengguna. Isi SALAH SATU: url (alamat https situs publik tanpa login) atau berkas (nama PDF di folder presentasi). Butuh persetujuan pengguna di HP. Ini BUKAN browser terisolasi: untuk membaca atau berinteraksi dengan halaman, pakai buka_halaman.',
       parameters: { type: 'object', properties: { url: { type: 'string', description: 'Alamat https publik' }, berkas: { type: 'string', description: 'Nama berkas PDF, mis. rapat.pdf' } }, additionalProperties: false },
     },
   },
