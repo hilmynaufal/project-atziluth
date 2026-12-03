@@ -22,6 +22,8 @@ function judulLangkah(nama) {
   if (nama.includes('cari_web')) return 'Mencari di web';
   if (nama.includes('baca_halaman')) return 'Membaca halaman web';
   if (nama.includes('baca_berkas')) return 'Membaca berkas';
+  if (nama.some((n) => ['klik', 'ketik', 'tekan_tombol'].includes(n))) return 'Berinteraksi dengan halaman';
+  if (nama.some((n) => ['baca_elemen', 'gulir', 'buka_halaman', 'screenshot_halaman'].includes(n))) return 'Melihat halaman';
   return 'Melihat folder';
 }
 

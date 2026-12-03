@@ -1,0 +1,14 @@
+{
+  "name": "@atziluth/layar-laptop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Klien desktop Atziluth (Electron): overlay maskot di layar laptop. Hanya menampilkan, tanpa input.",
+  "main": "src/utama.mjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}

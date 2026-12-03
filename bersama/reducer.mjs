@@ -10,14 +10,14 @@
  * @typedef {{ panggilId: string, alat: string, ringkas?: string, ok?: boolean, hasil?: string }} Jejak
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
  * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'galat' | 'selesai'} Pose
- * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any }} Keadaan
+ * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: { berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } } | null }} Keadaan
  */
 
 export const JENDELA_MS = 5000;
 
 /** @returns {Keadaan} */
 export function keadaanAwal() {
-  return { mode: 'siaga', tugas: null, izin: [], jejak: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null };
+  return { mode: 'siaga', tugas: null, izin: [], jejak: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null, presentasi: null };
 }
 
 /** @param {string} iso */
@@ -73,6 +73,15 @@ export function terapkan(keadaan, p) {
       return { ...k, mode: 'galat', izin: [], gagalT: ms(p.t) };
     case 'tugas.dihentikan':
       return { ...k, mode: 'berhenti', izin: [] };
+    case 'presentasi.buka':
+      return { ...k, presentasi: bersih({ berkas: d.berkas, halaman: d.halaman, total: d.total, jenis: d.jenis === 'url' ? /** @type {'url'} */ ('url') : /** @type {'pdf'} */ ('pdf'), url: d.jenis === 'url' ? d.url : undefined }) };
+    case 'presentasi.tombol':
+      // Nomor naik tiap tombol; klien menjalankan hanya nomor yang lebih baru dari yang sudah ditangani, dan tidak mengulang saat replay.
+      return k.presentasi ? { ...k, presentasi: { ...k.presentasi, perintah: { n: (k.presentasi.perintah?.n ?? 0) + 1, tombol: d.tombol, t: ms(p.t) } } } : k;
+    case 'presentasi.halaman':
+      return k.presentasi ? { ...k, presentasi: { ...k.presentasi, halaman: Math.min(Math.max(1, d.halaman), k.presentasi.total) } } : k;
+    case 'presentasi.tutup':
+      return { ...k, presentasi: null };
     default:
       return k;                                                // jenis lain tak mengubah keadaan tugas
   }

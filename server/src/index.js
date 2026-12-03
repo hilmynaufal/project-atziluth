@@ -45,7 +45,9 @@ bersihkanTangkapan(FOLDER_TANGKAPAN);
 const assiah = buatAssiah({ berkasPersona: BERKAS_PERSONA_ASSIAH, folderTangkapan: FOLDER_TANGKAPAN, jalurBrowser: BROWSER_JALUR, tampak: BROWSER_TAMPAK, lihatGambar: VISION });
 
 const adaApp = existsSync(resolve(DIREKTORI_APP, 'index.html'));
-const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat, beriah, assiah, folderTangkapan: FOLDER_TANGKAPAN, kontakPush: PUSH_KONTAK });
+const folderPresentasi = alat ? join(alat.akar, 'presentasi') : null;
+if (folderPresentasi) mkdirSync(folderPresentasi, { recursive: true });
+const server = await buatAplikasi({ berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat, beriah, assiah, folderTangkapan: FOLDER_TANGKAPAN, folderPresentasi, kontakPush: PUSH_KONTAK });
 await server.app.listen({ host: HOST, port: PORT });
 console.log(`Atziluth server berjalan di http://${HOST}:${PORT} · DB: ${BERKAS_DB}`);
 console.log(adaApp ? `Aplikasi HP: http://${HOST}:${PORT}/ (dari ${DIREKTORI_APP})` : 'Aplikasi HP belum dibangun (jalankan: npm run bangun). Hanya API yang aktif.');

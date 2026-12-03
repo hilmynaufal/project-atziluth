@@ -16,6 +16,7 @@ import { saring, saringKeadaan } from './saring.js';
 import { bacaStatusLaptop } from './status.js';
 import { buatAgen, GalatAgen } from './agen.js';
 import { buatDorong } from './dorong.js';
+import { daftarPdf, hostPublikDns, periksaPdf, periksaUrl, TOMBOL_PRESENTASI } from './presentasi.js';
 import { PERSONA_CADANGAN } from './persona.js';
 
 const MASA_TIKET_MS = 30_000;
@@ -39,6 +40,8 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string, lihatGambar?: boolean, tutup?: () => Promise<void> } | null} [opsi.assiah]  asisten ketiga (pelaksana, browser); null = tidak ada
  * @param {string | null} [opsi.folderTangkapan]  tempat file screenshot; disajikan lewat GET /tangkapan/:berkas (lingkup kendali)
+ * @param {string | null} [opsi.folderPresentasi]  folder berkas PDF presentasi; dikendalikan lewat /presentasi (kendali) dan ditampilkan klien desktop
+ * @param {(host: string) => Promise<boolean>} [opsi.hostPublikPresentasi]  pemeriksa DNS publik untuk presentasi URL (diganti saat uji)
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
  * @param {import('./dorong.js').PengirimPush} [opsi.kirimPush]  pengirim Web Push (diganti saat uji)
@@ -46,7 +49,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, hostPublikPresentasi = hostPublikDns } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -132,6 +135,9 @@ export async function buatAplikasi(opsi = {}) {
   if (keadaan.tugas && (keadaan.mode === 'jalan' || keadaan.mode === 'izin')) {
     catat({ asisten: keadaan.tugas.asisten ?? 'atz', tugas: keadaan.tugas.id, jenis: 'tugas.gagal', data: { kode: 'tak_terduga', pesan: 'Server dimulai ulang saat tugas berjalan.' } });
   }
+
+  // Presentasi tidak dilanjutkan setelah server dimulai ulang; klien desktop menutup jendelanya.
+  if (keadaan.presentasi) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: {} });
 
   function putusPerangkat(/** @type {string} */ id) {
     for (const [s, k] of klien) if (k.perangkat.id === id) { s.terminate(); klien.delete(s); }
@@ -251,6 +257,74 @@ export async function buatAplikasi(opsi = {}) {
     const jalur = folderTangkapan && /^tk_[0-9a-f]{10}\.png$/.test(berkas) ? join(folderTangkapan, berkas) : null;
     if (!jalur || !existsSync(jalur)) return reply.code(404).send({ galat: 'tangkapan tidak ditemukan' });
     return reply.header('content-type', 'image/png').header('cache-control', 'private, no-store').send(readFileSync(jalur));
+  });
+
+  // ---- Presentasi PDF: HP mengendalikan, layar laptop menampilkan ----
+  /** Berkas PDF yang sedang dibuka (disimpan di server, bukan dari permintaan klien). */
+  /** @type {string | null} */
+  let jalurPresentasi = null;
+  const SkemaBukaPresentasi = z.object({ berkas: z.string().max(200) });
+  const SkemaHalaman = z.union([z.object({ halaman: z.number().int().min(1).max(100000) }), z.object({ arah: z.enum(['maju', 'mundur']) })]);
+
+  app.get('/presentasi', { preHandler: wajib('kendali') }, async (_req, reply) => {
+    if (!folderPresentasi) return reply.code(503).send({ galat: 'Folder presentasi belum diatur.' });
+    return { berkas: daftarPdf(folderPresentasi), aktif: keadaan.presentasi };
+  });
+
+  app.post('/presentasi/buka', { preHandler: wajib('kendali') }, async (req, reply) => {
+    if (!folderPresentasi) return reply.code(503).send({ galat: 'Folder presentasi belum diatur.' });
+    const b = SkemaBukaPresentasi.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'berkas wajib diisi' });
+    const h = await periksaPdf(folderPresentasi, b.data.berkas);
+    if (!h.ok) return reply.code(404).send({ galat: h.galat });
+    jalurPresentasi = h.jalur;
+    catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: b.data.berkas, halaman: 1, total: h.total, jenis: 'pdf' } });
+    return { ok: true, total: h.total };
+  });
+
+  // Presentasi dari alamat web: klien desktop membukanya di jendela terkunci layar penuh. Server hanya mencatat alamat yang sudah divalidasi.
+  const SkemaUrlPresentasi = z.object({ url: z.string().max(2000) });
+  app.post('/presentasi/url', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = SkemaUrlPresentasi.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'url wajib diisi' });
+    const h = await periksaUrl(b.data.url, hostPublikPresentasi);
+    if (!h.ok) return reply.code(400).send({ galat: h.galat });
+    jalurPresentasi = null;
+    catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: h.host, halaman: 1, total: 1, jenis: 'url', url: h.url } });
+    return { ok: true, host: h.host };
+  });
+
+  const SkemaTombol = z.object({ tombol: z.enum(/** @type {[string, ...string[]]} */ (TOMBOL_PRESENTASI)) });
+  app.post('/presentasi/tombol', { preHandler: wajib('kendali') }, async (req, reply) => {
+    if (keadaan.presentasi?.jenis !== 'url') return reply.code(409).send({ galat: 'Tidak ada presentasi alamat web yang terbuka.' });
+    const b = SkemaTombol.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'tombol tidak diizinkan' });
+    catat({ asisten: 'atz', jenis: 'presentasi.tombol', data: { tombol: b.data.tombol } });
+    return { ok: true };
+  });
+
+  app.post('/presentasi/halaman', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const p = keadaan.presentasi;
+    if (!p) return reply.code(409).send({ galat: 'Tidak ada presentasi yang terbuka.' });
+    if (p.jenis === 'url') return reply.code(409).send({ galat: 'Presentasi alamat web tidak punya halaman; pakai tombol.' });
+    const b = SkemaHalaman.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'halaman atau arah wajib diisi' });
+    const tujuan = 'halaman' in b.data ? b.data.halaman : p.halaman + (b.data.arah === 'maju' ? 1 : -1);
+    const halaman = Math.min(Math.max(1, tujuan), p.total);
+    if (halaman !== p.halaman) catat({ asisten: 'atz', jenis: 'presentasi.halaman', data: { halaman } });
+    return { ok: true, halaman };
+  });
+
+  app.post('/presentasi/tutup', { preHandler: wajib('kendali') }, async () => {
+    if (keadaan.presentasi) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: {} });
+    jalurPresentasi = null;
+    return { ok: true };
+  });
+
+  // Isi PDF yang sedang dibuka, untuk klien desktop (lihat) dan HP (kendali). Tidak ada jalur dari klien.
+  app.get('/presentasi/berkas', { preHandler: wajib() }, async (_req, reply) => {
+    if (!keadaan.presentasi || !jalurPresentasi || !existsSync(jalurPresentasi)) return reply.code(404).send({ galat: 'tidak ada presentasi yang terbuka' });
+    return reply.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').send(readFileSync(jalurPresentasi));
   });
 
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));

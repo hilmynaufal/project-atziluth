@@ -9,11 +9,12 @@
   "workspaces": [
     "bersama",
     "server",
-    "app"
+    "app",
+    "layar-laptop"
   ],
   "scripts": {
     "dev": "npm run dev -w server",
-    "test": "node --test --no-warnings=ExperimentalWarning \"bersama/uji/*.test.mjs\" \"server/uji/*.test.mjs\" \"app/uji/*.test.mjs\"",
+    "test": "node --test --no-warnings=ExperimentalWarning \"bersama/uji/*.test.mjs\" \"server/uji/*.test.mjs\" \"app/uji/*.test.mjs\" \"layar-laptop/uji/*.test.mjs\"",
     "tipe": "tsc --noEmit -p jsconfig.json",
     "app": "npm run dev -w app",
     "bangun": "npm run build -w app"

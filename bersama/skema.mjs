@@ -21,6 +21,10 @@ export const DATA = {
   'tugas.gagal': z.object({ kode: z.enum(['alat_gagal', 'koneksi', 'batas_langkah', 'ditolak', 'tak_terduga']), pesan: z.string() }),
   'tugas.dihentikan': z.object({ oleh: teks }),
   'screenshot.baru': z.object({ id: teks, judul: z.string(), url: teks }),
+  'presentasi.buka': z.object({ berkas: teks, halaman: z.number().int().min(1), total: z.number().int().min(1), jenis: z.enum(['pdf', 'url']).optional(), url: z.string().max(2000).optional() }),
+  'presentasi.tombol': z.object({ tombol: z.enum(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'Home', 'End', 'Space']) }),
+  'presentasi.halaman': z.object({ halaman: z.number().int().min(1) }),
+  'presentasi.tutup': z.object({}),
   'pesan.pengguna': z.object({ teks }),
   'pesan.asisten': z.object({ teks, lampiran: z.array(z.string()).optional() }),
 };

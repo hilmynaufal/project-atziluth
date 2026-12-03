@@ -207,6 +207,30 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
         return { ok: true, url: URL.createObjectURL(await r.blob()), galat: null };
       } catch { return { ok: false, url: null, galat: 'Laptop tidak terjangkau.' }; }
     },
+    /** Daftar PDF di folder presentasi dan presentasi yang sedang terbuka (kendali). */
+    async daftarPresentasi() {
+      try {
+        const r = await fetchFn(`${awal()}/presentasi`, { headers: auth() });
+        const isi = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, berkas: /** @type {{ nama: string, ukuran: number }[]} */ (Array.isArray(isi.berkas) ? isi.berkas : []), galat: null } : { ok: false, berkas: [], galat: String(isi.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, berkas: [], galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** @param {string} berkas */
+    bukaPresentasi: (berkas) => panggil('/presentasi/buka', { berkas }),
+    /** @param {{ arah: 'maju' | 'mundur' } | { halaman: number }} tujuan */
+    pindahHalaman: (tujuan) => panggil('/presentasi/halaman', tujuan),
+    tutupPresentasi: () => panggil('/presentasi/tutup'),
+    /** Menampilkan alamat web (https publik) layar penuh di laptop. @param {string} url */
+    bukaUrlPresentasi: (url) => panggil('/presentasi/url', { url }),
+    /** Mengirim satu tombol navigasi ke presentasi alamat web. @param {string} tombol */
+    tekanTombolPresentasi: (tombol) => panggil('/presentasi/tombol', { tombol }),
+    /** Isi PDF yang sedang terbuka (untuk layar presentasi di laptop). */
+    async ambilBerkasPresentasi() {
+      try {
+        const r = await fetchFn(`${awal()}/presentasi/berkas`, { headers: auth() });
+        return r.ok ? { ok: true, data: new Uint8Array(await r.arrayBuffer()) } : { ok: false, data: null };
+      } catch { return { ok: false, data: null }; }
+    },
     /** Kunci publik VAPID untuk berlangganan push. */
     async ambilKunciPush() {
       try {

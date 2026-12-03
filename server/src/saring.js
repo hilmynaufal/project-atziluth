@@ -12,6 +12,7 @@
 const BOLEH_LIHAT = new Set([
   'tugas.mulai', 'langkah.mulai', 'alat.panggil', 'alat.hasil', 'izin.minta', 'izin.putus',
   'tugas.selesai', 'tugas.gagal', 'tugas.dihentikan', 'sistem.status',
+  'presentasi.buka', 'presentasi.halaman', 'presentasi.tombol', 'presentasi.tutup',
 ]);
 
 export const JUDUL_IZIN_PRIVAT = 'Permintaan persetujuan baru';
@@ -36,6 +37,7 @@ export function saring(p, lingkup, privat) {
     case 'alat.panggil': return { ...p, data: { panggilId: d.panggilId, alat: 'alat', ringkas: '' } };
     case 'alat.hasil': return { ...p, data: { panggilId: d.panggilId, ok: d.ok, ringkas: '' } };
     case 'izin.minta': { const { rinci, ...sisa } = d; return { ...p, data: { ...sisa, judul: JUDUL_IZIN_PRIVAT } }; }
+    case 'presentasi.buka': return { ...p, data: { ...d, berkas: 'Presentasi' } };
     case 'tugas.selesai': return { ...p, data: { ringkasan: '' } };
     case 'tugas.gagal': return { ...p, data: { kode: d.kode, pesan: PESAN_GAGAL_PRIVAT } };
     default: return p; // izin.putus, tugas.dihentikan, sistem.status: tidak memuat isi sensitif
@@ -60,6 +62,7 @@ export function saringKeadaan(k, lingkup, privat) {
       langkah: k.tugas.langkah.map((l, i) => l && { ...l, judul: `Langkah ${i + 1}` }),
     },
     izin: k.izin.map(({ rinci, pratinjau, ...sisa }) => ({ ...sisa, judul: JUDUL_IZIN_PRIVAT })),
+    presentasi: k.presentasi && { ...k.presentasi, berkas: 'Presentasi' },
     jejak: k.jejak.map((j) => ({ panggilId: j.panggilId, alat: 'alat', ...(j.ok !== undefined ? { ok: j.ok } : {}) })),
   };
 }

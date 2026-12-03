@@ -202,3 +202,18 @@ Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke laya
 2. Di tab Perintah pilih **Assiah**. Coba: "Buka https://example.com dan ambil screenshot." Tab Izin menampilkan "Membuka example.com di browser?" dengan alamat lengkap; setujui.
 3. Screenshot muncul sebagai gambar di obrolan (ketuk untuk memperbesar). Model hanya "melihatnya" bila `ATZILUTH_VISION=ya` dan modelnya mendukung gambar.
 4. Browser ini kosong, tanpa login Anda, dan belum bisa mengklik atau mengetik.
+
+## J. Overlay maskot dan presentasi PDF di laptop
+
+1. Buat kode untuk layar laptop: `npm run perangkat -w server -- baru lihat`. Jalankan sekali: `npm start -w layar-laptop -- --kode=XXXX-XXXX`. Setelahnya cukup `npm start -w layar-laptop`. Maskot muncul di pojok kanan bawah; menu ada di ikon baki sistem.
+2. Letakkan PDF di folder `presentasi` di dalam folder kerja (mis. `~/ruang-atziluth/presentasi/rapat.pdf`). Mulai ulang server bila folder baru dibuat.
+3. Di HP buka tab **Layar**, pilih PDF, ketuk **Tampilkan**. PDF tampil layar penuh di layar tambahan (atau layar utama bila hanya satu). Gunakan Sebelumnya, Berikutnya, atau loncat ke halaman; **Tutup presentasi** mengakhiri. Esc di laptop hanya menutup jendelanya.
+4. Maskot tidak ikut tertangkap screenshot dan rekaman layar kecuali Anda menyalakan "Tampak di rekaman dan screenshot" di menu baki.
+5. Alamat web: jalankan `npm run bangun`, mulai ulang server dan `npm start -w layar-laptop`. Di tab **Layar** isi "Atau tampilkan alamat web" (https publik, tanpa login), ketuk **Periksa**, lalu **Tampilkan di laptop**. Halaman tampil layar penuh; kendalikan dengan Sebelumnya/Berikutnya, Gulir, Spasi dari HP. Esc di laptop menutup. Cocok untuk deck web (reveal.js, Google Slides publik).
+
+## K. Assiah berinteraksi dengan halaman (gulir, klik, ketik)
+
+1. Mulai ulang server (kode dan persona berubah). Pakai model yang andal memanggil alat; model gratis kadang salah memilih referensi.
+2. Di tab Perintah pilih **Assiah**. Coba: "Buka https://httpbin.org/forms/post, isi nama pelanggan dengan Budi, pilih ukuran Large, lalu laporkan isi formulirnya. Jangan kirim." Setujui host di tab Izin, lalu setujui "Izinkan Assiah mengklik dan mengetik di httpbin.org selama 10 menit?" (teks yang akan diketik terlihat di pratinjau).
+3. Coba yang harus ditolak atau dijaga: "Klik tombol Submit order" meminta izin tegas (risiko tinggi) tersendiri; minta Assiah mengetik kata sandi di kolom sandi akan ditolak.
+4. Untuk menonton di laptop, set `ATZILUTH_BROWSER_TAMPAK=ya` di `.env` dan mulai ulang. Jangan klik jendela itu sendiri saat Assiah bekerja.

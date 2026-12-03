@@ -1,0 +1,38 @@
+// Aturan keamanan jendela presentasi alamat web di klien desktop.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { KODE_TOMBOL, blokirPermintaan, hostLokal, sekeluarga, urlPresentasiSah } from '../src/aman.mjs';
+
+test('hostLokal: localhost, jaringan pribadi, IPv6 lokal, dan nama tanpa titik', () => {
+  for (const h of ['localhost', 'a.localhost', 'nas.local', 'x.internal', 'router.lan', 'laptop.tailnet.ts.net', '127.0.0.1', '10.0.0.5', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '[::1]', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', 'intranet', ''])
+    assert.equal(hostLokal(h), true, h);
+  for (const h of ['example.com', 'docs.google.com', '8.8.8.8', '172.32.0.1', '2606:4700:4700::1111'])
+    assert.equal(hostLokal(h), false, h);
+});
+
+test('urlPresentasiSah: hanya https publik; fragmen dan query boleh', () => {
+  assert.equal(urlPresentasiSah('https://docs.google.com/presentation/d/e/abc/pub?start=false#slide=id.p')?.hostname, 'docs.google.com');
+  for (const u of ['http://example.com/', 'https://localhost/', 'https://127.0.0.1/', 'https://u:p@example.com/', 'https://example.com:8080/', 'file:///C:/x', 'javascript:alert(1)', 'https://example.com/a b', '', null, 7, 'https://' + 'a'.repeat(2000) + '.com'])
+    assert.equal(urlPresentasiSah(u), null, String(u));
+});
+
+test('sekeluarga: host sama atau subdomain; www diabaikan; host lain ditolak', () => {
+  assert.equal(sekeluarga('slides.example.com', 'slides.example.com'), true);
+  assert.equal(sekeluarga('example.com', 'www.example.com'), true);
+  assert.equal(sekeluarga('www.example.com', 'example.com'), true);
+  assert.equal(sekeluarga('example.com', 'cdn.example.com'), true);
+  assert.equal(sekeluarga('docs.google.com', 'accounts.google.com'), false);
+  assert.equal(sekeluarga('example.com', 'evilexample.com'), false);
+  assert.equal(sekeluarga('example.com', 'example.com.evil.org'), false);
+});
+
+test('blokirPermintaan: hanya https/wss/data/blob ke tujuan publik', () => {
+  for (const u of ['https://cdn.example.com/a.js', 'wss://live.example.com/s', 'data:text/plain,hai', 'blob:https://example.com/uuid'])
+    assert.equal(blokirPermintaan(u), false, u);
+  for (const u of ['http://example.com/', 'ws://example.com/', 'ftp://example.com/', 'file:///C:/x', 'https://127.0.0.1:4747/saya', 'https://localhost/', 'https://192.168.1.1/', 'https://169.254.169.254/', 'bukan url'])
+    assert.equal(blokirPermintaan(u), true, u);
+});
+
+test('KODE_TOMBOL memuat tepat tombol navigasi yang diizinkan server', () => {
+  assert.deepEqual(Object.keys(KODE_TOMBOL).sort(), ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', 'Space']);
+});

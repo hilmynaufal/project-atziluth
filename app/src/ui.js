@@ -11,7 +11,7 @@ const html = htm.bind(h);
 const kurangGerak = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Penghitung yang naik tiap `ms`: menggerakkan bingkai maskot dan menyegarkan pose berbasis waktu. */
-function useDetak(ms = 450) {
+export function useDetak(ms = 450) {
   const [n, setN] = useState(0);
   useEffect(() => { const w = setInterval(() => setN((x) => x + 1), ms); return () => clearInterval(w); }, [ms]);
   return n;
@@ -20,9 +20,9 @@ function useDetak(ms = 450) {
 /** Asisten yang sudah ada. Yetzirah dan Assiah menyusul. */
 export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti'], ['ass', 'Assiah', 'pelaksana']];
 const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
-const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
+export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
 
-function Maskot({ id = 'atz', pose, bingkai, kelas }) {
+export function Maskot({ id = 'atz', pose, bingkai, kelas }) {
   const ref = useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const gerak = !kurangGerak();
   useEffect(() => {
@@ -262,13 +262,91 @@ export function Izin({ klien, status }) {
   </main>`;
 }
 
+const ukuranTeks = (/** @type {number} */ b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+
+/** Layar Presentasi: HP mengendalikan PDF yang tampil di layar laptop. */
+export function Presentasi({ klien, status }) {
+  const { keadaan, fase } = status;
+  const p = keadaan.presentasi;
+  const bisa = status.perangkat?.lingkup !== 'lihat' && fase === 'terhubung';
+  const [daftar, setDaftar] = useState(/** @type {{ nama: string, ukuran: number }[] | null} */ (null));
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const [sibuk, setSibuk] = useState(false);
+  const [loncat, setLoncat] = useState('');
+  const muat = async () => { const r = await klien.daftarPresentasi(); setGalat(r.galat); setDaftar(r.ok ? r.berkas : []); };
+  useEffect(() => { if (fase === 'terhubung' && !p) void muat(); }, [fase, !!p]);
+  const jalankan = async (/** @type {() => Promise<{ ok: boolean, galat: string | null }>} */ f) => { setSibuk(true); const r = await f(); setSibuk(false); setGalat(r.ok ? null : r.galat); };
+  const ke = Number(loncat);
+  const [alamat, setAlamat] = useState('');
+  const [tinjau, setTinjau] = useState(/** @type {{ host: string, href: string } | null} */ (null));
+  const tekan = (/** @type {string} */ tombol) => jalankan(() => klien.tekanTombolPresentasi(tombol));
+  const periksa = () => {
+    let u; try { u = new URL(alamat.trim()); } catch { setGalat('Alamat tidak sah.'); return; }
+    if (u.protocol !== 'https:') { setGalat('Hanya alamat https yang diizinkan.'); return; }
+    setGalat(null); setTinjau({ host: u.hostname, href: u.href });
+  };
+  return html`<main class="layar">
+    <${Kepala} fase=${fase} judul="Layar laptop" />
+    ${p?.jenis === 'url' ? html`<section class="kartu presentasi">
+      <p class="redup">Alamat web tampil layar penuh di laptop</p>
+      <h3>${p.berkas}</h3>
+      <p class="url-penuh">${p.url}</p>
+      <div class="baris-tombol">
+        <button disabled=${!bisa || sibuk} onClick=${() => tekan('ArrowLeft')}>‹ Sebelumnya</button>
+        <button class="utama-kecil" disabled=${!bisa || sibuk} onClick=${() => tekan('ArrowRight')}>Berikutnya ›</button>
+      </div>
+      <div class="baris-tombol atas-kecil">
+        <button disabled=${!bisa || sibuk} onClick=${() => tekan('PageUp')}>▲ Gulir atas</button>
+        <button disabled=${!bisa || sibuk} onClick=${() => tekan('PageDown')}>▼ Gulir bawah</button>
+        <button disabled=${!bisa || sibuk} onClick=${() => tekan('Space')}>Spasi</button>
+      </div>
+      <p class="redup kecil">Tombol dikirim ke halaman seperti keyboard. Cocok untuk deck web (Google Slides, reveal.js); situs lain mungkin memakai kontrol sendiri. Esc di laptop menutup.</p>
+      <button class="bahaya lebar" disabled=${!bisa || sibuk} onClick=${() => jalankan(() => klien.tutupPresentasi())}>Tutup presentasi</button>
+    </section>` : p ? html`<section class="kartu presentasi">
+      <p class="redup">Sedang tampil di laptop</p>
+      <h3>${p.berkas}</h3>
+      <div class="halaman" aria-live="polite">Halaman <b>${p.halaman}</b> dari ${p.total}</div>
+      <div class="baris-tombol">
+        <button disabled=${!bisa || sibuk || p.halaman <= 1} onClick=${() => jalankan(() => klien.pindahHalaman({ arah: 'mundur' }))}>‹ Sebelumnya</button>
+        <button class="utama-kecil" disabled=${!bisa || sibuk || p.halaman >= p.total} onClick=${() => jalankan(() => klien.pindahHalaman({ arah: 'maju' }))}>Berikutnya ›</button>
+      </div>
+      <form class="loncat" onSubmit=${(/** @type {Event} */ e) => { e.preventDefault(); if (Number.isInteger(ke) && ke >= 1) { void jalankan(() => klien.pindahHalaman({ halaman: ke })); setLoncat(''); } }}>
+        <input type="number" inputmode="numeric" min="1" max=${p.total} placeholder="Loncat ke halaman" aria-label="Loncat ke halaman" value=${loncat} onInput=${(/** @type {any} */ e) => setLoncat(e.target.value)} />
+        <button type="submit" disabled=${!bisa || sibuk || !Number.isInteger(ke) || ke < 1}>Pergi</button>
+      </form>
+      <button class="bahaya lebar" disabled=${!bisa || sibuk} onClick=${() => jalankan(() => klien.tutupPresentasi())}>Tutup presentasi</button>
+    </section>` : html`<section>
+      <p class="redup">Pilih PDF untuk ditampilkan di layar laptop. Jalankan aplikasi layar laptop lebih dulu (npm start -w layar-laptop). Letakkan berkas di folder presentasi di dalam folder kerja.</p>
+      ${daftar === null ? html`<p class="ket">Memuat…</p>` : daftar.length === 0 ? html`<p class="ket">Belum ada PDF di folder presentasi.</p>` : daftar.map((b) => html`<div key=${b.nama} class="kartu berkas">
+        <div><b>${b.nama}</b><small>${ukuranTeks(b.ukuran)}</small></div>
+        <button class="utama-kecil" disabled=${!bisa || sibuk} onClick=${() => jalankan(() => klien.bukaPresentasi(b.nama))}>Tampilkan</button></div>`)}
+      <div class="baris-tombol"><button onClick=${() => muat()}>Muat ulang daftar</button></div>
+      <h3 class="sub">Atau tampilkan alamat web</h3>
+      <form class="loncat" onSubmit=${(/** @type {Event} */ e) => { e.preventDefault(); periksa(); }}>
+        <input type="url" inputmode="url" placeholder="https://…" aria-label="Alamat web untuk dipresentasikan" value=${alamat} onInput=${(/** @type {any} */ e) => { setAlamat(e.target.value); setTinjau(null); }} />
+        <button type="submit" disabled=${!bisa || !alamat.trim()}>Periksa</button>
+      </form>
+      ${tinjau ? html`<div class="kartu tinjau">
+        <p class="redup">Akan dibuka layar penuh di laptop:</p>
+        <b>${tinjau.host}</b>
+        <p class="url-penuh">${tinjau.href}</p>
+        <p class="redup kecil">Pastikan alamatnya benar dan situsnya publik. Halaman web tampil apa adanya di layar laptop, tanpa login Anda.</p>
+        <div class="baris-tombol">
+          <button onClick=${() => setTinjau(null)}>Batal</button>
+          <button class="utama-kecil" disabled=${!bisa || sibuk} onClick=${async () => { await jalankan(() => klien.bukaUrlPresentasi(tinjau.href)); setTinjau(null); setAlamat(''); }}>Tampilkan di laptop</button>
+        </div></div>` : null}
+    </section>`}
+    ${galat ? html`<p class="galat-teks" role="alert">${galat}</p>` : null}
+  </main>`;
+}
+
 function Pemilih({ aktif, setAktif }) {
   return html`<div class="pemilih" role="tablist" aria-label="Pilih asisten">${ASISTEN_ADA.map(([id, nama, peran]) =>
     html`<button key=${id} role="tab" aria-selected=${aktif === id} onClick=${() => setAktif(id)}><span class="ava"><${Maskot} id=${id} pose="diam" bingkai=${0} kelas="kecil" /></span><b>${nama}</b><small>${peran}</small></button>`)}</div>`;
 }
 
 export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
-  const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎']];
+  const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎'], ['layar', 'Layar', '▣']];
   return html`<nav class="nav" aria-label="Navigasi utama">${tab.map(([k, label, ikon]) =>
     html`<button key=${k} onClick=${() => pindah(k)} aria-current=${layar === k ? 'page' : null}><span aria-hidden="true">${ikon}</span>${label}${k === 'izin' && jumlahIzin > 0 ? html`<b class="lencana" aria-label=${jumlahIzin + ' menunggu'}>${jumlahIzin}</b>` : null}</button>`)}</nav>`;
 }
@@ -277,7 +355,7 @@ export function App({ klien }) {
   const [status, setStatus] = useState(klien.ambil());
   const [aktif, setAktifState] = useState(() => { const s = globalThis.localStorage?.getItem('atz.asisten'); return ASISTEN_ADA.some(([id]) => id === s) ? /** @type {string} */ (s) : 'atz'; });
   const setAktif = (/** @type {string} */ id) => { setAktifState(id); try { globalThis.localStorage?.setItem('atz.asisten', id); } catch { /* penyimpanan penuh atau diblokir */ } };
-  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin' })[globalThis.location.hash] ?? 'rumah');
+  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin', '#layar': 'layar' })[globalThis.location.hash] ?? 'rumah');
   useEffect(() => klien.langganan(setStatus), [klien]);
   useEffect(() => {
     const ulang = () => { if (document.visibilityState === 'visible') klien.cobaLagi(); };
@@ -298,6 +376,7 @@ export function App({ klien }) {
   if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
   return html`<div class="app">
     ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
+      : layar === 'layar' ? html`<${Presentasi} klien=${klien} status=${status} />`
       : layar === 'izin' ? html`<${Izin} klien=${klien} status=${status} />`
       : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} />`}
     <${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />
