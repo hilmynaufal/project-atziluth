@@ -214,9 +214,29 @@ Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke laya
 6. Lewat obrolan (interaksi): saat presentasi alamat web tampil, minta Assiah "isi kolom nama dengan Budi" atau "klik tombol Berikutnya". Izin "klik dan ketik 10 menit" muncul sekali per situs; tombol berisiko (bayar, kirim, masuk) selalu minta izin tegas.
 6. Lewat obrolan: pilih **Assiah** dan ketik "presentasikan https://… " (atau nama PDF). Izin muncul di HP; setelah disetujui tampil di laptop. Lanjutkan dengan "slide berikutnya", "ke halaman 5", atau "tutup presentasi". Aplikasi layar laptop harus berjalan.
 
+## L. Perintah suara dari HP
+
+1. Buka tab **Perintah**. Ketuk tombol mikrofon di samping kolom ketik, lalu bicara dalam bahasa Indonesia. Teks muncul langsung di kolom; ketuk lagi (■) untuk berhenti.
+2. Setelah selesai bicara, teks tetap di kolom supaya bisa diperiksa; ketuk kirim. Centang **Kirim otomatis setelah selesai bicara** bila ingin langsung terkirim (pilihan diingat di HP itu).
+3. Syarat: peramban HP harus mendukung Web Speech API (Chrome/Android dan Safari/iOS umumnya ya) dan aplikasi dibuka lewat **HTTPS atau localhost**. Lewat `http://` biasa mikrofon ditolak; pakai `tailscale serve` untuk HTTPS. Tombol mikrofon tidak tampil bila peramban tidak mendukung.
+4. Privasi: pengenalan suara dikerjakan layanan peramban (Chrome mengirim audio ke Google, Safari ke Apple). Server Atziluth hanya menerima teks hasilnya, sama seperti ketikan.
+
+## M. Balasan berformat Markdown
+
+Balasan asisten di tab Perintah ditampilkan berformat: judul, **tebal**, *miring*, `kode`, blok kode, daftar (juga bersarang), kutipan, tabel, dan tautan. Penampil buatan sendiri tanpa innerHTML: HTML mentah dalam balasan (mis. `<script>`) hanya tampil sebagai teks, tautan hanya http/https, dan gambar tidak dimuat (tampil sebagai `[gambar: …]`) supaya isi halaman web yang tidak tepercaya tidak bisa memicu apa pun. Pesan Anda sendiri tetap teks polos.
+
 ## K. Assiah berinteraksi dengan halaman (gulir, klik, ketik)
 
 1. Mulai ulang server (kode dan persona berubah). Pakai model yang andal memanggil alat; model gratis kadang salah memilih referensi.
 2. Di tab Perintah pilih **Assiah**. Coba: "Buka https://httpbin.org/forms/post, isi nama pelanggan dengan Budi, pilih ukuran Large, lalu laporkan isi formulirnya. Jangan kirim." Setujui host di tab Izin, lalu setujui "Izinkan Assiah mengklik dan mengetik di httpbin.org selama 10 menit?" (teks yang akan diketik terlihat di pratinjau).
 3. Coba yang harus ditolak atau dijaga: "Klik tombol Submit order" meminta izin tegas (risiko tinggi) tersendiri; minta Assiah mengetik kata sandi di kolom sandi akan ditolak.
 4. Untuk menonton di laptop, set `ATZILUTH_BROWSER_TAMPAK=ya` di `.env` dan mulai ulang. Jangan klik jendela itu sendiri saat Assiah bekerja.
+
+## N. Mode Bicara (hanya suara)
+
+1. Di HP buka PWA lewat HTTPS (mikrofon butuh sambungan aman, mis. `tailscale serve`). Di Rumah atau Perintah ketuk **🎙 Mode bicara**.
+2. Layar penuh: maskot besar di tengah. **Ketuk maskot** untuk bicara; ucapan langsung terkirim saat kamu selesai (ketuk lagi untuk berhenti lebih awal).
+3. Di bawah maskot tampil status kerja (mis. "Menyusun jawaban", "Membaca elemen di layar…", "Menunggu persetujuanmu"). Izin muncul di layar yang sama.
+4. Balasan muncul sebagai gelembung di atas maskot (Markdown dirender; ketuk gelembung untuk menutup). Tombol 🔊 di pojok kanan atas membacakan balasan (default mati; kode dan tabel dilewati, balasan panjang dipotong).
+5. Pilih asisten lewat tiga avatar di atas (terkunci saat bekerja). ✕ atau "Pakai obrolan teks" kembali ke obrolan. Layar HP tetap menyala selama mode ini.
+6. Belum diuji dengan suara sungguhan di HP; di panel peramban diuji dengan pengenal palsu.

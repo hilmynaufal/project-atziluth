@@ -1,6 +1,9 @@
 // Antarmuka PWA: layar Pairing, Rumah, dan Perintah. Preact + htm (tanpa tahap kompilasi JSX).
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { buatPengenal, cariPengenal } from './suara.js';
+import { Markdown } from './markdown.js';
+import { tahapBicara, teksUcapan } from './bicara-logika.js';
 import htm from 'htm';
 import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
@@ -137,6 +140,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
     <${Kepala} fase=${fase} id=${idTampil} />
     ${fase === 'terputus' || fase === 'menyambung' ? html`<div class="banner" role="alert"><span>${fase === 'terputus' ? 'Laptop tidak terjangkau. Mencoba menyambung ulang…' : 'Menyambung ke laptop…'}</span>
       ${fase === 'terputus' ? html`<button onClick=${() => klien.cobaLagi()}>Coba lagi</button>` : null}</div>` : null}
+    <button class="masuk-bicara" onClick=${() => pindah('bicara')}>🎙 Mode bicara: ngobrol dengan suara</button>
     <section class="stage" aria-label="Status asisten">
       <div class="gel" aria-live="polite">${gelembung}</div>
       <${Maskot} id=${idTampil} pose=${pose} bingkai=${bingkai} kelas="besar bob" />
@@ -183,23 +187,55 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
 
   useEffect(() => { bawah.current?.scrollIntoView({ block: 'end' }); }, [pesan.length, bekerja]);
 
-  async function kirim(/** @type {Event} */ e) {
-    e.preventDefault();
-    const isi = teks.trim();
-    if (!isi || kirimSibuk || bekerja || fase !== 'terhubung') return;
+  /** Nilai terbaru untuk callback suara (dibuat sekali, jadi tidak boleh menangkap nilai lama). */
+  const terbaru = useRef({ aktif, bekerja, fase, kirimSibuk, otomatis: false });
+  const [otomatis, setOtomatis] = useState(() => { try { return localStorage.getItem('atz.suaraKirim') === 'ya'; } catch { return false; } });
+  terbaru.current = { aktif, bekerja, fase, kirimSibuk, otomatis };
+  const [mendengar, setMendengar] = useState(false);
+  const pengenal = useRef(/** @type {ReturnType<typeof buatPengenal> | null} */ (null));
+  const Suara = cariPengenal();
+
+  async function kirimIsi(/** @type {string} */ isi) {
+    const t = terbaru.current;
+    if (!isi || t.kirimSibuk || t.bekerja || t.fase !== 'terhubung') return false;
     setKirimSibuk(true); setGalat(null);
-    const r = await klien.kirim(isi, aktif);
+    const r = await klien.kirim(isi, t.aktif);
     setKirimSibuk(false);
     if (r.ok) setTeks(''); else setGalat(r.galat);
+    return r.ok;
   }
+  async function kirim(/** @type {Event} */ e) {
+    e.preventDefault();
+    await kirimIsi(teks.trim());
+  }
+
+  useEffect(() => () => pengenal.current?.batal(), []);
+  function ketukMikrofon() {
+    if (!Suara) return;
+    if (!pengenal.current) {
+      pengenal.current = buatPengenal({
+        Pengenal: Suara, aman: globalThis.isSecureContext !== false,
+        padaMulai: () => { setMendengar(true); setGalat(null); },
+        padaTeks: (t) => setTeks(t),
+        padaSelesai: ({ teks: akhir, galat: g }) => {
+          setMendengar(false);
+          if (g) setGalat(g);
+          if (akhir) { setTeks(akhir); if (terbaru.current.otomatis) void kirimIsi(akhir); }
+        },
+      });
+    }
+    if (pengenal.current.mendengar()) pengenal.current.henti(); else { setTeks(''); pengenal.current.mulai(); }
+  }
+  function ubahOtomatis() { const b = !otomatis; setOtomatis(b); try { localStorage.setItem('atz.suaraKirim', b ? 'ya' : 'tidak'); } catch { /* penyimpanan tidak tersedia */ } }
 
   return html`<main class="layar chat-layar">
     <${Kepala} fase=${fase} id=${aktif} />
     <${Pemilih} aktif=${aktif} setAktif=${setAktif} />
+    <button class="masuk-bicara" onClick=${() => pindah?.('bicara')}>🎙 Mode bicara</button>
     <div class="chat" aria-live="polite">
       ${pesan.length === 0 && !bekerja ? html`<p class="redup kosong">Tulis sesuatu untuk ${namaDari(aktif)}. Balasan muncul di sini.</p>` : null}
       ${pesan.map((m) => m.d === 'asisten'
-        ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} id=${m.a} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as">${m.teks}<time>${jam(m.t)}</time></div></div>`
+        ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} id=${m.a} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as md-gl"><${Markdown} teks=${m.teks} /><time>${jam(m.t)}</time></div></div>`
         : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
         : m.d === 'gambar' ? html`<${Tangkapan} key=${m.seq} klien=${klien} m=${m} />`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
@@ -214,10 +250,12 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
       <textarea rows="1" value=${teks} placeholder=${fase === 'terhubung' ? `Ketik perintah untuk ${namaDari(aktif)}…` : 'Menunggu laptop…'} maxlength="4000" aria-label=${'Pesan untuk ' + namaDari(aktif)}
         disabled=${fase !== 'terhubung'} onInput=${(/** @type {any} */ e) => setTeks(e.currentTarget.value)}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) kirim(e); }}></textarea>
+      ${Suara && !bekerja ? html`<button type="button" class=${'btn mik' + (mendengar ? ' mendengar' : '')} aria-label=${mendengar ? 'Berhenti mendengar' : 'Bicara'} aria-pressed=${mendengar} disabled=${fase !== 'terhubung'} onClick=${ketukMikrofon}>${mendengar ? '■' : '🎤'}</button>` : null}
       ${bekerja
         ? html`<button type="button" class="btn henti" aria-label="Hentikan tugas" onClick=${() => klien.hentikan()}>■</button>`
         : html`<button type="submit" class="btn" aria-label="Kirim" disabled=${!teks.trim() || kirimSibuk || fase !== 'terhubung'}>➤</button>`}
     </form>
+    ${Suara ? html`<label class="suara-opsi"><input type="checkbox" checked=${otomatis} onChange=${ubahOtomatis} /> Kirim otomatis setelah selesai bicara</label>` : null}
   </main>`;
 }
 
@@ -393,6 +431,117 @@ function Pemilih({ aktif, setAktif }) {
     html`<button key=${id} role="tab" aria-selected=${aktif === id} onClick=${() => setAktif(id)}><span class="ava"><${Maskot} id=${id} pose="diam" bingkai=${0} kelas="kecil" /></span><b>${nama}</b><small>${peran}</small></button>`)}</div>`;
 }
 
+/**
+ * Mode Bicara: layar penuh, maskot di tengah. Ketuk maskot untuk bicara; ucapan langsung dikirim, status kerja tampil di bawah
+ * maskot, dan balasan muncul sebagai gelembung (dibacakan bila suara balasan dinyalakan). Izin muncul di layar yang sama.
+ */
+export function Bicara({ klien, status, pindah, aktif, setAktif }) {
+  const { keadaan, fase } = status;
+  const bingkai = useDetak();
+  const sekarang = Date.now();
+  const mode = modeTampil(keadaan, sekarang);
+  const bekerja = mode === 'jalan' || mode === 'izin';
+  const id = (bekerja ? keadaan.tugas?.asisten : null) ?? aktif;
+  const Suara = cariPengenal();
+  const [mendengar, setMendengar] = useState(false);
+  const [mengirim, setMengirim] = useState(false);
+  const [caption, setCaption] = useState('');
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const [tutupSeq, setTutupSeq] = useState(0);
+  const [ucap, setUcap] = useState(() => { try { return localStorage.getItem('atz.suaraBalas') === 'ya'; } catch { return false; } });
+  const pengenal = useRef(/** @type {ReturnType<typeof buatPengenal> | null} */ (null));
+  const awal = useRef(status.pesan.at(-1)?.seq ?? 0);   // balasan lama tidak ikut muncul saat layar dibuka
+  const diucapkan = useRef(0);
+  const terbaru = useRef({ aktif, fase, bekerja });
+  terbaru.current = { aktif, fase, bekerja };
+
+  const balasan = status.pesan.filter((m) => m.d === 'asisten' && m.a === id && m.seq > awal.current && m.seq > tutupSeq).at(-1) ?? null;
+  const tahap = tahapBicara({ keadaan, fase, mendengar, mengirim, galat, sekarang });
+  const bisaKendali = status.perangkat?.lingkup !== 'lihat';
+
+  // Layar tetap menyala selama Mode Bicara (bila peramban mendukung).
+  useEffect(() => {
+    /** @type {any} */ let kunci = null; let batal = false;
+    const minta = async () => { try { if (!batal && document.visibilityState === 'visible') kunci = await /** @type {any} */ (navigator).wakeLock?.request('screen'); } catch { /* ditolak atau tidak didukung */ } };
+    void minta();
+    const ulang = () => { void minta(); };
+    document.addEventListener('visibilitychange', ulang);
+    return () => { batal = true; document.removeEventListener('visibilitychange', ulang); void kunci?.release?.().catch?.(() => {}); };
+  }, []);
+
+  // Keluar dari layar ini: mikrofon dan suara dimatikan.
+  useEffect(() => () => { pengenal.current?.batal(); try { speechSynthesis.cancel(); } catch { /* tidak didukung */ } }, []);
+
+  // Balasan baru: bacakan bila suara balasan menyala.
+  useEffect(() => {
+    if (!balasan || !ucap || diucapkan.current >= balasan.seq) return;
+    diucapkan.current = balasan.seq;
+    try {
+      const teks = teksUcapan(balasan.teks);
+      if (!teks || !('speechSynthesis' in globalThis)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(teks); u.lang = 'id-ID';
+      speechSynthesis.speak(u);
+    } catch { /* suara balasan opsional */ }
+  }, [balasan?.seq, ucap]);
+
+  async function kirimUcapan(/** @type {string} */ isi) {
+    const t = terbaru.current;
+    if (!isi || t.bekerja || t.fase !== 'terhubung') return;
+    setMengirim(true); setGalat(null); setCaption(isi);
+    setTutupSeq(status.pesan.at(-1)?.seq ?? 0);   // gelembung sebelumnya hilang saat ucapan baru dikirim
+    const r = await klien.kirim(isi, t.aktif);
+    setMengirim(false);
+    if (!r.ok) setGalat(r.galat);
+  }
+
+  function ketukMaskot() {
+    if (!Suara || bekerja || fase !== 'terhubung' || !bisaKendali) return;
+    if (!pengenal.current) {
+      pengenal.current = buatPengenal({
+        Pengenal: Suara, aman: globalThis.isSecureContext !== false,
+        padaMulai: () => { setMendengar(true); setGalat(null); },
+        padaTeks: (t) => setCaption(t),
+        padaSelesai: ({ teks, galat: g }) => { setMendengar(false); if (g) { setGalat(g); setCaption(''); } else if (teks) void kirimUcapan(teks); else setCaption(''); },
+      });
+    }
+    if (pengenal.current.mendengar()) pengenal.current.henti();
+    else { try { speechSynthesis.cancel(); } catch { /* tidak didukung */ } setCaption(''); pengenal.current.mulai(); }
+  }
+  function ubahUcap() { const b = !ucap; setUcap(b); if (!b) { try { speechSynthesis.cancel(); } catch { /* tidak didukung */ } } try { localStorage.setItem('atz.suaraBalas', b ? 'ya' : 'tidak'); } catch { /* penyimpanan tidak tersedia */ } }
+  const pilih = (/** @type {string} */ a) => { if (!bekerja && !mendengar) setAktif(a); };
+
+  return html`<main class=${'bicara tahap-' + tahap.tahap}>
+    <div class="bicara-atas">
+      <button class="bicara-ikon" aria-label="Keluar dari mode bicara" onClick=${() => pindah('perintah')}>✕</button>
+      <div class="bicara-pilih" role="tablist" aria-label="Pilih asisten">${ASISTEN_ADA.map(([a, nama]) => html`<button key=${a} role="tab" aria-selected=${aktif === a} aria-label=${nama} disabled=${bekerja || mendengar} onClick=${() => pilih(a)}><span class="ava"><${Maskot} id=${a} pose="diam" bingkai=${0} kelas="kecil" /></span></button>`)}</div>
+      ${'speechSynthesis' in globalThis ? html`<button class=${'bicara-ikon' + (ucap ? ' nyala' : '')} aria-label=${ucap ? 'Matikan suara balasan' : 'Nyalakan suara balasan'} aria-pressed=${ucap} onClick=${ubahUcap}>${ucap ? '🔊' : '🔇'}</button>` : html`<span class="bicara-ikon kosong"></span>`}
+    </div>
+
+    <div class="bicara-tengah">
+      <div class="bicara-balasan" aria-live="polite">
+        ${balasan ? html`<button class="gelembung" key=${balasan.seq} aria-label="Tutup balasan" onClick=${() => setTutupSeq(balasan.seq)}><b class="gelembung-nama">${namaDari(balasan.a)}</b><${Markdown} teks=${balasan.teks} /></button>` : null}
+      </div>
+      ${Suara
+        ? html`<button class=${'bicara-maskot ' + tahap.tahap} aria-label=${mendengar ? 'Berhenti mendengarkan' : 'Ketuk untuk bicara'} aria-pressed=${mendengar} disabled=${bekerja || fase !== 'terhubung' || !bisaKendali} onClick=${ketukMaskot}>
+            <span class="cincin" aria-hidden="true"></span><span class="cincin dua" aria-hidden="true"></span>
+            <${Maskot} id=${id} pose=${tahap.pose} bingkai=${bingkai} kelas="bicara-kanvas" />
+          </button>`
+        : html`<div class="bicara-maskot tanpa-suara"><${Maskot} id=${id} pose=${tahap.pose} bingkai=${bingkai} kelas="bicara-kanvas" /></div>`}
+      <p class=${'bicara-status ' + tahap.tahap} role="status"><i aria-hidden="true"></i>${tahap.teks}</p>
+      <p class="bicara-caption" aria-live="polite">${caption ? (mendengar ? caption : '“' + caption + '”') : ''}</p>
+    </div>
+
+    <div class="bicara-bawah">
+      ${!Suara ? html`<p class="redup kecil tengah">Peramban ini belum mendukung pengenalan suara. Gunakan obrolan teks.</p>` : null}
+      ${!bisaKendali ? html`<p class="redup kecil tengah">Perangkat ini hanya melihat; bicara dilakukan dari HP kendali.</p>` : null}
+      ${keadaan.izin.map((z) => html`<${KartuIzin} key=${z.izinId} klien=${klien} izin=${z} bolehPutus=${bisaKendali && fase === 'terhubung'} />`)}
+      ${bekerja ? html`<button class="bahaya lebar" onClick=${() => klien.hentikan()}>■ Hentikan</button>` : null}
+      <button class="tautan tengah" onClick=${() => pindah('perintah')}>⌨ Pakai obrolan teks</button>
+    </div>
+  </main>`;
+}
+
 export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
   const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎'], ['layar', 'Layar', '▣']];
   return html`<nav class="nav" aria-label="Navigasi utama">${tab.map(([k, label, ikon]) =>
@@ -403,7 +552,7 @@ export function App({ klien }) {
   const [status, setStatus] = useState(klien.ambil());
   const [aktif, setAktifState] = useState(() => { const s = globalThis.localStorage?.getItem('atz.asisten'); return ASISTEN_ADA.some(([id]) => id === s) ? /** @type {string} */ (s) : 'atz'; });
   const setAktif = (/** @type {string} */ id) => { setAktifState(id); try { globalThis.localStorage?.setItem('atz.asisten', id); } catch { /* penyimpanan penuh atau diblokir */ } };
-  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin', '#layar': 'layar' })[globalThis.location.hash] ?? 'rumah');
+  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin', '#layar': 'layar', '#bicara': 'bicara' })[globalThis.location.hash] ?? 'rumah');
   useEffect(() => klien.langganan(setStatus), [klien]);
   useEffect(() => {
     const ulang = () => { if (document.visibilityState === 'visible') klien.cobaLagi(); };
@@ -423,10 +572,11 @@ export function App({ klien }) {
 
   if (status.fase === 'pairing') return html`<${Pairing} klien=${klien} status=${status} />`;
   return html`<div class="app">
-    ${layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
+    ${layar === 'bicara' ? html`<${Bicara} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
+      : layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
       : layar === 'layar' ? html`<${Presentasi} klien=${klien} status=${status} />`
       : layar === 'izin' ? html`<${Izin} klien=${klien} status=${status} />`
       : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} />`}
-    <${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />
+    ${layar === 'bicara' ? null : html`<${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />`}
   </div>`;
 }
