@@ -3,6 +3,7 @@
 // Semua rute kecuali /kesehatan dan /pairing butuh token perangkat.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { buangKotak, daftarKotak, jalurKotak, MAKS_UKURAN_KOTAK, simpanKotak } from './kotak.js';
 import { join } from 'node:path';
 import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
@@ -42,6 +43,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string, lihatGambar?: boolean, tutup?: () => Promise<void> } | null} [opsi.assiah]  asisten ketiga (pelaksana, browser); null = tidak ada
  * @param {string | null} [opsi.folderTangkapan]  tempat file screenshot; disajikan lewat GET /tangkapan/:berkas (lingkup kendali)
+ * @param {string | null} [opsi.folderKotak]  folder tukar berkas HP dan laptop (/kotak, kendali)
  * @param {string | null} [opsi.folderPresentasi]  folder berkas PDF presentasi; dikendalikan lewat /presentasi (kendali) dan ditampilkan klien desktop
  * @param {number} [opsi.waktuLayarMs]  batas menunggu jawaban layar laptop untuk satu langkah alat layar (diganti saat uji)
  * @param {(host: string) => Promise<boolean>} [opsi.hostPublikPresentasi]  pemeriksa DNS publik untuk presentasi URL (diganti saat uji)
@@ -52,7 +54,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000 } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000 } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -153,6 +155,11 @@ export async function buatAplikasi(opsi = {}) {
     /** Meminta klien desktop (layar lihat) melaksanakan satu langkah pada halaman presentasi dan menunggu hasilnya lewat POST /presentasi/hasil. */
     perintahLayar(/** @type {Record<string, unknown>} */ perintah) {
       if (keadaan.presentasi?.jenis !== 'url') return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Tidak ada presentasi alamat web yang tampil.' });
+      if (!kendaliPresentasi.layarTerhubung()) return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Aplikasi layar laptop tidak tersambung.' });
+      return kendaliPresentasi.perintahLaptop(perintah);
+    },
+    /** Meminta klien desktop melaksanakan satu perintah (tanpa syarat presentasi), mis. clipboard, dan menunggu hasilnya. */
+    perintahLaptop(/** @type {Record<string, unknown>} */ perintah) {
       if (!kendaliPresentasi.layarTerhubung()) return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Aplikasi layar laptop tidak tersambung.' });
       const id = 'ly_' + randomBytes(6).toString('hex');
       return new Promise((selesai) => {
@@ -408,6 +415,43 @@ export async function buatAplikasi(opsi = {}) {
   app.get('/presentasi/berkas', { preHandler: wajib() }, async (_req, reply) => {
     if (!keadaan.presentasi || !jalurPresentasi || !existsSync(jalurPresentasi)) return reply.code(404).send({ galat: 'tidak ada presentasi yang terbuka' });
     return reply.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').send(readFileSync(jalurPresentasi));
+  });
+
+  // ---- Kotak: tukar berkas dan clipboard antara HP dan laptop (hanya perangkat kendali) ----
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: MAKS_UKURAN_KOTAK }, (_req, body, selesai) => selesai(null, body));
+  const tanpaKotak = (/** @type {any} */ reply) => reply.code(503).send({ galat: 'Folder kotak belum diatur.' });
+  app.get('/kotak', { preHandler: wajib('kendali') }, async (_req, reply) => (folderKotak ? { berkas: daftarKotak(folderKotak), maks: MAKS_UKURAN_KOTAK } : tanpaKotak(reply)));
+  app.post('/kotak', { preHandler: wajib('kendali'), bodyLimit: MAKS_UKURAN_KOTAK }, async (req, reply) => {
+    if (!folderKotak) return tanpaKotak(reply);
+    if (!Buffer.isBuffer(req.body)) return reply.code(415).send({ galat: 'Kirim isi berkas sebagai application/octet-stream.' });
+    let nama = '';
+    try { nama = decodeURIComponent(String(req.headers['x-nama-berkas'] ?? '')); } catch { return reply.code(400).send({ galat: 'Nama berkas tidak sah.' }); }
+    const h = simpanKotak(folderKotak, nama, req.body);
+    if (!h.ok) return reply.code(400).send({ galat: h.galat });
+    return { ok: true, nama: h.nama };
+  });
+  app.get('/kotak/:nama', { preHandler: wajib('kendali') }, async (req, reply) => {
+    if (!folderKotak) return tanpaKotak(reply);
+    const j = jalurKotak(folderKotak, decodeURIComponent(/** @type {{ nama: string }} */ (req.params).nama));
+    if (!j) return reply.code(404).send({ galat: 'berkas tidak ditemukan' });
+    return reply.header('content-type', 'application/octet-stream').header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store').send(readFileSync(j));
+  });
+  app.delete('/kotak/:nama', { preHandler: wajib('kendali') }, async (req, reply) => {
+    if (!folderKotak) return tanpaKotak(reply);
+    return buangKotak(folderKotak, decodeURIComponent(/** @type {{ nama: string }} */ (req.params).nama)) ? { ok: true } : reply.code(404).send({ galat: 'berkas tidak ditemukan' });
+  });
+  const MAKS_KLIP = 20_000;
+  app.post('/klip/laptop', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = z.object({ teks: z.string().min(1).max(MAKS_KLIP) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: `teks wajib diisi (maksimal ${MAKS_KLIP} karakter)` });
+    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_tulis', teks: b.data.teks });
+    return h.ok ? { ok: true } : reply.code(502).send({ galat: h.galat });
+  });
+  app.get('/klip/laptop', { preHandler: wajib('kendali') }, async (_req, reply) => {
+    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_baca' });
+    if (!h.ok) return reply.code(502).send({ galat: h.galat });
+    const teks = typeof (/** @type {any} */ (h.data))?.teks === 'string' ? /** @type {any} */ (h.data).teks.slice(0, MAKS_KLIP) : '';
+    return { ok: true, teks };
   });
 
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));

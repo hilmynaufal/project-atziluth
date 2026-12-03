@@ -240,6 +240,46 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
         return r.ok ? { ok: true, data: new Uint8Array(await r.arrayBuffer()) } : { ok: false, data: null };
       } catch { return { ok: false, data: null }; }
     },
+    /** Daftar berkas di Kotak (folder tukar HP dan laptop). */
+    async kotakDaftar() {
+      try {
+        const r = await fetchFn(`${awal()}/kotak`, { headers: auth() });
+        const isi = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, berkas: /** @type {{ nama: string, ukuran: number, diubah: string }[]} */ (Array.isArray(isi.berkas) ? isi.berkas : []), maks: Number(isi.maks) || 25 * 1024 * 1024, galat: null } : { ok: false, berkas: [], maks: 0, galat: String(isi.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, berkas: [], maks: 0, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Mengunggah satu berkas ke Kotak di laptop. @param {{ name: string, size: number }} berkas @param {Blob} isi */
+    async kotakUnggah(berkas, isi) {
+      try {
+        const r = await fetchFn(`${awal()}/kotak`, { method: 'POST', headers: { ...auth(), 'content-type': 'application/octet-stream', 'x-nama-berkas': encodeURIComponent(berkas.name) }, body: isi });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, nama: String(j.nama), galat: null } : { ok: false, nama: '', galat: r.status === 413 ? 'Berkas terlalu besar.' : String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, nama: '', galat: 'Laptop tidak terjangkau atau berkas terlalu besar.' }; }
+    },
+    /** Mengambil isi satu berkas Kotak (butuh token, jadi lewat fetch). @param {string} nama */
+    async kotakAmbil(nama) {
+      try {
+        const r = await fetchFn(`${awal()}/kotak/${encodeURIComponent(nama)}`, { headers: auth() });
+        return r.ok ? { ok: true, blob: await r.blob(), galat: null } : { ok: false, blob: null, galat: r.status === 404 ? 'Berkas sudah tidak ada.' : `Gagal (${r.status}).` };
+      } catch { return { ok: false, blob: null, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Memindahkan berkas Kotak ke .sampah di laptop. @param {string} nama */
+    async kotakHapus(nama) {
+      try {
+        const r = await fetchFn(`${awal()}/kotak/${encodeURIComponent(nama)}`, { method: 'DELETE', headers: auth() });
+        return r.ok ? { ok: true, galat: null } : { ok: false, galat: r.status === 404 ? 'Berkas sudah tidak ada.' : `Gagal (${r.status}).` };
+      } catch { return { ok: false, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Menyalin teks ke clipboard laptop (lewat aplikasi layar laptop). @param {string} teks */
+    klipTulis: (teks) => panggil('/klip/laptop', { teks }),
+    /** Membaca teks clipboard laptop. */
+    async klipBaca() {
+      try {
+        const r = await fetchFn(`${awal()}/klip/laptop`, { headers: auth() });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, teks: String(j.teks ?? ''), galat: null } : { ok: false, teks: '', galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, teks: '', galat: 'Laptop tidak terjangkau.' }; }
+    },
     /** Kunci publik VAPID untuk berlangganan push. */
     async ambilKunciPush() {
       try {

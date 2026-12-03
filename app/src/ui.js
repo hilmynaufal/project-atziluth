@@ -542,8 +542,87 @@ export function Bicara({ klien, status, pindah, aktif, setAktif }) {
   </main>`;
 }
 
+/** Kotak: kirim berkas ke laptop, ambil berkas dari laptop, dan tukar teks clipboard. Semua hanya dari HP kendali. */
+export function Kotak({ klien, status }) {
+  const bisa = status.perangkat?.lingkup !== 'lihat' && status.fase === 'terhubung';
+  const [berkas, setBerkas] = useState(/** @type {{ nama: string, ukuran: number, diubah: string }[]} */ ([]));
+  const [maks, setMaks] = useState(25 * 1024 * 1024);
+  const [info, setInfo] = useState(/** @type {{ jenis: 'ok' | 'galat', teks: string } | null} */ (null));
+  const [sibuk, setSibuk] = useState(false);
+  const [teks, setTeks] = useState('');
+  const [dariLaptop, setDariLaptop] = useState(/** @type {string | null} */ (null));
+  const muat = async () => { const r = await klien.kotakDaftar(); if (r.ok) { setBerkas(r.berkas); setMaks(r.maks); } else setInfo({ jenis: 'galat', teks: r.galat ?? 'Gagal memuat.' }); };
+  useEffect(() => { if (bisa) void muat(); }, [bisa]);
+
+  async function pilih(/** @type {Event} */ e) {
+    const el = /** @type {HTMLInputElement} */ (e.target);
+    const f = el.files?.[0]; el.value = '';
+    if (!f) return;
+    if (f.size > maks) { setInfo({ jenis: 'galat', teks: `Berkas ${ukuranTeks(f.size)} melebihi batas ${ukuranTeks(maks)}.` }); return; }
+    setSibuk(true); setInfo(null);
+    const r = await klien.kotakUnggah(f, f);
+    setSibuk(false);
+    if (r.ok) { setInfo({ jenis: 'ok', teks: `Terkirim ke laptop: ${r.nama}` }); void muat(); } else setInfo({ jenis: 'galat', teks: r.galat ?? 'Gagal mengirim.' });
+  }
+  async function unduh(/** @type {string} */ nama) {
+    setInfo(null);
+    const r = await klien.kotakAmbil(nama);
+    if (!r.ok || !r.blob) { setInfo({ jenis: 'galat', teks: r.galat ?? 'Gagal mengunduh.' }); return; }
+    const url = URL.createObjectURL(r.blob);
+    const a = document.createElement('a'); a.href = url; a.download = nama; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+  async function hapus(/** @type {string} */ nama) {
+    if (!confirm(`Pindahkan "${nama}" ke .sampah di laptop?`)) return;
+    const r = await klien.kotakHapus(nama);
+    if (r.ok) void muat(); else setInfo({ jenis: 'galat', teks: r.galat ?? 'Gagal menghapus.' });
+  }
+  async function kirimTeks() {
+    if (!teks.trim()) return;
+    setSibuk(true); setInfo(null);
+    const r = await klien.klipTulis(teks);
+    setSibuk(false);
+    setInfo(r.ok ? { jenis: 'ok', teks: 'Tersalin ke clipboard laptop.' } : { jenis: 'galat', teks: r.galat ?? 'Gagal.' });
+    if (r.ok) setTeks('');
+  }
+  async function ambilTeks() {
+    setSibuk(true); setInfo(null); setDariLaptop(null);
+    const r = await klien.klipBaca();
+    setSibuk(false);
+    if (!r.ok) setInfo({ jenis: 'galat', teks: r.galat ?? 'Gagal.' });
+    else if (!r.teks) setInfo({ jenis: 'ok', teks: 'Clipboard laptop kosong atau bukan teks.' });
+    else setDariLaptop(r.teks);
+  }
+  async function salinKeHp() {
+    try { await navigator.clipboard.writeText(dariLaptop ?? ''); setInfo({ jenis: 'ok', teks: 'Tersalin ke clipboard HP.' }); }
+    catch { setInfo({ jenis: 'galat', teks: 'HP menolak akses clipboard. Tekan lama teks lalu pilih Salin.' }); }
+  }
+
+  return html`<main class="layar kotak">
+    <h1>Kotak</h1>
+    ${!bisa ? html`<p class="redup">${status.fase !== 'terhubung' ? 'Menunggu laptop…' : 'Perangkat ini hanya melihat; Kotak dipakai dari HP kendali.'}</p>` : html`
+    <section class="kartu">
+      <h2>Berkas</h2>
+      <label class="tombol-k unggah"><input type="file" onChange=${pilih} disabled=${sibuk} />${sibuk ? 'Mengirim…' : '⬆ Kirim berkas ke laptop'}</label>
+      <p class="redup kecil">Maksimal ${ukuranTeks(maks)}. Tersimpan di folder <code>kotak</code> pada folder kerja laptop; berkas yang bisa dijalankan (.exe, .bat, .js, dll) ditolak.</p>
+      <ul class="daftar-kotak">${berkas.length === 0 ? html`<li class="redup">Belum ada berkas.</li>` : berkas.map((b) => html`<li key=${b.nama}>
+        <span class="nama">${b.nama}<small>${ukuranTeks(b.ukuran)} · ${new Date(b.diubah).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</small></span>
+        <button class="tombol-k kecil" onClick=${() => unduh(b.nama)} aria-label=${'Unduh ' + b.nama}>⬇</button>
+        <button class="tombol-k kecil bahaya" onClick=${() => hapus(b.nama)} aria-label=${'Hapus ' + b.nama}>🗑</button></li>`)}</ul>
+    </section>
+    <section class="kartu">
+      <h2>Clipboard laptop</h2>
+      <textarea rows="3" maxlength="20000" placeholder="Teks untuk disalin ke clipboard laptop" value=${teks} onInput=${(/** @type {any} */ e) => setTeks(e.target.value)}></textarea>
+      <div class="baris-tombol"><button class="tombol-k" disabled=${sibuk || !teks.trim()} onClick=${kirimTeks}>Salin ke laptop</button><button class="tombol-k" disabled=${sibuk} onClick=${ambilTeks}>Ambil dari laptop</button></div>
+      ${dariLaptop !== null ? html`<div class="klip-hasil"><pre>${dariLaptop}</pre><button class="tombol-k" onClick=${salinKeHp}>Salin ke HP</button></div>` : null}
+      <p class="redup kecil">Hanya teks. Membaca clipboard laptop hanya terjadi saat kamu menekan tombol ini.</p>
+    </section>
+    ${info ? html`<p class=${'info-kotak ' + info.jenis} role="status">${info.teks}</p>` : null}`}
+  </main>`;
+}
+
 export function Navigasi({ layar, pindah, jumlahIzin = 0 }) {
-  const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎'], ['layar', 'Layar', '▣']];
+  const tab = [['rumah', 'Rumah', '⌂'], ['izin', 'Izin', '✓'], ['perintah', 'Perintah', '✎'], ['layar', 'Layar', '▣'], ['kotak', 'Kotak', '⇄']];
   return html`<nav class="nav" aria-label="Navigasi utama">${tab.map(([k, label, ikon]) =>
     html`<button key=${k} onClick=${() => pindah(k)} aria-current=${layar === k ? 'page' : null}><span aria-hidden="true">${ikon}</span>${label}${k === 'izin' && jumlahIzin > 0 ? html`<b class="lencana" aria-label=${jumlahIzin + ' menunggu'}>${jumlahIzin}</b>` : null}</button>`)}</nav>`;
 }
@@ -552,7 +631,7 @@ export function App({ klien }) {
   const [status, setStatus] = useState(klien.ambil());
   const [aktif, setAktifState] = useState(() => { const s = globalThis.localStorage?.getItem('atz.asisten'); return ASISTEN_ADA.some(([id]) => id === s) ? /** @type {string} */ (s) : 'atz'; });
   const setAktif = (/** @type {string} */ id) => { setAktifState(id); try { globalThis.localStorage?.setItem('atz.asisten', id); } catch { /* penyimpanan penuh atau diblokir */ } };
-  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin', '#layar': 'layar', '#bicara': 'bicara' })[globalThis.location.hash] ?? 'rumah');
+  const [layar, setLayar] = useState(() => ({ '#perintah': 'perintah', '#izin': 'izin', '#layar': 'layar', '#bicara': 'bicara', '#kotak': 'kotak' })[globalThis.location.hash] ?? 'rumah');
   useEffect(() => klien.langganan(setStatus), [klien]);
   useEffect(() => {
     const ulang = () => { if (document.visibilityState === 'visible') klien.cobaLagi(); };
@@ -575,6 +654,7 @@ export function App({ klien }) {
     ${layar === 'bicara' ? html`<${Bicara} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
       : layar === 'perintah' ? html`<${Perintah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} setAktif=${setAktif} />`
       : layar === 'layar' ? html`<${Presentasi} klien=${klien} status=${status} />`
+      : layar === 'kotak' ? html`<${Kotak} klien=${klien} status=${status} />`
       : layar === 'izin' ? html`<${Izin} klien=${klien} status=${status} />`
       : html`<${Rumah} klien=${klien} status=${status} pindah=${pindah} aktif=${aktif} />`}
     ${layar === 'bicara' ? null : html`<${Navigasi} layar=${layar} pindah=${pindah} jumlahIzin=${status.keadaan.izin.length} />`}

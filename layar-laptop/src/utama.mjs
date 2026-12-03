@@ -1,6 +1,7 @@
 // Klien desktop Atziluth (Electron): overlay maskot transparan, selalu di atas, tembus klik.
 // Hanya menampilkan. Tidak ada input, izin, atau perintah dari layar ini (lingkup `lihat`).
-import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, screen, session } from 'electron';
+import { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, screen, session } from 'electron';
+import { adalahPerintahKlip, jalankanKlip } from './klip.mjs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
@@ -241,6 +242,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('atz:alat', async (e, perintah) => {
     const w = jendelaPresentasi;
     if (e.sender !== jendela?.webContents) return { ok: false, galat: 'Pengirim tidak dikenal.' };
+    if (adalahPerintahKlip(perintah)) return jalankanKlip(clipboard, perintah);
     if (!w || w.isDestroyed() || presentasiAktif?.jenis !== 'url') return { ok: false, galat: 'Tidak ada presentasi alamat web yang tampil.' };
     const h = await jalankanAlat(w.webContents, perintah);
     if (h.ok && h.data?.titik) {

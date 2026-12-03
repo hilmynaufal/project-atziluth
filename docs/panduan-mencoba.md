@@ -240,3 +240,12 @@ Balasan asisten di tab Perintah ditampilkan berformat: judul, **tebal**, *miring
 4. Balasan muncul sebagai gelembung di atas maskot (Markdown dirender; ketuk gelembung untuk menutup). Tombol 🔊 di pojok kanan atas membacakan balasan (default mati; kode dan tabel dilewati, balasan panjang dipotong).
 5. Pilih asisten lewat tiga avatar di atas (terkunci saat bekerja). ✕ atau "Pakai obrolan teks" kembali ke obrolan. Layar HP tetap menyala selama mode ini.
 6. Belum diuji dengan suara sungguhan di HP; di panel peramban diuji dengan pengenal palsu.
+
+## O. Kotak: berkas dan clipboard lintas perangkat
+
+1. Mulai ulang server dan aplikasi layar laptop (keduanya berubah). Buka tab **Kotak** di PWA (HP kendali).
+2. **Kirim berkas ke laptop:** ketuk "Kirim berkas ke laptop", pilih berkas (maks. 25 MB). Tersimpan di `~/ruang-atziluth/kotak/`. Nama bentrok diberi akhiran " (2)", tidak pernah menimpa. Berkas yang bisa dijalankan (.exe, .bat, .ps1, .js, dll) ditolak.
+3. **Ambil berkas dari laptop:** taruh berkas apa saja di folder `kotak` di laptop; muncul di daftar, ketuk ⬇ untuk mengunduh. 🗑 memindahkan ke `kotak/.sampah` (bisa dipulihkan).
+4. **Clipboard:** "Salin ke laptop" mengisi clipboard laptop dengan teks yang kamu ketik. "Ambil dari laptop" membaca teks clipboard laptop (hanya saat tombol ditekan), lalu "Salin ke HP". Butuh aplikasi layar laptop berjalan; tanpa itu muncul "Aplikasi layar laptop tidak tersambung."
+5. Lewat chat: folder `kotak` ada di dalam folder kerja, jadi asisten bisa `daftar_folder`/`baca_berkas` di `kotak` (teks saja) dan menulis ke sana dengan izin, misalnya "baca catatan hp.txt di kotak dan rangkum".
+6. Belum diuji dengan HP dan Electron sungguhan; diuji lewat server, uji otomatis, dan panel peramban.
