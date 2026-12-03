@@ -210,6 +210,9 @@ Isi notifikasi sengaja generik. Laptop harus punya akses internet keluar ke laya
 3. Di HP buka tab **Layar**, pilih PDF, ketuk **Tampilkan**. PDF tampil layar penuh di layar tambahan (atau layar utama bila hanya satu). Gunakan Sebelumnya, Berikutnya, atau loncat ke halaman; **Tutup presentasi** mengakhiri. Esc di laptop hanya menutup jendelanya.
 4. Maskot tidak ikut tertangkap screenshot dan rekaman layar kecuali Anda menyalakan "Tampak di rekaman dan screenshot" di menu baki.
 5. Alamat web: jalankan `npm run bangun`, mulai ulang server dan `npm start -w layar-laptop`. Di tab **Layar** isi "Atau tampilkan alamat web" (https publik, tanpa login), ketuk **Periksa**, lalu **Tampilkan di laptop**. Halaman tampil layar penuh; kendalikan dengan Sebelumnya/Berikutnya, Gulir, Spasi dari HP. Esc di laptop menutup. Cocok untuk deck web (reveal.js, Google Slides publik).
+   Di kartu presentasi ada **trackpad**: geser untuk menggerakkan titik merah di layar laptop, ketuk (atau tombol Klik) untuk mengklik, dua jari untuk menggulir.
+6. Lewat obrolan (interaksi): saat presentasi alamat web tampil, minta Assiah "isi kolom nama dengan Budi" atau "klik tombol Berikutnya". Izin "klik dan ketik 10 menit" muncul sekali per situs; tombol berisiko (bayar, kirim, masuk) selalu minta izin tegas.
+6. Lewat obrolan: pilih **Assiah** dan ketik "presentasikan https://… " (atau nama PDF). Izin muncul di HP; setelah disetujui tampil di laptop. Lanjutkan dengan "slide berikutnya", "ke halaman 5", atau "tutup presentasi". Aplikasi layar laptop harus berjalan.
 
 ## K. Assiah berinteraksi dengan halaman (gulir, klik, ketik)
 

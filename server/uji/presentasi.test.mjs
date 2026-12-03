@@ -207,3 +207,28 @@ test('berpindah dari PDF ke URL dan sebaliknya mengganti presentasi; mode privat
   assert.equal(s.keadaan().presentasi.url, undefined);
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 200);
 });
+
+test('penunjuk: hanya untuk presentasi url, hanya ke layar lihat, tidak disimpan, bentuk dan batas divalidasi', async (t) => {
+  const s = await nyalakan(t, { llm: llmPalsu(jawab), folderPresentasi: folderUji(t), hostPublikPresentasi: publik });
+  const hp = daftar(s).token, tv = daftar(s, 'lihat', 'Laptop').token, hp2 = daftar(s, 'kendali', 'hp2').token;
+  const layar = sambung(t, s, tv); await layar.tunggu(1);
+  const hpWs = sambung(t, s, hp2); await hpWs.tunggu(1);
+  assert.equal((await kirimJson(s, '/presentasi/penunjuk', hp, { aksi: 'klik' })).status, 409, 'belum ada presentasi');
+  await kirimJson(s, '/presentasi/buka', hp, { berkas: 'rapat.pdf' });
+  assert.equal((await kirimJson(s, '/presentasi/penunjuk', hp, { aksi: 'klik' })).status, 409, 'PDF tidak punya penunjuk');
+  await kirimJson(s, '/presentasi/url', hp, { url: 'https://slides.contoh.org/deck' });
+  assert.equal((await kirimJson(s, '/presentasi/penunjuk', tv, { aksi: 'klik' })).status, 403);
+  for (const x of [{}, { aksi: 'tarik' }, { aksi: 'gerak', dx: 5, dy: 0 }, { aksi: 'gerak', dx: 'a', dy: 0 }, { aksi: 'gulir', dy: 99999 }, { aksi: 'gerak', dx: 0.1 }])
+    assert.equal((await kirimJson(s, '/presentasi/penunjuk', hp, x)).status, 400, JSON.stringify(x));
+  const seqSebelum = s.penyimpanan.sejak(0).length;
+  const r = await kirimJson(s, '/presentasi/penunjuk', hp, { aksi: 'gerak', dx: 0.05, dy: -0.02 });
+  assert.deepEqual(await r.json(), { ok: true, terkirim: 1 });
+  await kirimJson(s, '/presentasi/penunjuk', hp, { aksi: 'klik' });
+  await kirimJson(s, '/presentasi/penunjuk', hp, { aksi: 'gulir', dy: 120 });
+  await tungguSampai(() => layar.pesan.filter((p) => p.jenis === 'presentasi.penunjuk').length === 3);
+  const m = layar.pesan.filter((p) => p.jenis === 'presentasi.penunjuk');
+  assert.deepEqual(m.map((p) => p.data.aksi), ['gerak', 'klik', 'gulir']);
+  assert.ok(m.every((p) => p.seq === undefined), 'tidak punya seq');
+  assert.equal(s.penyimpanan.sejak(0).length, seqSebelum, 'tidak disimpan');
+  assert.ok(!hpWs.pesan.some((p) => p.jenis === 'presentasi.penunjuk'), 'HP lain tidak menerima');
+});

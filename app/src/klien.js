@@ -32,6 +32,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
   let s = { fase: simpan.get(KUNCI) ? 'menyambung' : 'pairing', keadaan: keadaanAwal(), pesan: [], perangkat: null, galat: null };
   /** @type {Set<(s: StatusKlien) => void>} */
   const pendengar = new Set();
+  /** Peristiwa sementara (tidak disimpan, tanpa seq) seperti penunjuk; tidak mengubah keadaan. @type {Set<(m: any) => void>} */
+  const pendengarSementara = new Set();
   /** @type {WebSocket | null} */
   let ws = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -94,6 +96,7 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
   /** @param {any} m */
   function terimaPesan(m) {
     terakhirPesan = Date.now();
+    if (m?.jenis === 'presentasi.penunjuk' || m?.jenis === 'presentasi.alat') { for (const f of pendengarSementara) f(m); return; }
     if (m?.jenis === 'keadaan.snapshot') {
       const { keadaan, seq, terpotong } = m.data;
       // Riwayat dimuat ulang bila server melewatkan peristiwa (terpotong) atau tampaknya dimulai dari awal
@@ -171,6 +174,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     ambil: () => s,
     /** @param {(s: StatusKlien) => void} f */
     langganan(f) { pendengar.add(f); return () => pendengar.delete(f); },
+    /** @param {(m: any) => void} f */
+    sementara(f) { pendengarSementara.add(f); return () => pendengarSementara.delete(f); },
 
     /** Dipanggil saat aplikasi dibuka: menyambung bila sudah dipasangkan. */
     mulai() { ditutup = false; if (token()) { ubah({ fase: s.fase === 'terhubung' ? 'terhubung' : 'menyambung' }); sambungkan(); } },
@@ -224,6 +229,10 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     bukaUrlPresentasi: (url) => panggil('/presentasi/url', { url }),
     /** Mengirim satu tombol navigasi ke presentasi alamat web. @param {string} tombol */
     tekanTombolPresentasi: (tombol) => panggil('/presentasi/tombol', { tombol }),
+    /** Penunjuk: gerak relatif (pecahan lebar dan tinggi layar), klik, dan gulir (piksel). @param {{ aksi: 'gerak', dx: number, dy: number } | { aksi: 'klik', ganda?: boolean } | { aksi: 'gulir', dy: number }} p */
+    penunjuk: (p) => panggil('/presentasi/penunjuk', p),
+    /** Melaporkan hasil satu langkah alat layar ke server. @param {{ id: string, ok: boolean, galat?: string, data?: unknown }} h */
+    laporAlat: (h) => panggil('/presentasi/hasil', h),
     /** Isi PDF yang sedang terbuka (untuk layar presentasi di laptop). */
     async ambilBerkasPresentasi() {
       try {

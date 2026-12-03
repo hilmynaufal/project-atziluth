@@ -40,6 +40,20 @@ klien.langganan((s) => {
   }
 });
 
+// Penunjuk dari HP (trackpad) diteruskan ke cangkang; cangkang yang memeriksa dan menerapkannya hanya bila presentasi alamat web tampil.
+klien.sementara(async (m) => {
+  const api = /** @type {any} */ (globalThis).atzOverlay;
+  if (m.jenis === 'presentasi.penunjuk') { api?.penunjuk?.(m.data); return; }
+  // Satu langkah alat (baca, klik, ketik, gulir) dari server: cangkang melaksanakannya di jendela presentasi dan hasilnya dilaporkan balik.
+  if (m.jenis === 'presentasi.alat' && typeof m.data?.id === 'string') {
+    const { id, ...perintah } = m.data;
+    /** @type {{ ok: boolean, galat?: string, data?: unknown }} */
+    let hasil = { ok: false, galat: 'Aplikasi layar laptop tidak mendukung alat ini.' };
+    try { if (api?.alat) hasil = await api.alat(perintah); } catch { hasil = { ok: false, galat: 'Gagal melaksanakan di layar laptop.' }; }
+    await klien.laporAlat({ id, ok: hasil.ok === true, ...(hasil.galat ? { galat: String(hasil.galat).slice(0, 300) } : {}), ...(hasil.ok ? { data: hasil.data } : {}) });
+  }
+});
+
 function Akar() {
   const bingkai = useDetak();
   const s = useStatus(klien);

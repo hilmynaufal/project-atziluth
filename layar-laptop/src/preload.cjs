@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld('atzOverlay', {
   /** info: { aktif: boolean, jenis?: 'pdf' | 'url', url?: string, kunci?: string } */
   presentasi: (info) => ipcRenderer.send('atz:presentasi', info && typeof info === 'object' ? { aktif: info.aktif === true, jenis: info.jenis === 'url' ? 'url' : 'pdf', url: typeof info.url === 'string' ? info.url : '', kunci: typeof info.kunci === 'string' ? info.kunci : '' } : { aktif: false }),
   tombol: (nama) => ipcRenderer.send('atz:tombol', String(nama)),
+  penunjuk: (d) => { if (d && typeof d === 'object') ipcRenderer.send('atz:penunjuk', { aksi: String(d.aksi), dx: Number(d.dx), dy: Number(d.dy), ganda: d.ganda === true }); },
+  alat: (d) => ipcRenderer.invoke('atz:alat', d && typeof d === 'object' ? { aksi: String(d.aksi), ref: typeof d.ref === 'string' ? d.ref : '', teks: typeof d.teks === 'string' ? d.teks : '', arah: typeof d.arah === 'string' ? d.arah : '', jumlah: Number(d.jumlah) } : null),
   tutupPresentasi: () => ipcRenderer.send('atz:tutup-presentasi'),
 });

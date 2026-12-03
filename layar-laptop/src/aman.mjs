@@ -53,3 +53,23 @@ export function blokirPermintaan(/** @type {string} */ alamat) {
   if (u.protocol !== 'https:' && u.protocol !== 'wss:') return true;
   return hostLokal(u.hostname);
 }
+
+/**
+ * Memeriksa satu perintah penunjuk dari overlay (yang menerimanya dari server). Angka di luar batas atau bentuk aneh ditolak.
+ * @param {unknown} d
+ * @returns {{ aksi: 'gerak', dx: number, dy: number } | { aksi: 'klik', ganda: boolean } | { aksi: 'gulir', dy: number } | null}
+ */
+export function periksaPenunjuk(d) {
+  const o = /** @type {any} */ (d);
+  if (!o || typeof o !== 'object') return null;
+  if (o.aksi === 'gerak') return Number.isFinite(o.dx) && Number.isFinite(o.dy) && Math.abs(o.dx) <= 1 && Math.abs(o.dy) <= 1 ? { aksi: 'gerak', dx: o.dx, dy: o.dy } : null;
+  if (o.aksi === 'klik') return { aksi: 'klik', ganda: o.ganda === true };
+  if (o.aksi === 'gulir') return Number.isFinite(o.dy) && Math.abs(o.dy) <= 1000 ? { aksi: 'gulir', dy: Math.round(o.dy) } : null;
+  return null;
+}
+
+/** Menggeser posisi penunjuk (pecahan 0..1 dari lebar dan tinggi layar) dan menjaganya di dalam layar. @param {{ x: number, y: number }} p */
+export function geserPenunjuk(p, /** @type {number} */ dx, /** @type {number} */ dy) {
+  const jepit = (/** @type {number} */ v) => Math.min(1, Math.max(0, v));
+  return { x: jepit(p.x + dx), y: jepit(p.y + dy) };
+}

@@ -265,6 +265,53 @@ export function Izin({ klien, status }) {
 const ukuranTeks = (/** @type {number} */ b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
 /** Layar Presentasi: HP mengendalikan PDF yang tampil di layar laptop. */
+/**
+ * Trackpad: satu jari menggeser penunjuk di layar laptop, ketuk = klik, dua jari menggulir.
+ * Gerakan dikumpulkan dan dikirim paling sering tiap 40 ms, satu permintaan pada satu waktu.
+ * @param {{ klien: ReturnType<typeof import('./klien.js').buatKlien>, aktif: boolean }} p
+ */
+function Trackpad({ klien, aktif }) {
+  const papan = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const st = useRef({ x: 0, y: 0, mulai: 0, jarak: 0, jari: 0, dx: 0, dy: 0, gulir: 0, terbang: false, pewaktu: /** @type {any} */ (null) });
+  const GAIN = 1.6;
+  const kirim = async () => {
+    const a = st.current;
+    if (a.terbang) return;
+    a.pewaktu = null;
+    const { dx, dy, gulir } = a;
+    if (!dx && !dy && !gulir) return;
+    a.dx = 0; a.dy = 0; a.gulir = 0; a.terbang = true;
+    try {
+      if (dx || dy) await klien.penunjuk({ aksi: 'gerak', dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) });
+      if (gulir) await klien.penunjuk({ aksi: 'gulir', dy: Math.max(-1000, Math.min(1000, Math.round(gulir))) });
+    } finally { a.terbang = false; if ((a.dx || a.dy || a.gulir) && !a.pewaktu) a.pewaktu = setTimeout(kirim, 40); }
+  };
+  const jadwal = () => { const a = st.current; if (!a.pewaktu && !a.terbang) a.pewaktu = setTimeout(kirim, 40); };
+  const titik = (/** @type {TouchEvent} */ e) => { const t = e.touches; let x = 0, y = 0; for (let i = 0; i < t.length; i++) { x += t[i].clientX; y += t[i].clientY; } return { x: x / t.length, y: y / t.length, n: t.length }; };
+  const mulai = (/** @type {TouchEvent} */ e) => { e.preventDefault(); const a = st.current; const p = titik(e); a.x = p.x; a.y = p.y; a.jari = Math.max(a.jari, p.n); if (e.touches.length === 1) { a.mulai = Date.now(); a.jarak = 0; a.jari = 1; } };
+  const geser = (/** @type {TouchEvent} */ e) => {
+    e.preventDefault();
+    const a = st.current; const r = papan.current?.getBoundingClientRect(); if (!r || !aktif) return;
+    const p = titik(e); const mx = p.x - a.x, my = p.y - a.y; a.x = p.x; a.y = p.y;
+    a.jarak += Math.abs(mx) + Math.abs(my); a.jari = Math.max(a.jari, p.n);
+    if (p.n >= 2) a.gulir -= my * 3; /* geser ke atas = isi halaman naik (seperti layar sentuh) */ else { a.dx += (mx / r.width) * GAIN; a.dy += (my / r.height) * GAIN; }
+    jadwal();
+  };
+  const selesai = (/** @type {TouchEvent} */ e) => {
+    e.preventDefault();
+    const a = st.current;
+    if (e.touches.length > 0) return;
+    if (aktif && a.jari === 1 && a.jarak < 10 && Date.now() - a.mulai < 350) void klien.penunjuk({ aksi: 'klik' });
+    a.jari = 0;
+  };
+  return html`<div class="papan" ref=${papan} role="application" aria-label="Trackpad penunjuk" style=${aktif ? '' : 'opacity:.5'} onTouchStart=${mulai} onTouchMove=${geser} onTouchEnd=${selesai} onTouchCancel=${selesai}>
+    <span>Geser = gerakkan penunjuk · Ketuk = klik · Dua jari = gulir</span></div>
+    <div class="baris-tombol atas-kecil">
+      <button disabled=${!aktif} onClick=${() => klien.penunjuk({ aksi: 'klik' })}>Klik</button>
+      <button disabled=${!aktif} onClick=${() => klien.penunjuk({ aksi: 'klik', ganda: true })}>Klik ganda</button>
+    </div>`;
+}
+
 export function Presentasi({ klien, status }) {
   const { keadaan, fase } = status;
   const p = keadaan.presentasi;
@@ -300,6 +347,7 @@ export function Presentasi({ klien, status }) {
         <button disabled=${!bisa || sibuk} onClick=${() => tekan('PageDown')}>▼ Gulir bawah</button>
         <button disabled=${!bisa || sibuk} onClick=${() => tekan('Space')}>Spasi</button>
       </div>
+      <${Trackpad} klien=${klien} aktif=${bisa && !sibuk} />
       <p class="redup kecil">Tombol dikirim ke halaman seperti keyboard. Cocok untuk deck web (Google Slides, reveal.js); situs lain mungkin memakai kontrol sendiri. Esc di laptop menutup.</p>
       <button class="bahaya lebar" disabled=${!bisa || sibuk} onClick=${() => jalankan(() => klien.tutupPresentasi())}>Tutup presentasi</button>
     </section>` : p ? html`<section class="kartu presentasi">

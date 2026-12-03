@@ -4,7 +4,8 @@ import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, screen, s
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
-import { KODE_TOMBOL, blokirPermintaan, sekeluarga, urlPresentasiSah } from './aman.mjs';
+import { jalankanAlat } from './alat.mjs';
+import { KODE_TOMBOL, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
 const SUDUT = /** @type {Record<string, string>} */ ({ 'kanan-bawah': 'Kanan bawah', 'kiri-bawah': 'Kiri bawah', 'kanan-atas': 'Kanan atas', 'kiri-atas': 'Kiri atas' });
@@ -88,7 +89,7 @@ function bukaPresentasiUrl(u) {
   // Escape menutup presentasi (halaman web tidak diberi kesempatan menangkapnya).
   w.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'Escape') { e.preventDefault(); tutupPresentasi(); } });
   w.once('ready-to-show', () => { w.show(); w.focus(); });
-  w.on('closed', () => { if (jendelaPresentasi === w) jendelaPresentasi = null; });
+  w.on('closed', () => { if (jendelaPresentasi === w) { jendelaPresentasi = null; tutupTitik(); } });
   void w.loadURL(u.href).catch(() => { /* gagal memuat: jendela hitam; Esc atau tombol Tutup di HP menutupnya */ });
 }
 
@@ -101,6 +102,69 @@ function kirimTombol(nama) {
   wc.focus();
   wc.sendInputEvent({ type: 'keyDown', keyCode: kode });
   wc.sendInputEvent({ type: 'keyUp', keyCode: kode });
+}
+
+// ---- Penunjuk (trackpad dari HP) ----
+// Posisi disimpan sebagai pecahan 0..1 dari jendela presentasi. Klik dan gulir dikirim ke halaman lewat sendInputEvent. Titik
+// penunjuk digambar oleh jendela terpisah milik kita (transparan, tembus klik), jadi tidak ada skrip yang disuntik ke halaman web.
+let posisi = { x: 0.5, y: 0.5 };
+/** @type {BrowserWindow | null} */ let jendelaTitik = null;
+/** @type {NodeJS.Timeout | null} */ let pewaktuTitik = null;
+const HTML_TITIK = 'data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}#t{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(255,64,64,.85);border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,.6);left:50%;top:50%;transition:opacity .25s}#t.k{transform:scale(.6)}</style><div id="t"></div><script>const t=document.getElementById("t");window.atzTitik=(x,y,k,lihat)=>{t.style.left=x+"px";t.style.top=y+"px";t.style.opacity=lihat?1:0;t.classList.toggle("k",!!k)}</script>');
+
+/** @param {BrowserWindow} induk */
+function pastikanTitik(induk) {
+  if (jendelaTitik && !jendelaTitik.isDestroyed()) return jendelaTitik;
+  const b = induk.getBounds();
+  const w = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width, height: b.height, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setIgnoreMouseEvents(true);
+  w.setContentProtection(false);
+  w.on('closed', () => { if (jendelaTitik === w) jendelaTitik = null; });
+  void w.loadURL(HTML_TITIK).then(() => { if (!w.isDestroyed()) w.showInactive(); });
+  jendelaTitik = w;
+  return w;
+}
+
+function tutupTitik() {
+  if (pewaktuTitik) { clearTimeout(pewaktuTitik); pewaktuTitik = null; }
+  const w = jendelaTitik; jendelaTitik = null;
+  if (w && !w.isDestroyed()) w.close();
+}
+
+/** @param {unknown} mentah */
+function terapkanPenunjuk(mentah) {
+  const w = jendelaPresentasi;
+  const d = periksaPenunjuk(mentah);
+  if (!d || !w || w.isDestroyed() || presentasiAktif?.jenis !== 'url') return;
+  const ukuran = w.getContentBounds();
+  const px = Math.round(posisi.x * (ukuran.width - 1)), py = Math.round(posisi.y * (ukuran.height - 1));
+  const wc = w.webContents;
+  if (d.aksi === 'gerak') {
+    posisi = geserPenunjuk(posisi, d.dx, d.dy);
+    wc.sendInputEvent({ type: 'mouseMove', x: Math.round(posisi.x * (ukuran.width - 1)), y: Math.round(posisi.y * (ukuran.height - 1)) });
+  } else if (d.aksi === 'klik') {
+    wc.focus();
+    for (let i = 1; i <= (d.ganda ? 2 : 1); i++) {
+      wc.sendInputEvent({ type: 'mouseDown', x: px, y: py, button: 'left', clickCount: i });
+      wc.sendInputEvent({ type: 'mouseUp', x: px, y: py, button: 'left', clickCount: i });
+    }
+  } else {
+    wc.sendInputEvent({ type: 'mouseWheel', x: px, y: py, deltaX: 0, deltaY: -d.dy, canScroll: true });
+  }
+  gambarTitik(w, Math.round(posisi.x * (ukuran.width - 1)), Math.round(posisi.y * (ukuran.height - 1)), d.aksi === 'klik');
+}
+
+/** Menggambar titik penunjuk di (x, y) pada jendela presentasi; memudar setelah 3 detik tidak dipakai. */
+function gambarTitik(/** @type {BrowserWindow} */ w, /** @type {number} */ x, /** @type {number} */ y, /** @type {boolean} */ klik) {
+  const t = pastikanTitik(w);
+  const jalankan = (/** @type {boolean} */ lihat) => { if (!t.isDestroyed() && !t.webContents.isLoading()) void t.webContents.executeJavaScript(`window.atzTitik(${Math.round(x)},${Math.round(y)},${klik},${lihat})`).catch(() => {}); };
+  jalankan(true);
+  if (pewaktuTitik) clearTimeout(pewaktuTitik);
+  pewaktuTitik = setTimeout(() => jalankan(false), 3000);
 }
 
 function bukaPresentasi() {
@@ -121,6 +185,7 @@ function bukaPresentasi() {
 }
 
 function tutupPresentasi() {
+  tutupTitik(); posisi = { x: 0.5, y: 0.5 };
   const w = jendelaPresentasi; jendelaPresentasi = null; presentasiAktif = null;
   if (w && !w.isDestroyed()) w.close();
 }
@@ -172,6 +237,21 @@ app.whenReady().then(async () => {
   });
   // Tombol navigasi untuk presentasi alamat web; hanya dari overlay, hanya dari daftar putih.
   ipcMain.on('atz:tombol', (e, nama) => { if (e.sender === jendela?.webContents && typeof nama === 'string') kirimTombol(nama); });
+  // Satu langkah alat dari server (baca, klik, ketik, gulir) pada halaman presentasi alamat web. Hanya dari overlay dan hanya bila presentasi url tampil.
+  ipcMain.handle('atz:alat', async (e, perintah) => {
+    const w = jendelaPresentasi;
+    if (e.sender !== jendela?.webContents) return { ok: false, galat: 'Pengirim tidak dikenal.' };
+    if (!w || w.isDestroyed() || presentasiAktif?.jenis !== 'url') return { ok: false, galat: 'Tidak ada presentasi alamat web yang tampil.' };
+    const h = await jalankanAlat(w.webContents, perintah);
+    if (h.ok && h.data?.titik) {
+      const u = w.getContentBounds();
+      posisi = { x: h.data.titik.x / Math.max(1, u.width - 1), y: h.data.titik.y / Math.max(1, u.height - 1) };
+      gambarTitik(w, h.data.titik.x, h.data.titik.y, true);
+      delete h.data.titik;
+    }
+    return h;
+  });
+  ipcMain.on('atz:penunjuk', (e, d) => { if (e.sender === jendela?.webContents) terapkanPenunjuk(d); });
   ipcMain.on('atz:tutup-presentasi', (e) => { if (e.sender === jendelaPresentasi?.webContents) tutupPresentasi(); });
   buatJendela();
   buatBaki();

@@ -36,3 +36,15 @@ test('blokirPermintaan: hanya https/wss/data/blob ke tujuan publik', () => {
 test('KODE_TOMBOL memuat tepat tombol navigasi yang diizinkan server', () => {
   assert.deepEqual(Object.keys(KODE_TOMBOL).sort(), ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', 'Space']);
 });
+
+test('periksaPenunjuk: hanya bentuk dan batas yang sah; geserPenunjuk menjaga posisi di dalam layar', async () => {
+  const { periksaPenunjuk, geserPenunjuk } = await import('../src/aman.mjs');
+  assert.deepEqual(periksaPenunjuk({ aksi: 'gerak', dx: 0.1, dy: -0.2 }), { aksi: 'gerak', dx: 0.1, dy: -0.2 });
+  assert.deepEqual(periksaPenunjuk({ aksi: 'klik', ganda: true }), { aksi: 'klik', ganda: true });
+  assert.deepEqual(periksaPenunjuk({ aksi: 'klik' }), { aksi: 'klik', ganda: false });
+  assert.deepEqual(periksaPenunjuk({ aksi: 'gulir', dy: 12.6 }), { aksi: 'gulir', dy: 13 });
+  for (const x of [null, 'x', 5, {}, { aksi: 'tarik' }, { aksi: 'gerak', dx: 2, dy: 0 }, { aksi: 'gerak', dx: NaN, dy: 0 }, { aksi: 'gerak', dx: '0.1', dy: 0 }, { aksi: 'gulir', dy: 5000 }, { aksi: 'gulir', dy: Infinity }])
+    assert.equal(periksaPenunjuk(x), null, JSON.stringify(x));
+  assert.deepEqual(geserPenunjuk({ x: 0.5, y: 0.5 }, 0.25, -0.25), { x: 0.75, y: 0.25 });
+  assert.deepEqual(geserPenunjuk({ x: 0.9, y: 0.1 }, 0.5, -0.5), { x: 1, y: 0 });
+});
