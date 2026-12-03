@@ -47,6 +47,9 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string | null} [opsi.folderKotak]  folder tukar berkas HP dan laptop (/kotak, kendali)
  * @param {string | null} [opsi.folderPresentasi]  folder berkas PDF presentasi; dikendalikan lewat /presentasi (kendali) dan ditampilkan klien desktop
  * @param {number} [opsi.waktuLayarMs]  batas menunggu jawaban layar laptop untuk satu langkah alat layar (diganti saat uji)
+ * @param {string[]} [opsi.asalInternalPresentasi]  origin lokal yang boleh dipresentasikan (mis. Rakit); dinormalkan pemanggil
+ * @param {((kendali: { bukaUrl: (url: string) => Promise<{ ok: true, host: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean }) => import('./agen.js').AlatAgen | null) | null} [opsi.alatPresentasiAtz]
+ *   pembuat alat Atziluth yang perlu membuka presentasi (mis. tampilkan_rakit); digabung dengan alat Atziluth
  * @param {(host: string) => Promise<boolean>} [opsi.hostPublikPresentasi]  pemeriksa DNS publik untuk presentasi URL (diganti saat uji)
  * @param {number} [opsi.batasLangkah]         putaran alat maksimal per tugas
  * @param {number} [opsi.masaIzinMs]           berapa lama permintaan izin menunggu jawaban
@@ -55,7 +58,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, catatanAlat, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000 } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, catatanAlat, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000, asalInternalPresentasi = [], alatPresentasiAtz = null } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -131,7 +134,7 @@ export async function buatAplikasi(opsi = {}) {
       return { ok: /** @type {const} */ (true), total: h.total };
     },
     async bukaUrl(/** @type {string} */ url) {
-      const h = await periksaUrl(url, hostPublikPresentasi);
+      const h = await periksaUrl(url, hostPublikPresentasi, asalInternalPresentasi);
       if (!h.ok) return { ok: /** @type {const} */ (false), galat: h.galat };
       jalurPresentasi = null;
       catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: h.host, halaman: 1, total: 1, jenis: 'url', url: h.url } });
@@ -177,8 +180,10 @@ export async function buatAplikasi(opsi = {}) {
 
   /** Satu agen per asisten. Hanya SATU tugas yang boleh berjalan di seluruh sistem (keadaan bersama hanya punya satu tugas aktif). */
   const baseAgen = { catat, penyimpanan, llm, batasLangkah, batasRiwayat, masaIzinMs };
+  const tambahanAtz = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u) => kendaliPresentasi.bukaUrl(u), layarTerhubung: () => kendaliPresentasi.layarTerhubung() }) : null;
+  const alatAtz = alat && tambahanAtz ? gabungAlat(alat, tambahanAtz) : (alat ?? tambahanAtz);
   /** @type {Record<string, ReturnType<typeof buatAgen>>} */
-  const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat, catatanAlat, asisten: 'atz' }) };
+  const agenPer = { atz: buatAgen({ ...baseAgen, ambilPersona, alat: alatAtz, catatanAlat, asisten: 'atz' }) };
   if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
   if (assiah) agenPer.ass = buatAgen({ ...baseAgen, ambilPersona: assiah.ambilPersona, alat: assiah.alat ? gabungAlat(gabungAlat(assiah.alat, buatAlatPresentasi(kendaliPresentasi)), buatAlatLayar({ kendali: { aktifUrl: () => kendaliPresentasi.aktifUrl(), jalankan: (p) => kendaliPresentasi.perintahLayar(p) }, jam: () => jam().getTime() })) : null, catatanAlat: assiah.catatanAlat, lihatGambar: assiah.lihatGambar, asisten: 'ass' });
   const semuaAgen = () => Object.values(agenPer);

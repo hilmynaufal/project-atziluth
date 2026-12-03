@@ -68,12 +68,44 @@ export async function hostPublikDns(/** @type {string} */ host) {
 }
 
 /**
- * Memeriksa alamat web untuk presentasi: hanya https publik tanpa kredensial dan port aneh; fragmen (#slide=...) dipertahankan.
+ * Asal internal yang sah (mis. Rakit di http://localhost:3200), dinormalkan menjadi origin. Yang tidak sah dibuang.
+ * @param {readonly string[]} daftar @returns {string[]}
+ */
+export function normalkanAsal(daftar) {
+  /** @type {string[]} */
+  const hasil = [];
+  for (const a of daftar) {
+    try {
+      const u = new URL(a);
+      if ((u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password) hasil.push(u.origin);
+    } catch { /* abaikan */ }
+  }
+  return hasil;
+}
+
+/**
+ * Alamat di salah satu asal internal yang diizinkan, persis (skema, host, port). Ini satu-satunya jalan bagi alamat
+ * lokal: hanya asal yang dipasang pemilik lewat konfigurasi, bukan localhost atau jaringan lokal pada umumnya.
+ * @param {unknown} masukan @param {readonly string[]} asalInternal @returns {URL | null}
+ */
+export function urlInternal(masukan, asalInternal) {
+  if (typeof masukan !== 'string' || masukan.length > 2000 || /[\u0000-\u001f\s]/.test(masukan) || !asalInternal.length) return null;
+  let u; try { u = new URL(masukan); } catch { return null; }
+  if (u.username || u.password) return null;
+  return asalInternal.includes(u.origin) ? u : null;
+}
+
+/**
+ * Memeriksa alamat web untuk presentasi: https publik tanpa kredensial dan port aneh, atau alamat di asal internal yang
+ * dipasang lewat konfigurasi; fragmen (#slide=...) dipertahankan.
  * @param {unknown} masukan
  * @param {(host: string) => Promise<boolean>} [hostPublik]
+ * @param {readonly string[]} [asalInternal]  origin yang dinormalkan (lihat normalkanAsal)
  * @returns {Promise<{ ok: true, url: string, host: string } | { ok: false, galat: string }>}
  */
-export async function periksaUrl(masukan, hostPublik = hostPublikDns) {
+export async function periksaUrl(masukan, hostPublik = hostPublikDns, asalInternal = []) {
+  const dalam = urlInternal(masukan, asalInternal);
+  if (dalam) return { ok: true, url: dalam.href, host: dalam.host };
   const aman = urlAman(/** @type {any} */ (masukan));
   if (!aman) return { ok: false, galat: 'Alamat tidak diizinkan. Hanya https ke situs publik.' };
   if (!(await hostPublik(aman.hostname))) return { ok: false, galat: 'Alamat itu tidak mengarah ke situs publik.' };

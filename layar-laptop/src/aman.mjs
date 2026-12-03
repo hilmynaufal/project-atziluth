@@ -30,10 +30,29 @@ export function hostLokal(host) {
   return !h.includes('.');
 }
 
-/** Alamat yang boleh dibuka sebagai presentasi: https publik tanpa kredensial dan port aneh. @param {unknown} masukan @returns {URL | null} */
-export function urlPresentasiSah(masukan) {
+/**
+ * Asal internal dari konfigurasi pemilik laptop (mis. Rakit di http://localhost:3200), dinormalkan menjadi origin.
+ * Hanya asal ini yang boleh lokal; localhost dan jaringan lokal lainnya tetap diblokir.
+ * @param {string | undefined} teks  dipisah koma
+ * @returns {string[]}
+ */
+export function bacaAsalInternal(teks) {
+  /** @type {string[]} */
+  const hasil = [];
+  for (const a of String(teks ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
+    try { const u = new URL(a); if ((u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password) hasil.push(u.origin); } catch { /* abaikan */ }
+  }
+  return hasil;
+}
+
+/**
+ * Alamat yang boleh dibuka sebagai presentasi: https publik tanpa kredensial dan port aneh, atau alamat di asal internal.
+ * @param {unknown} masukan @param {readonly string[]} [asalInternal] @returns {URL | null}
+ */
+export function urlPresentasiSah(masukan, asalInternal = []) {
   if (typeof masukan !== 'string' || masukan.length > 2000 || /[\u0000-\u001f\s]/.test(masukan)) return null;
   let u; try { u = new URL(masukan); } catch { return null; }
+  if (asalInternal.includes(u.origin) && !u.username && !u.password) return u;
   if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443') || hostLokal(u.hostname)) return null;
   return u;
 }
@@ -46,10 +65,15 @@ export function sekeluarga(/** @type {string} */ hostAwal, /** @type {string} */
   return t === a || t.endsWith('.' + a);
 }
 
-/** Permintaan jaringan dari halaman presentasi yang harus dibatalkan: skema selain https/wss/data/blob dan tujuan lokal. */
-export function blokirPermintaan(/** @type {string} */ alamat) {
+/**
+ * Permintaan jaringan dari halaman presentasi yang harus dibatalkan: skema selain https/wss/data/blob dan tujuan lokal.
+ * Asal internal hanya diizinkan bila presentasinya sendiri dibuka dari asal itu (`asalInternal` diisi pemanggil per jendela).
+ * @param {string} alamat @param {readonly string[]} [asalInternal]
+ */
+export function blokirPermintaan(alamat, asalInternal = []) {
   let u; try { u = new URL(alamat); } catch { return true; }
   if (u.protocol === 'data:' || u.protocol === 'blob:') return false;
+  if (asalInternal.includes(u.origin)) return false;
   if (u.protocol !== 'https:' && u.protocol !== 'wss:') return true;
   return hostLokal(u.hostname);
 }

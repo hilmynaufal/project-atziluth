@@ -52,3 +52,10 @@ export const PSE_URL = (process.env.PSE_URL ?? '').trim().replace(/\/+$/, '');
 export const PSE_TOKEN = (process.env.PSE_TOKEN ?? '').trim();
 export const PSE_ALAT = (process.env.ATZILUTH_PSE_ALAT ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 export const MODE_DATA = /^asli$/i.test((process.env.ATZILUTH_DATA ?? '').trim()) ? 'asli' : 'dummy';
+// Integrasi Rakit (F2). RAKIT_URL = alamat dasar Rakit (mis. http://localhost:3200 untuk Rakit dummy), RAKIT_TOKEN = token
+// pribadi rkt_prb_. Keduanya kosong = mati. ATZILUTH_RAKIT_ALAT = daftar putih (kosong = semua alat hanya-baca).
+// RAKIT_URL sekaligus menjadi satu-satunya asal lokal yang boleh dipresentasikan di layar laptop (lihat juga
+// ATZILUTH_ASAL_INTERNAL di aplikasi layar laptop).
+export const RAKIT_URL = (process.env.RAKIT_URL ?? '').trim().replace(/\/+$/, '');
+export const RAKIT_TOKEN = (process.env.RAKIT_TOKEN ?? '').trim();
+export const RAKIT_ALAT = (process.env.ATZILUTH_RAKIT_ALAT ?? '').split(',').map((s) => s.trim()).filter(Boolean);

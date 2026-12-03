@@ -1,6 +1,6 @@
 # Brief: Atziluth tersambung ke Panel/Koding (PSE) dan Rakit
 
-Status: **F0 dan F1 selesai (2026-12-03)**, F2 sampai F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
+Status: **F0, F1, dan F2 selesai (2026-12-03)**, F3 dan F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
 `dashboard-pse` (Panel dan Koding), dan `peminjaman-alat` (Rakit). Rujukan di sisi lain:
 `dashboard-pse/docs/BRIEF-integrasi-agen.md`, `BRIEF-token-pribadi.md`, `BRIEF-rakit-low-code.md`,
 `BRIEF-modul-deploy.md`, dan `peminjaman-alat/RAKIT-POC.md`.
@@ -305,3 +305,39 @@ permintaan menunggu keputusan) dijawab benar dengan tautan. Belum dicoba dari HP
 P1 27 aplikasi terdaftar, 11 Diskominfo, 8 pihak ketiga, beserta daftarnya; P2 tahap, tim, 25% kartu, perpindahan kartu
 dan commit hari ini; P3 manual book SPMB masuk Kotak tanpa isinya dikirim ke model; P4 DHE tidak sehat dengan waktu
 pemeriksaan dan jalur yang gagal; "cek ulang sekarang" meminta izin lalu menjalankan pemeriksaan. Belum dicoba dari HP.
+
+### F2 (2026-12-03)
+
+**Temuan:** aplikasi layar laptop (Electron) dan server Atziluth hanya mau mempresentasikan https publik, dan Electron
+memblokir semua permintaan ke jaringan lokal. Rakit dummy ada di `http://localhost:3300`, jadi dibuat pengecualian sempit.
+
+**peminjaman-alat** (cabang `feat/atziluth-f2` dari `feat/rakit-poc`, commit 016ef43; 18 berkas pengguna yang belum
+di-commit tidak disentuh):
+- DB `rakit_dummy` (bukan salinan produksi): `scripts/rakit-dummy.mjs` (siapkan, ulang, token, jalan di port 3300),
+  seed lewat layanan Rakit yang sama dengan alat MCP: "Dashboard SPPG Bedas" (60 baris, halaman ringkasan dengan KPI dan
+  grafik, halaman data), "Rekap Stok ATK", "Antrean Posyandu". `ulang` hanya menghapus isi seed: Prisma menolak
+  `db push --force-reset` yang dijalankan agen tanpa persetujuan pengguna, dan reset skema memang tidak perlu.
+- Token pribadi `rkt_prb_` (`rakit_token.jenis = 'PRIBADI'`, SQL 009), endpoint MCP terpisah `/api/rakit/saya/mcp`
+  (alat `rakit_cari`, log `rakit_panggilan`, `X-Mode-Data`), dan `/api/rakit/saya/tiket`. MCP proyek lama menolak
+  token pribadi. Endpoint terpisah dipilih supaya `lib/rakit/mcp.ts` (sedang diubah pengguna) tidak tersentuh.
+- **Perubahan dari rancangan:** `rakit_tiket` bukan alat MCP. Tiket masuk adalah kredensial, jadi diminta server Atziluth
+  lewat REST dan tidak pernah sampai ke model. Tiket sekali pakai (jti di memori proses Rakit), 60 detik, hanya untuk halaman
+  di zona pengguna, dan `/masuk-pse` membuka `tujuan`-nya.
+
+**project-atziluth:**
+- `server/src/alat/rakit-layar.js`: alat `tampilkan_rakit({ tujuan })`, selalu lewat izin HP (seperti presentasi
+  Assiah); server meminta tiket lalu membukanya di layar laptop. Hasil untuk model tidak memuat tiket.
+- Asal internal: `periksaUrl` server dan `urlPresentasiSah`/`blokirPermintaan` Electron menerima satu asal persis dari
+  konfigurasi (`RAKIT_URL` di server, `ATZILUTH_ASAL_INTERNAL` atau `--asal-internal` di Electron). Jendela yang dibuka
+  dari asal itu hanya boleh memanggil asal itu (plus https publik untuk CDN); localhost lain, termasuk server Atziluth,
+  tetap diblokir.
+- MCP Rakit dipasang lewat `pasangAlatMcp` yang sama dengan PSE. Uji: `server/uji/alat-rakit-layar.test.mjs` (5); suite
+  penuh 323 lulus.
+
+**Diverifikasi** dengan model asli, instans Atziluth terpisah, dan instans Electron kedua (folder data sendiri) di laptop:
+"Apakah kita punya dashboard untuk menampilkan data SPPG?" menemukan Dashboard SPPG Bedas beserta halaman dan tabelnya;
+"tampilkan di layar laptop" meminta izin, lalu dashboard terbuka layar penuh sudah masuk, dengan KPI (157.928 porsi,
+95,1%, 51 sekolah) dan grafik tampil (dicek dengan tangkapan layar lokal). Tiket terlihat di log permintaan `next dev`
+Rakit (sudah terpakai dan mati setelah 60 detik). `baca_layar` Assiah tidak bisa membaca isi iframe halaman kustom.
+Di panel peramban aplikasi desktop, halaman kustom Rakit gagal memuat data ("Failed to fetch") karena Local Network Access;
+ini bawaan Rakit, bukan dari F2.

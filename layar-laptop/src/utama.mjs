@@ -6,13 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
 import { jalankanAlat } from './alat.mjs';
-import { KODE_TOMBOL, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
+import { KODE_TOMBOL, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
 const SUDUT = /** @type {Record<string, string>} */ ({ 'kanan-bawah': 'Kanan bawah', 'kiri-bawah': 'Kiri bawah', 'kanan-atas': 'Kanan atas', 'kiri-atas': 'Kiri atas' });
 
 const arg = (/** @type {string} */ nama) => process.argv.find((a) => a.startsWith(`--${nama}=`))?.slice(nama.length + 3);
 const SERVER = (arg('server') ?? process.env.ATZILUTH_SERVER ?? 'http://127.0.0.1:4747').replace(/\/+$/, '');
+// Asal lokal yang boleh dipresentasikan (mis. Rakit: http://localhost:3200), dipisah koma. Kosong = hanya https publik.
+const ASAL_INTERNAL = bacaAsalInternal(arg('asal-internal') ?? process.env.ATZILUTH_ASAL_INTERNAL);
 const KODE = arg('kode') ?? process.env.ATZILUTH_KODE;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -75,7 +77,9 @@ function bukaPresentasiUrl(u) {
   ses.setPermissionRequestHandler((_wc, _izin, panggil) => panggil(false));
   ses.setPermissionCheckHandler(() => false);
   ses.on('will-download', (e) => e.preventDefault());
-  ses.webRequest.onBeforeRequest((detail, panggil) => panggil({ cancel: blokirPermintaan(detail.url) }));
+  // Jendela yang dibuka dari asal internal boleh memanggil asal itu saja; jendela lain tidak mendapat pengecualian apa pun.
+  const internal = ASAL_INTERNAL.includes(u.origin) ? [u.origin] : [];
+  ses.webRequest.onBeforeRequest((detail, panggil) => panggil({ cancel: blokirPermintaan(detail.url, internal) }));
   const w = new BrowserWindow({
     x: layar.bounds.x, y: layar.bounds.y, width: layar.bounds.width, height: layar.bounds.height,
     frame: false, backgroundColor: '#000000', fullscreen: true, skipTaskbar: false, autoHideMenuBar: true, show: false,
@@ -83,7 +87,7 @@ function bukaPresentasiUrl(u) {
   });
   jendelaPresentasi = w;
   const host = u.hostname;
-  const jaga = (/** @type {Electron.Event} */ e, /** @type {string} */ url) => { let t; try { t = new URL(url); } catch { e.preventDefault(); return; } if (t.protocol !== 'https:' || !sekeluarga(host, t.hostname)) e.preventDefault(); };
+  const jaga = (/** @type {Electron.Event} */ e, /** @type {string} */ url) => { let t; try { t = new URL(url); } catch { e.preventDefault(); return; } if (internal.length ? t.origin !== u.origin : t.protocol !== 'https:' || !sekeluarga(host, t.hostname)) e.preventDefault(); };
   w.webContents.on('will-navigate', jaga);
   w.webContents.on('will-redirect', jaga);
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -230,7 +234,7 @@ app.whenReady().then(async () => {
     if (presentasiAktif && presentasiAktif.jenis === jenis && presentasiAktif.kunci === kunci && jendelaPresentasi) return; // sudah tampil
     if (jendelaPresentasi) tutupPresentasi();
     if (jenis === 'url') {
-      const u = urlPresentasiSah(info.url); // dicek ulang di sini: alamat berasal dari halaman, bukan dipercaya begitu saja
+      const u = urlPresentasiSah(info.url, ASAL_INTERNAL); // dicek ulang di sini: alamat berasal dari halaman, bukan dipercaya begitu saja
       if (!u) return;
       presentasiAktif = { jenis, kunci };
       bukaPresentasiUrl(u);
