@@ -120,9 +120,10 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
    * halaman. Bila Yetzirah gagal sebelum data dimuat, server memuatnya dengan tipe tebakan supaya proyek siap dicoba lagi.
    * Model Atziluth hanya menerima ringkasan dan alamat halaman.
    * @param {any} p @param {any} proyek @param {any} d @param {AbortSignal | undefined} sinyal @param {(judul: string) => void} kabar
+   * @param {import('../agen.js').TanyaPengguna} [tanya]  pertanyaan Yetzirah diteruskan ke HP
    * @returns {Promise<HasilAlat>}
    */
-  async function lewatYetzirah(p, proyek, d, sinyal, kabar) {
+  async function lewatYetzirah(p, proyek, d, sinyal, kabar, tanya) {
     if (!pekerja) throw new Error('Yetzirah tidak aktif');
     const kode = kodeTabel(p.berkas);
     const tugas = [
@@ -131,7 +132,7 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
       p.permintaan ? `Permintaan pengguna: ${p.permintaan}` : '',
       `Tugas:\n1. Muat data dengan rakit_impor_terapkan (impor "${d.impor}", kode "${kode}", nama "${p.nama}"). Periksa tipe tebakan terhadap nama kolom dan contoh; koreksi lewat argumen kolom hanya bila jelas salah (mis. NIK, nomor telepon, atau kode wilayah harus teks; tanggal harus tanggal; jumlah dan berat harus angka). Buang kolom yang kosong semua.\n2. Baca statistik dengan rakit_ringkasan_tabel (tabel "${kode}").\n3. Buat halaman dashboard kustom berkode "ringkasan" yang rapi dan informatif untuk pimpinan dinas: KPI utama, beberapa grafik yang paling bermakna menurut kolom dan statistik, dan satu tabel ringkas.\n4. Pasang halaman itu ke menu dengan judul "Ringkasan" urutan 1.\nLaporkan hasilnya sesuai skema JSON; sebut koreksi tipe kolom (bila ada) di catatan.`,
     ].filter(Boolean).join('\n\n');
-    const h = await pekerja.kerjakan({ proyek: proyek.proyek, tugas, sinyal, kabar });
+    const h = await pekerja.kerjakan({ proyek: proyek.proyek, tugas, sinyal, kabar, tanya });
     if (!h.ok) {
       // Data dimuat server (tipe tebakan) bila Yetzirah berhenti sebelum memuatnya, supaya proyek tidak kosong.
       let data = 'datanya sudah dimuat';
@@ -154,8 +155,8 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
     };
   }
 
-  /** @param {Extract<ReturnType<typeof periksa>, { ok: true }>} p @param {AbortSignal} [sinyal] @param {(judul: string) => void} [kabar] @returns {Promise<HasilAlat>} */
-  async function jalankan(p, sinyal, kabar = () => {}) {
+  /** @param {Extract<ReturnType<typeof periksa>, { ok: true }>} p @param {AbortSignal} [sinyal] @param {(judul: string) => void} [kabar] @param {import('../agen.js').TanyaPengguna} [tanya] @returns {Promise<HasilAlat>} */
+  async function jalankan(p, sinyal, kabar = () => {}, tanya) {
     kabar('Mengunggah berkas ke Rakit');
     // 1. Unggah dulu (gagal lebih awal sebelum proyek dibuat). Isi berkas berpindah server ke server.
     /** @type {Response} */
@@ -194,7 +195,7 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
     sudahDipesan.set(kunci(p.berkas, p.ukuran), { proyek: proyek.proyek, nama: p.nama, waktu: jam() });
 
     const d = j.data;
-    if (yetzirah?.tersedia) return lewatYetzirah(p, proyek, d, sinyal, kabar);
+    if (yetzirah?.tersedia) return lewatYetzirah(p, proyek, d, sinyal, kabar, tanya);
     const ringkas = {
       proyek: proyek.proyek,
       namaProyek: proyek.nama,
@@ -230,7 +231,7 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
             : `Berkas ${p.berkas} (${Math.ceil(p.ukuran / 1024)} KB) diunggah langsung ke Rakit dan proyek baru dibuat. Model hanya melihat nama kolom, jumlah baris, dan tiga baris contoh. Persetujuan ini juga berlaku untuk membuat tabel, halaman, dan menu di proyek baru itu (30 menit, maks. 30 langkah).`,
           pratinjau: '',
         },
-        terapkan: (sinyal, kabar) => jalankan(p, sinyal, kabar),
+        terapkan: (sinyal, kabar, tanya) => jalankan(p, sinyal, kabar, tanya),
       };
     },
     ringkasPanggilan: () => 'Memesan dashboard di Rakit',

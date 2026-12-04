@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Alat MCP proyek Rakit yang boleh dipakai Yetzirah (disetujui otomatis). */
-export const ALAT_YETZIRAH = ['rakit_skema', 'rakit_baca_halaman', 'rakit_simpan_halaman', 'rakit_pasang_menu', 'rakit_simpan_gaya', 'rakit_simpan_tabel', 'rakit_lapor', 'rakit_impor_terapkan', 'rakit_ringkasan_tabel'];
+export const ALAT_YETZIRAH = ['rakit_skema', 'rakit_baca_halaman', 'rakit_simpan_halaman', 'rakit_pasang_menu', 'rakit_simpan_gaya', 'rakit_simpan_tabel', 'rakit_lapor', 'rakit_impor_terapkan', 'rakit_ringkasan_tabel', 'rakit_tanya', 'rakit_tunggu_jawaban'];
 /** Alat MCP proyek yang disembunyikan dari model (Y0: --allowedTools saja tidak menyembunyikannya). */
-export const ALAT_TERLARANG = ['rakit_mulai_dari_permintaan', 'rakit_data', 'rakit_tambah_pengguna', 'rakit_tanya', 'rakit_tunggu_jawaban', 'rakit_referensi'];
+export const ALAT_TERLARANG = ['rakit_mulai_dari_permintaan', 'rakit_data', 'rakit_tambah_pengguna', 'rakit_referensi'];
 
 /** Skema hasil akhir: ringkasan untuk pengguna dan alamat halaman yang pasti berupa jalur. */
 export const SKEMA_HASIL = {
@@ -45,6 +45,7 @@ Aturan:
 - JS halaman dijalankan sebagai skrip biasa (bukan modul): bungkus kode yang memakai await dalam (async function () { ... })(), dan tangkap galat dengan rakit.notif(pesan, 'galat'). Nilai angka dari data bisa berupa teks: bungkus dengan Number().
 - Jangan menghapus halaman, tabel, atau data yang sudah ada.
 - Catat langkah penting dengan rakit_lapor.
+- Bertanya hanya bila pilihan itu benar-benar menentukan hasil dan tidak bisa disimpulkan dari tugas (mis. dua tata letak yang sama wajar). Paling banyak satu kali rakit_tanya, 1-3 butir pilihan yang konkret. Pemilik menjawab dari HP: pratinjau HTML tidak tampil di sana, jadi tulis label dan keterangan yang jelas. Bila hasilnya "menunggu", panggil rakit_tunggu_jawaban; bila dibatalkan atau tidak dijawab, pakai pilihan yang paling wajar dan sebutkan asumsinya di catatan.
 - Akhiri dengan hasil sesuai skema JSON: ringkasan singkat, daftar halaman dengan tujuan berupa jalur persis dari hasil rakit_simpan_halaman (mis. /menu/<slug>), dan catatan bila ada.`;
 
 const JUDUL_ALAT = /** @type {Record<string, string>} */ ({
@@ -57,6 +58,8 @@ const JUDUL_ALAT = /** @type {Record<string, string>} */ ({
   rakit_lapor: 'Yetzirah mencatat langkah',
   rakit_impor_terapkan: 'Yetzirah memuat data',
   rakit_ringkasan_tabel: 'Yetzirah membaca statistik',
+  rakit_tanya: 'Yetzirah bertanya kepadamu',
+  rakit_tunggu_jawaban: 'Yetzirah menunggu jawabanmu',
 });
 
 /** Jalur claude.exe di balik shim npm (Windows), supaya bisa dijalankan tanpa shell. Selain Windows: `claude` dari PATH. */
@@ -104,10 +107,11 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
     anggaranUsd,
     /**
      * Satu pekerjaan Yetzirah.
-     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: (judul: string) => void }} p
+     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: (judul: string) => void, padaAlat?: (nama: string) => void }} p
+     *   padaAlat menerima nama pendek alat Rakit yang dipanggil (mis. rakit_tanya), untuk jembatan pertanyaan
      * @returns {Promise<{ ok: true, hasil: ReturnType<typeof rapikanHasil>, biayaUsd: number | null, durasiMs: number, giliran: number | null } | { ok: false, galat: string, biayaUsd?: number | null }>}
      */
-    async jalankan({ tugas, mcp, sinyal, padaLangkah = () => {} }) {
+    async jalankan({ tugas, mcp, sinyal, padaLangkah = () => {}, padaAlat = () => {} }) {
       if (!prog[0]) return { ok: false, galat: 'Claude Code tidak ditemukan. Isi YETZIRAH_CLAUDE dengan jalur claude.exe.' };
       const dir = mkdtempSync(join(folderInduk, 'yetzirah-'));
       const kerja = join(dir, 'kerja');
@@ -161,7 +165,10 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
           else if (!(e.mcp_servers ?? []).some((/** @type {any} */ s) => s?.name === 'rakit' && s?.status === 'connected')) henti('Yetzirah tidak bisa tersambung ke MCP Rakit.');
         } else if (e.type === 'assistant') {
           for (const c of e.message?.content ?? []) {
-            if (c?.type === 'tool_use' && typeof c.name === 'string' && c.name.startsWith('mcp__rakit__')) padaLangkah(JUDUL_ALAT[c.name.slice(12)] ?? 'Yetzirah bekerja di Rakit');
+            if (c?.type === 'tool_use' && typeof c.name === 'string' && c.name.startsWith('mcp__rakit__')) {
+              padaLangkah(JUDUL_ALAT[c.name.slice(12)] ?? 'Yetzirah bekerja di Rakit');
+              try { padaAlat(c.name.slice(12)); } catch { /* pengamat tidak boleh menggagalkan pekerjaan */ }
+            }
           }
         } else if (e.type === 'result') akhir = e;
       }

@@ -8,6 +8,7 @@ import { gabungLampiran, ikonLampiran, MAKS_LAMPIRAN, pisahLampiran } from './la
 import htm from 'htm';
 import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
+import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
 
 const html = htm.bind(h);
@@ -302,7 +303,47 @@ const TEKS_RISIKO = { rendah: 'Risiko rendah', sedang: 'Risiko sedang', tinggi: 
 
 function sisaDetik(/** @type {string} */ iso, /** @type {number} */ sekarang) { return Math.max(0, Math.round((Date.parse(iso) - sekarang) / 1000)); }
 
+/** Kartu pertanyaan (izin dengan `pertanyaan`, mis. dari Yetzirah): pilih atau ketik jawaban, Kirim atau Lewati. */
+function KartuTanya({ klien, izin, bolehPutus }) {
+  const butir = izin.pertanyaan ?? [];
+  const [isian, setIsian] = useState(() => isianAwal(butir));
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  useDetak(1000);
+  const sisa = sisaDetik(izin.kedaluwarsa, Date.now());
+  const ubahIsi = (/** @type {string} */ kode, /** @type {any} */ isi) => setIsian((s) => ({ ...s, [kode]: isi }));
+  async function kirim(/** @type {boolean} */ lewati) {
+    if (sibuk) return;
+    setGalat(null);
+    const s = lewati ? null : susunJawaban(butir, isian);
+    if (s && !s.ok) { setGalat(s.galat); return; }
+    setSibuk(true);
+    const r = await klien.putuskanIzin(izin.izinId, lewati ? 'tidak' : 'ya', s?.ok ? s.jawaban : undefined);
+    setSibuk(false);
+    if (!r.ok) setGalat(r.galat);
+  }
+  return html`<section class="kartu izin tanya" aria-label=${izin.judul}>
+    <p class="risiko"><i aria-hidden="true"></i>Pertanyaan<span>${sisa > 0 ? `sisa ${Math.floor(sisa / 60)}:${String(sisa % 60).padStart(2, '0')}` : 'kedaluwarsa'}</span></p>
+    <h2>${izin.judul}</h2>
+    ${izin.rinci ? html`<p class="redup">${izin.rinci}</p>` : null}
+    ${butir.map((b) => { const isi = isian[b.kode]; return html`<fieldset key=${b.kode} class="butir" disabled=${!bolehPutus || sibuk}>
+      <legend>${b.teks}${b.wajib ? null : html` <small class="redup">(boleh kosong)</small>`}</legend>
+      ${b.jenis === 'teks'
+        ? html`<textarea rows="2" maxlength="2000" value=${isi.teks} onInput=${(/** @type {any} */ e) => ubahIsi(b.kode, { ...isi, teks: e.currentTarget.value })}></textarea>`
+        : html`${[...(b.pilihan ?? []), ...(b.bolehLain ? [{ nilai: NILAI_LAIN, label: 'Lainnya…' }] : [])].map((o) => html`<label key=${o.nilai} class=${'opsi' + (isi.pilih.includes(o.nilai) ? ' dipilih' : '')}>
+            <input type=${b.jenis === 'ganda' ? 'checkbox' : 'radio'} name=${izin.izinId + b.kode} checked=${isi.pilih.includes(o.nilai)} onChange=${() => ubahIsi(b.kode, ketuk(b, isi, o.nilai))} />
+            <span><b>${o.label}</b>${o.keterangan ? html`<small>${o.keterangan}</small>` : null}</span></label>`)}
+          ${isi.pilih.includes(NILAI_LAIN) ? html`<input class="lain" maxlength="200" placeholder="Tulis pilihanmu" value=${isi.lain} onInput=${(/** @type {any} */ e) => ubahIsi(b.kode, { ...isi, lain: e.currentTarget.value })} />` : null}`}
+    </fieldset>`; })}
+    ${galat ? html`<p class="galat" role="alert">${galat}</p>` : null}
+    ${bolehPutus
+      ? html`<div class="baris-tombol"><button disabled=${sibuk} onClick=${() => kirim(true)}>Lewati</button><button class="utama" disabled=${sibuk} onClick=${() => kirim(false)}>Kirim jawaban</button></div>`
+      : html`<p class="redup kecil">Perangkat ini hanya melihat; jawaban dikirim dari HP kendali.</p>`}
+  </section>`;
+}
+
 function KartuIzin({ klien, izin, bolehPutus }) {
+  if (izin.pertanyaan?.length) return html`<${KartuTanya} klien=${klien} izin=${izin} bolehPutus=${bolehPutus} />`;
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState(/** @type {string | null} */ (null));
   useDetak(1000);

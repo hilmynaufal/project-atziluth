@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **Y0 sampai Y3 selesai (2026-12-04)**; Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **Y0 sampai Y4 selesai (2026-12-04)**. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -300,3 +300,37 @@ JS dengan `await` di tingkat atas ditolak; id impor asing ditolak. Pesanan `bank
 menghasilkan proyek 19 dalam 56 detik (0,19 USD, 7 giliran): Yetzirah memuat 193 baris sendiri, menyatakan tidak ada tipe yang
 perlu dikoreksi, membuat halaman kustom yang lolos kompilasi dan membaca data lewat SDK. Suite Atziluth 351 lulus.
 
+### Y4 (2026-12-04): pertanyaan Yetzirah sampai ke HP
+
+**Rancangan:** pertanyaan memakai jalur izin yang sudah ada, bukan jenis peristiwa baru. `izin.minta` mendapat field opsional
+`pertanyaan` (butir dari `rakit_tanya`), sehingga banner, lencana Izin, push, mode "menunggu" maskot, dan masa berlaku ikut
+bekerja. Seperti `pratinjau`, isi pertanyaan hanya untuk perangkat kendali (layar lihat dan mode privat tidak menerimanya).
+Kontrak diperbarui di `docs/arsitektur/aliran-peristiwa.md`.
+
+**Alur:** Yetzirah memanggil `rakit_tanya` (kini diizinkan bersama `rakit_tunggu_jawaban`), dan runner melaporkannya
+(`padaAlat`). `kerja-yetzirah.js` lalu memantau `GET /api/rakit/saya/proyek/{id}/pertanyaan` tiap 1,5 detik dan membuka
+satu kartu per pertanyaan lewat `tanya` (diberikan agen ke `terapkan`). Jawaban dari HP (`POST /izin/:id` dengan `jawaban`)
+dikirim ke `POST …/pertanyaan/{pid}` (aksi `jawab` atau `batal`). Validasi tetap di Rakit; penolakannya tampil di kartu dan
+kartu tetap terbuka. Dijawab di Ruang Rakit menutup kartu HP; pekerjaan selesai menutup kartu yang tersisa; kedaluwarsa
+(10 menit) atau Lewati membatalkan pertanyaan di Rakit supaya Yetzirah memakai pilihan yang paling wajar. `pratinjau` HTML
+pilihan tidak dikirim ke HP; persona Yetzirah diberi tahu hal ini dan dibatasi satu kali bertanya, 1-3 butir.
+
+**peminjaman-alat:** rute token pribadi `app/api/rakit/saya/proyek/[id]/pertanyaan` (GET) dan `…/pertanyaan/[pid]` (POST),
+untuk proyek di zona pemilik token, dengan validasi yang sama dengan Ruang Rakit.
+
+**project-atziluth:** `TanyaPengguna` dan `mintaJawaban` di `agen.js` (`adalahTanya`, `jawabTanya`), rute `/izin/:id` menerima
+`jawaban`, skema `BUTIR` di `bersama/skema.mjs`, reducer membawa `pertanyaan`, penyaring membuangnya untuk layar lihat,
+kartu pertanyaan di PWA (`app/src/tanya.js` untuk logikanya: pilihan tunggal, ganda, teks, "Lainnya…", Kirim dan Lewati).
+Uji baru: `agen-tanya.test.mjs` (3), `yetzirah-tanya.test.mjs` (3), `app/uji/tanya.test.mjs` (1); suite penuh 358 lulus.
+
+**Diverifikasi:**
+1. Claude Code asli pada proyek 19 ("tanyakan dulu batang atau garis"): Yetzirah bertanya lewat `rakit_tanya` (pilihan Batang
+   dan Garis dengan keterangan), kartu sampai lewat jembatan, jawaban tidak sah ditolak Rakit dengan pesan yang jelas, jawaban
+   "Garis" diterapkan hanya pada grafik tren, 49 detik, 0,14 USD.
+2. Kartu di PWA (instans uji terpisah, layar 375px): butir tunggal dengan keterangan, "Lainnya…", butir ganda, butir teks,
+   hitung mundur; penolakan tampil sebagai galat dan kartu tetap terbuka; jawaban kedua sampai utuh
+   (`{"jenis_grafik":"line","kpi":["nilai"]}`) dan kartu hilang.
+3. Dari HP sungguhan belum dicoba.
+
+**Catatan:** model Atziluth (pengantar) cenderung bertanya sendiri di obrolan bila perintah pengguna menyuruh bertanya; itu
+wajar. Pertanyaan lewat kartu muncul saat Yetzirah sendiri memutuskan bertanya di tengah pekerjaan.

@@ -112,6 +112,16 @@ button.utama:disabled { opacity: .45; cursor: default; }
 .kartu.izin.tinggi { border-color: color-mix(in srgb, var(--gagal) 55%, var(--gar)); }
 .pratinjau { margin: 0; max-height: 40vh; overflow: auto; padding: 10px 12px; border-radius: 14px; background: var(--lembut); font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .baris-tombol .utama { background: var(--aksen); color: var(--aksen-tx); }
+/* Kartu pertanyaan (Yetzirah bertanya lewat Rakit). */
+.kartu.tanya .risiko i { background: var(--aksen); }
+.butir { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.butir legend { font-weight: 800; font-size: 14px; margin-bottom: 4px; padding: 0; overflow-wrap: anywhere; }
+.butir .opsi { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--lembut); border: 2px solid transparent; cursor: pointer; }
+.butir .opsi.dipilih { border-color: var(--aksen); background: var(--kartu); }
+.butir .opsi input { margin-top: 3px; accent-color: var(--aksen); }
+.butir .opsi span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.butir .opsi b { font-size: 14px; } .butir .opsi small { color: var(--mut); font-size: 12px; }
+.butir textarea, .butir .lain { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--gar); background: var(--lembut); color: inherit; font: inherit; }
 .baris-tombol button:disabled { opacity: .5; }
 .catatan.izin-tunggu { display: flex; flex-direction: column; gap: 4px; align-items: center; border-radius: 18px; background: color-mix(in srgb, var(--tunggu) 22%, var(--kartu)); color: var(--tx); }
 .catatan.izin-tunggu button { font-weight: 800; text-decoration: underline; min-height: 32px; }

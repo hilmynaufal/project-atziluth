@@ -63,8 +63,8 @@ export function buatAlatUbahProyek({ yetzirah, url, token, klien, modeWajib = nu
     return JSON.parse(teks || '{}');
   }
 
-  /** @param {Extract<ReturnType<typeof periksa>, { ok: true }>} p @param {AbortSignal} [sinyal] @param {(judul: string) => void} [kabar] @returns {Promise<HasilAlat>} */
-  async function jalankan(p, sinyal, kabar = () => {}) {
+  /** @param {Extract<ReturnType<typeof periksa>, { ok: true }>} p @param {AbortSignal} [sinyal] @param {(judul: string) => void} [kabar] @param {import('../agen.js').TanyaPengguna} [tanya] @returns {Promise<HasilAlat>} */
+  async function jalankan(p, sinyal, kabar = () => {}, tanya) {
     kabar('Membaca proyek di Rakit');
     /** @type {any} */ let skema;
     try {
@@ -112,7 +112,7 @@ export function buatAlatUbahProyek({ yetzirah, url, token, klien, modeWajib = nu
       'Cara kerja: kerjakan perintah di atas di proyek ini saja. Untuk mengubah halaman yang ada, simpan ulang dengan rakit_simpan_halaman memakai kode yang sama, jenis yang sama seperti di daftar di atas, dan isi lengkap (html, css, js) yang sudah diubah; pertahankan bagian yang tidak diminta berubah. Isi halaman yang tidak disertakan di atas bisa dibaca dengan rakit_baca_halaman. Jangan pernah memakai jenis "aplikasi" kecuali perintah pengguna jelas meminta aplikasi mandiri, karena jenis itu menyembunyikan menu proyek. Halaman baru dipasang ke menu dengan rakit_pasang_menu. Jangan menghapus apa pun. Bila perintah tidak jelas atau tidak bisa dikerjakan dengan alat yang ada, jangan menebak dan jangan mengubah apa pun: jelaskan di ringkasan. Laporkan sesuai skema JSON; halaman = yang dibuat atau diubah (kosong bila tidak ada).',
     ].filter(Boolean).join('\n\n');
 
-    const h = await pekerja.kerjakan({ proyek: p.proyek, tugas, sinyal, kabar });
+    const h = await pekerja.kerjakan({ proyek: p.proyek, tugas, sinyal, kabar, tanya });
     if (!h.ok) {
       if (h.tahap === 'token') return { ok: false, teks: h.galat, ringkas: 'Yetzirah tidak dijalankan' };
       return { ok: false, teks: `Yetzirah gagal: ${h.galat} Sampaikan alasan ini apa adanya ke pengguna; tidak ada yang perlu dicoba ulang otomatis.`, ringkas: ringkasGagal(h.galat) };
@@ -140,7 +140,7 @@ export function buatAlatUbahProyek({ yetzirah, url, token, klien, modeWajib = nu
           rinci: `Yetzirah (Claude Code, model ${yetzirah.model}) mengerjakan perintah ini hanya dengan alat Rakit untuk proyek ${p.proyek}. Ia melihat skema, isi halaman, dan statistik, bukan baris data, dan tidak menghapus apa pun. Biaya paling banyak ${yetzirah.anggaranUsd ?? 1} USD, biasanya 1-2 menit.`,
           pratinjau: p.perintah,
         },
-        terapkan: (sinyal, kabar) => jalankan(p, sinyal, kabar),
+        terapkan: (sinyal, kabar, tanya) => jalankan(p, sinyal, kabar, tanya),
       };
     },
     ringkasPanggilan: (_n, argumen) => `Meminta Yetzirah mengubah proyek ${/** @type {any} */ (argumen)?.proyek ?? '?'}`,

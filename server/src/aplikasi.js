@@ -205,6 +205,13 @@ export async function buatAplikasi(opsi = {}) {
     hentikan: (oleh, id) => semuaAgen().some((a) => a.hentikan(oleh, id)),
     /** @param {string} izinId @param {'ya' | 'tidak'} keputusan @param {'hp' | 'desktop'} dari */
     putuskanIzin: (izinId, keputusan, dari) => semuaAgen().some((a) => a.putuskanIzin(izinId, keputusan, dari)),
+    /** @param {string} izinId */
+    adalahTanya: (izinId) => semuaAgen().some((a) => a.adalahTanya(izinId)),
+    /** @param {string} izinId @param {import('./agen.js').JawabanTanya | null} jawaban @param {'hp' | 'desktop'} dari */
+    jawabTanya: async (izinId, jawaban, dari) => {
+      const a = semuaAgen().find((x) => x.adalahTanya(izinId));
+      return a ? a.jawabTanya(izinId, jawaban, dari) : { ok: /** @type {const} */ (false), kode: /** @type {const} */ ('tidak_ada'), galat: 'pertanyaan tidak ditemukan atau sudah ditutup' };
+    },
     tutup: () => { for (const a of semuaAgen()) a.tutup(); },
     sedangBerjalan: () => semuaAgen().map((a) => a.sedangBerjalan()).find(Boolean) ?? null,
     asisten: () => Object.keys(agenPer),
@@ -310,8 +317,15 @@ export async function buatAplikasi(opsi = {}) {
 
   app.post('/izin/:id', { preHandler: wajib('kendali') }, async (req, reply) => {
     const { id } = /** @type {{ id: string }} */ (req.params);
-    const b = z.object({ keputusan: z.enum(['ya', 'tidak']) }).safeParse(req.body);
+    // Pertanyaan (izin dengan `pertanyaan`): 'ya' membawa jawaban { kode: nilai | nilai[] }, 'tidak' = lewati.
+    const nilai = z.union([z.string().max(2000), z.array(z.string().max(200)).max(6)]);
+    const b = z.object({ keputusan: z.enum(['ya', 'tidak']), jawaban: z.record(z.string().max(40), nilai).optional() }).safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: "keputusan harus 'ya' atau 'tidak'" });
+    if (agen.adalahTanya(id)) {
+      const r = await agen.jawabTanya(id, b.data.keputusan === 'ya' ? (b.data.jawaban ?? {}) : null, 'hp');
+      if (!r.ok) return reply.code(r.kode === 'tidak_ada' ? 404 : 400).send({ galat: r.galat });
+      return { ok: true };
+    }
     if (!agen.putuskanIzin(id, b.data.keputusan, 'hp')) return reply.code(404).send({ galat: 'izin tidak ditemukan atau sudah diputuskan' });
     return { ok: true };
   });

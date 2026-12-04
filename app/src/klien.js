@@ -68,7 +68,7 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       case 'alat.panggil': return { seq: p.seq, a, d: 'alat', teks: String(p.data?.ringkas ?? ''), t };
       case 'alat.hasil': return { seq: p.seq, a, d: 'alat', teks: '→ ' + String(p.data?.ringkas ?? (p.data?.ok ? 'selesai' : 'gagal')), t };
       case 'screenshot.baru': return typeof p.data?.id === 'string' && /^tk_[0-9a-f]{10}$/.test(p.data.id) ? { seq: p.seq, a, d: 'gambar', teks: String(p.data?.judul ?? 'Screenshot'), t, gambar: p.data.id } : null;
-      case 'izin.minta': return { seq: p.seq, a, d: 'info', teks: 'Menunggu persetujuanmu: ' + String(p.data?.judul ?? 'izin'), t };
+      case 'izin.minta': return { seq: p.seq, a, d: 'info', teks: (p.data?.pertanyaan ? 'Pertanyaan untukmu: ' : 'Menunggu persetujuanmu: ') + String(p.data?.judul ?? 'izin'), t };
       case 'izin.putus': return { seq: p.seq, a, d: 'alat', teks: '→ ' + ({ ya: 'Disetujui', tidak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa' }[/** @type {string} */ (p.data?.keputusan)] ?? 'Diputuskan'), t };
       case 'tugas.dihentikan': return { seq: p.seq, a, d: 'info', teks: 'Tugas dihentikan.', t };
       default: return null;
@@ -201,8 +201,11 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Menghentikan tugas yang sedang berjalan (atau semuanya bila tidak diketahui). */
     hentikan() { const id = s.keadaan.tugas?.id; return panggil(id && (s.keadaan.mode === 'jalan' || s.keadaan.mode === 'izin') ? `/tugas/${id}/hentikan` : '/berhenti-darurat'); },
     berhentiDarurat: () => panggil('/berhenti-darurat'),
-    /** Menyetujui atau menolak izin yang menunggu. @param {string} izinId @param {'ya' | 'tidak'} keputusan */
-    putuskanIzin: (izinId, keputusan) => panggil(`/izin/${encodeURIComponent(izinId)}`, { keputusan }),
+    /**
+     * Menyetujui atau menolak izin yang menunggu. Untuk pertanyaan: 'ya' membawa jawaban, 'tidak' = lewati.
+     * @param {string} izinId @param {'ya' | 'tidak'} keputusan @param {Record<string, string | string[]>} [jawaban]
+     */
+    putuskanIzin: (izinId, keputusan, jawaban) => panggil(`/izin/${encodeURIComponent(izinId)}`, jawaban ? { keputusan, jawaban } : { keputusan }),
 
     /** Mengambil screenshot (butuh token, jadi lewat fetch, bukan <img src>). Hasilnya URL objek; panggil URL.revokeObjectURL bila selesai. @param {string} id */
     async ambilTangkapan(id) {

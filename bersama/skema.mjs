@@ -9,13 +9,23 @@ export const FASE = ['berpikir', 'membaca', 'menulis', 'menjalankan', 'menunggu'
 export const RISIKO = ['rendah', 'sedang', 'tinggi'];
 export const ASISTEN = ['atz', 'ber', 'yet', 'ass'];
 
+/** Satu butir pertanyaan (izin.minta dengan `pertanyaan`: alat bertanya ke pengguna, mis. Yetzirah lewat rakit_tanya). */
+export const BUTIR = z.object({
+  kode: teks,
+  teks,
+  jenis: z.enum(['tunggal', 'ganda', 'teks']),
+  pilihan: z.array(z.object({ nilai: teks, label: teks, keterangan: z.string().optional() })).max(6).optional(),
+  wajib: z.boolean(),
+  bolehLain: z.boolean(),
+});
+
 /** Skema `data` untuk tiap jenis peristiwa yang disimpan. */
 export const DATA = {
   'tugas.mulai': z.object({ judul: teks, langkahTotal: z.number().int().min(0), sumber: z.enum(['hp', 'jadwal', 'desktop']) }),
   'langkah.mulai': z.object({ idx: z.number().int().min(0), judul: teks, fase: z.enum(FASE) }),
   'alat.panggil': z.object({ panggilId: teks, alat: teks, ringkas: z.string(), rinci: z.string().optional() }),
   'alat.hasil': z.object({ panggilId: teks, ok: z.boolean(), ringkas: z.string(), rinci: z.string().optional() }),
-  'izin.minta': z.object({ izinId: teks, risiko: z.enum(RISIKO), judul: teks, rinci: z.string().optional(), pratinjau: z.string().optional(), kedaluwarsa: waktu }),
+  'izin.minta': z.object({ izinId: teks, risiko: z.enum(RISIKO), judul: teks, rinci: z.string().optional(), pratinjau: z.string().optional(), pertanyaan: z.array(BUTIR).min(1).max(5).optional(), kedaluwarsa: waktu }),
   'izin.putus': z.object({ izinId: teks, keputusan: z.enum(['ya', 'tidak', 'kedaluwarsa']), dari: z.enum(['hp', 'desktop', 'sistem']) }),
   'tugas.selesai': z.object({ ringkasan: z.string(), berkas: z.array(z.string()).optional() }),
   'tugas.gagal': z.object({ kode: z.enum(['alat_gagal', 'koneksi', 'batas_langkah', 'ditolak', 'tak_terduga']), pesan: z.string() }),
