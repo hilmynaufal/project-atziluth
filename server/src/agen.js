@@ -22,6 +22,19 @@ const JEJAK_LANGKAH = 30;
 const POTONG_ARGUMEN = 300;
 const POTONG_HASIL = 600;
 
+/** Berapa tugas berhasil terakhir yang hasil alatnya ikut ke riwayat (id, alamat, dan sejenisnya untuk giliran berikutnya). */
+const TUGAS_SELESAI_DICATAT = 2;
+
+/**
+ * Catatan untuk model tentang hasil alat pada tugas yang SUDAH selesai. Balasan asisten sering tidak menyebut id atau alamat
+ * yang dibutuhkan giliran berikutnya (mis. "ya, buka di layar" butuh alamat halaman dashboard yang baru dibuat).
+ * @param {{ alat: string, argumen?: string, ok: boolean | null, hasil: string }[]} langkah
+ */
+export function catatanTugasSelesai(langkah) {
+  const daftar = langkah.map((l, i) => `${i + 1}. ${l.alat}${l.argumen ? ` ${l.argumen}` : ''} -> ${l.ok ? 'berhasil' : 'gagal'}: ${l.hasil}`).join('\n');
+  return `[Catatan sistem: hasil alat pada tugas ini, untuk rujukan giliran berikutnya (jangan mengulang langkah yang sudah berhasil):\n${daftar}]`;
+}
+
 /**
  * Catatan untuk model tentang tugas sebelumnya yang tidak selesai (gagal, dihentikan, atau terputus): status akhir dan
  * langkah alat yang sudah dijalankan, supaya giliran berikutnya tidak mengulang dari awal atau mengira belum ada yang
@@ -169,6 +182,9 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
     const dibalas = new Set(semua.filter((p) => p.jenis === 'pesan.asisten').map((p) => p.tugas));
     const takSelesai = [...new Set(semua.filter((p) => p.jenis === 'pesan.pengguna' && p.tugas && p.tugas !== idSekarang && !dibalas.has(p.tugas)).map((p) => /** @type {string} */ (p.tugas)))];
     const catatan = catatanTakSelesai(takSelesai);
+    // Tugas berhasil terakhir yang memakai alat (jejak di memori): hasil alatnya ikut sebagai catatan, sebelum balasan asisten.
+    const selesaiTerakhir = [...dibalas].filter((t) => t && t !== idSekarang && jejak.get(t)?.length).slice(-TUGAS_SELESAI_DICATAT);
+    for (const t of selesaiTerakhir) catatan.set(/** @type {string} */ (t), catatanTugasSelesai(/** @type {any[]} */ (jejak.get(/** @type {string} */ (t)))));
     /** @type {{ role: 'user' | 'assistant', content: string }[]} */
     const urut = [];
     for (const p of semua) {

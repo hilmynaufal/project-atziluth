@@ -136,3 +136,24 @@ test('adaptor MCP Rakit: alat bangun meminta izin kecuali untuk proyek yang suda
   assert.equal(h.alat.perluIzin('rakit_simpan_halaman', { proyek: 8 }), true);
   assert.equal((await h.alat.jalankan('rakit_simpan_halaman', { proyek: 8 })).ok, false);
 });
+
+test('pesan_dashboard: berkas yang sama tidak dipesan ulang dalam 30 menit, kecuali baru: true', async (t) => {
+  const r = await rakitPalsu(t);
+  const folder = kotak(t);
+  writeFileSync(join(folder, 'sampah (2).csv'), ISI);
+  let sekarang = 1_000_000;
+  const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+  const alat = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: folder, klien, izin: buatIzinPesanan(), modeWajib: 'dummy', jam: () => sekarang });
+  const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' });
+  assert.equal(rc.ok, true);
+  if (rc.ok) assert.equal((await rc.terapkan()).ok, true);
+
+  for (const berkas of ['sampah.csv', 'sampah (2).csv']) {
+    const ulang = alat.rencana('pesan_dashboard', { berkas, nama: 'Bank Sampah' });
+    assert.equal(ulang.ok, false, berkas);
+    if (!ulang.ok) assert.match(ulang.hasil.teks, /proyek 7.*tampilkan_rakit/s);
+  }
+  assert.equal(alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', baru: true }).ok, true);
+  sekarang += 31 * 60 * 1000;
+  assert.equal(alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' }).ok, true, 'setelah 30 menit boleh lagi');
+});

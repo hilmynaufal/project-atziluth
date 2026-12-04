@@ -94,3 +94,29 @@ test('tugas yang berhasil tidak diberi catatan; gagal tanpa langkah tetap dicata
   assert.match(pesan[3].content, /belum ada langkah alat/);
   assert.match(pesan[3].content, /gagal: Model tidak menjawab tepat waktu/);
 });
+
+test('tugas berhasil dengan alat: giliran berikutnya melihat hasil alatnya (mis. alamat halaman untuk "ya, buka")', async () => {
+  const { agen, panggilan } = siapkan((n) => {
+    if (n === 1) return minta('buat_proyek', { nama: 'Bank Sampah' });
+    if (n === 2) return jawab('Dashboard sudah jadi. Mau saya buka di layar?');
+    return jawab('ok');
+  });
+  await agen.mulai('buatkan dashboard').selesai;
+  await agen.mulai('ya').selesai;
+  const pesan = panggilan[2].pesan;
+  assert.deepEqual(pesan.map((/** @type {any} */ m) => m.role), ['user', 'assistant', 'assistant', 'user']);
+  assert.match(pesan[1].content, /^\[Catatan sistem: hasil alat pada tugas ini/);
+  assert.match(pesan[1].content, /buat_proyek \{"nama":"Bank Sampah"\} -> berhasil: Proyek 8 dibuat, impor imp-1/);
+  assert.equal(pesan[2].content, 'Dashboard sudah jadi. Mau saya buka di layar?');
+});
+
+test('hanya dua tugas berhasil terakhir yang hasil alatnya dicatat; tugas tanpa alat tidak', async () => {
+  const { agen, panggilan } = siapkan((n) => (n % 2 === 1 && n < 7 ? minta('buat_proyek', { n }) : jawab(`balas ${n}`)));
+  for (const t of ['a', 'b', 'c']) await agen.mulai(t).selesai; // tiga tugas dengan alat
+  await agen.mulai('d').selesai; // tanpa alat
+  await agen.mulai('e').selesai;
+  const catatan = panggilan.at(-1).pesan.filter((/** @type {any} */ m) => m.content.startsWith('[Catatan sistem: hasil alat'));
+  assert.equal(catatan.length, 2);
+  assert.match(catatan[0].content, /"n":3/);
+  assert.match(catatan[1].content, /"n":5/);
+});
