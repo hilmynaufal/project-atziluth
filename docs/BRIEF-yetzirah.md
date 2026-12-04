@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **rancangan** (2026-12-04), belum dikerjakan. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **rancangan, keputusan awal diambil** (2026-12-04), belum dikerjakan. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -36,6 +36,11 @@ Agent SDK (menyusul bila `claude -p` terbukti); berjalan dengan data asli selama
 |---|---|
 | Mesin | `claude -p` (CLI headless), dijalankan server Atziluth sebagai proses anak. Agent SDK nanti. |
 | Peran | Atziluth tetap pintu percakapan dan izin; Yetzirah hanya membangun. |
+| Model | `sonnet` (2026-12-04). Dibandingkan dengan `opus` bila hasil Y0 kurang. |
+| Cara masuk | Login Claude Code yang sudah ada di laptop (bukan API key terpisah). |
+| Anggaran | `--max-budget-usd 1` per pekerjaan, disesuaikan setelah Y0. |
+| Impor | Yetzirah **boleh mengoreksi** tipe kolom. Server hanya membuat pratinjau dan proyek; menerapkan impor (dengan koreksi) dikerjakan Yetzirah. |
+| Gaya | Gaya bawaan Rakit (kit `rk-*`), tanpa panduan gaya kabupaten. |
 
 ## 4. Rancangan
 
@@ -48,9 +53,8 @@ Atziluth (model OpenRouter)
 Server Atziluth (tanpa model)                │
   ├─ unggah berkas ke Rakit (impor, pratinjau)
   ├─ buat proyek mandiri
-  ├─ terapkan impor dengan tipe tebakan (deterministik)
   ├─ minta token pekerja proyek itu (rkt_, terikat satu proyek)
-  └─ jalankan Yetzirah: claude -p  ── MCP proyek Rakit saja ──> tabel/halaman/gaya/menu
+  └─ jalankan Yetzirah: claude -p  ── MCP proyek Rakit saja ──> terapkan impor (koreksi tipe), halaman, menu
                                         │ stream-json (langkah, alat, biaya)
   ◄── hasil terstruktur {ringkasan, halaman[{nama, tujuan}], catatan} ──┘
   └─ cabut token pekerja
@@ -88,7 +92,7 @@ claude -p "<tugas>" \
 | `--max-budget-usd` | Batas biaya per pekerjaan; melewati batas = pekerjaan berhenti dan dilaporkan. |
 | `--output-format stream-json --verbose` | Setiap pesan dan pemanggilan alat dialirkan per baris JSON untuk progres di HP. |
 
-Alat Rakit yang dibuka untuk Yetzirah (MCP proyek): `rakit_skema`, `rakit_simpan_tabel` (menambah kolom/tabel turunan),
+Alat Rakit yang dibuka untuk Yetzirah (MCP proyek): `rakit_impor_terapkan` (baru di MCP proyek; lihat §4.4), `rakit_ringkasan_tabel` (baru), `rakit_skema`, `rakit_simpan_tabel` (menambah kolom/tabel turunan),
 `rakit_simpan_halaman`, `rakit_pasang_menu`, `rakit_simpan_gaya`, `rakit_lapor`, dan prompt templat. Tidak dibuka:
 `rakit_mulai_dari_permintaan` (proyek sudah disiapkan server), `rakit_tambah_pengguna`, `rakit_tanya`/`rakit_tunggu_jawaban`
 (jawaban di UI Rakit belum dijembatani ke HP; lihat Y4). `rakit_data` (baca baris) lihat §6.
@@ -124,6 +128,10 @@ Skema hasil (`--json-schema`):
   (`terbitkanTokenPortal`, label "Yetzirah") untuk satu proyek. `DELETE` mencabutnya. Token pekerja yang lebih tua dari
   satu jam dicabut otomatis saat ada penerbitan baru (`rakit_token` belum punya masa berlaku).
 - Rute MCP proyek (`/api/rakit/mcp`) ikut mengirim `X-Mode-Data`, supaya runner memeriksa mode data sebelum bekerja.
+- MCP proyek mendapat `rakit_impor_terapkan` dan `rakit_ringkasan_tabel` untuk proyek token itu (memakai fungsi yang sama
+  dengan MCP pribadi di `lib/rakit/asisten-bangun.ts`). Id impor terikat pengguna, jadi token pekerja hanya bisa menerapkan
+  impor milik pengguna yang memesan. **Catatan:** ini mengubah `lib/rakit/mcp.ts`, yang di working tree pengguna masih
+  berisi perubahan yang belum di-commit; dikerjakan setelah pengguna meng-commit-nya.
 - Token hanya ditulis ke berkas konfigurasi MCP sementara di folder privat (dihapus setelah selesai), bukan ke argumen
   baris perintah yang terlihat di daftar proses.
 
@@ -158,7 +166,7 @@ Skema hasil (`--json-schema`):
 
 | Tahap | Isi | Selesai bila |
 |---|---|---|
-| Y0 | Uji manual: token pekerja untuk proyek 11 (skrip), `claude -p` dengan opsi §4.2 dari terminal, tugas "perbaiki dashboard bank sampah" | Halaman jadi dan JS-nya jalan dengan data (dicek di sandbox); stream-json memperlihatkan hanya alat Rakit; `--setting-sources ""` cukup atau perlu `--bare`; biaya dan waktu tercatat |
+| Y0 | Uji manual: token pekerja untuk proyek 11 (skrip), `claude -p --model sonnet` dengan opsi §4.2 dari terminal, tugas "perbaiki dashboard bank sampah" | Halaman jadi dan JS-nya jalan dengan data (dicek di sandbox); stream-json memperlihatkan hanya alat Rakit; `--setting-sources ""` cukup atau perlu `--bare`; biaya dan waktu tercatat |
 | Y1 | Rakit: rute token pekerja (terbit/cabut, pembersihan), `X-Mode-Data` di MCP proyek | Token pekerja hanya untuk proyek di zona pengguna; dicabut setelah dipakai; uji murni |
 | Y2 | Atziluth: runner `yetzirah.js` (spawn, stream-json, henti, batas waktu, anggaran), `pesan_dashboard` menyerahkan ke Yetzirah, daftar putih Atziluth disesuaikan | Excel dari HP menjadi dashboard lewat Yetzirah; "ya, buka" membuka halamannya; tombol henti mematikan proses; uji dengan `claude` tiruan |
 | Y3 | Yetzirah sebagai asisten `yet` di PWA untuk mengubah proyek yang ada | Perintah ubah dashboard dari HP berhasil dengan satu izin |
@@ -166,11 +174,8 @@ Skema hasil (`--json-schema`):
 
 ## 8. Belum diputuskan
 
-1. **Model Yetzirah** (`--model`): `opus` (paling mampu) atau `sonnet` (lebih murah dan cepat). Usulan: mulai dengan `sonnet`
-   di Y0 dan bandingkan dengan `opus` pada tugas yang sama.
-2. **Cara masuk dan biaya:** memakai login Claude Code yang ada di laptop atau `ANTHROPIC_API_KEY` khusus Yetzirah. Pemakaian
-   otomatis dari server sebaiknya dengan API key dan sesuai ketentuan langganan yang dipakai.
-3. **Anggaran per pekerjaan** (`--max-budget-usd`), usulan awal 1 USD, disesuaikan setelah Y0.
-4. **Impor:** tipe kolom ditebak deterministik oleh Rakit (usulan), atau Yetzirah boleh mengoreksi (perlu alat impor di MCP
-   proyek, yang menyentuh `lib/rakit/mcp.ts`).
-5. **Gaya:** Yetzirah memakai gaya Rakit bawaan, atau ada panduan gaya kabupaten yang dibaca dari proyek atau berkas.
+Kelima pertanyaan awal sudah dijawab (§3). Tersisa:
+
+1. **Ketentuan pemakaian otomatis:** Yetzirah memakai login Claude Code di laptop. Pastikan pemakaian dari server (dipicu dari
+   HP) sesuai ketentuan langganan yang dipakai; bila perlu, beralih ke API key cukup dengan variabel lingkungan.
+2. **Ingatan antar-perintah** untuk Y3 (sesi disimpan dengan `--session-id` atau ringkasan saja).
