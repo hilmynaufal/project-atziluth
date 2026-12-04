@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Alat MCP proyek Rakit yang boleh dipakai Yetzirah (disetujui otomatis). */
-export const ALAT_YETZIRAH = ['rakit_skema', 'rakit_simpan_halaman', 'rakit_pasang_menu', 'rakit_simpan_gaya', 'rakit_simpan_tabel', 'rakit_lapor', 'rakit_impor_terapkan', 'rakit_ringkasan_tabel'];
+export const ALAT_YETZIRAH = ['rakit_skema', 'rakit_baca_halaman', 'rakit_simpan_halaman', 'rakit_pasang_menu', 'rakit_simpan_gaya', 'rakit_simpan_tabel', 'rakit_lapor', 'rakit_impor_terapkan', 'rakit_ringkasan_tabel'];
 /** Alat MCP proyek yang disembunyikan dari model (Y0: --allowedTools saja tidak menyembunyikannya). */
 export const ALAT_TERLARANG = ['rakit_mulai_dari_permintaan', 'rakit_data', 'rakit_tambah_pengguna', 'rakit_tanya', 'rakit_tunggu_jawaban', 'rakit_referensi'];
 
@@ -49,6 +49,7 @@ Aturan:
 
 const JUDUL_ALAT = /** @type {Record<string, string>} */ ({
   rakit_skema: 'Yetzirah membaca skema proyek',
+  rakit_baca_halaman: 'Yetzirah membaca halaman',
   rakit_simpan_halaman: 'Yetzirah menyusun halaman',
   rakit_pasang_menu: 'Yetzirah memasang menu',
   rakit_simpan_gaya: 'Yetzirah mengatur gaya',

@@ -180,7 +180,7 @@ async function rakitYetzirah(t) {
   return { url: `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`, log };
 }
 
-test('pesan_dashboard + Yetzirah: server memuat data, token pekerja hanya untuk Yetzirah dan selalu dicabut', async (t) => {
+test('pesan_dashboard + Yetzirah: Yetzirah memuat data dari id impor; bila gagal server memuat cadangan; token selalu dicabut', async (t) => {
   for (const berhasil of [true, false]) {
     const r = await rakitYetzirah(t);
     const panggilan = [];
@@ -204,18 +204,23 @@ test('pesan_dashboard + Yetzirah: server memuat data, token pekerja hanya untuk 
     const kabar = [];
     const h = await rc.terapkan(undefined, (j) => kabar.push(j));
 
-    assert.deepEqual(r.log, ['mcp rakit_buat_proyek', 'mcp rakit_impor_terapkan', 'mcp rakit_ringkasan_tabel', 'POST pekerja ', 'DELETE pekerja token=55']);
-    assert.deepEqual(kabar, ['Mengunggah berkas ke Rakit', 'Memuat data ke Rakit', 'Menyerahkan ke Yetzirah', 'Yetzirah menyusun halaman']);
+    const awal = ['mcp rakit_buat_proyek', 'POST pekerja ', 'DELETE pekerja token=55'];
     assert.deepEqual(panggilan[0].mcp, { url: 'http://rakit/api/rakit/mcp', token: 'rkt_PEKERJA' });
     assert.match(panggilan[0].tugas, /tonjolkan per desa/);
-    assert.match(panggilan[0].tugas, /6881\.7/);
+    assert.match(panggilan[0].tugas, /rakit_impor_terapkan \(impor "imp-1", kode "sampah"/, 'Yetzirah memuat data sendiri dan boleh mengoreksi tipe');
+    assert.match(panggilan[0].tugas, /koreksi lewat argumen kolom/);
     assert.doesNotMatch(h.teks, /rkt_PEKERJA/, 'token pekerja tidak pernah sampai ke model');
     if (berhasil) {
+      assert.deepEqual(r.log, awal, 'server tidak memuat data sendiri');
+      assert.deepEqual(kabar, ['Mengunggah berkas ke Rakit', 'Menyerahkan ke Yetzirah', 'Yetzirah menyusun halaman']);
       assert.equal(h.ok, true);
       assert.match(h.teks, /\/menu\/bank-ringkasan/);
       assert.match(h.teks, /tampilkan_rakit/);
     } else {
+      assert.deepEqual(r.log, [...awal, 'mcp rakit_skema', 'mcp rakit_impor_terapkan'], 'tabel belum ada: server memuat cadangan');
+      assert.equal(kabar.at(-1), 'Memuat data ke Rakit');
       assert.equal(h.ok, false);
+      assert.match(h.teks, /tipe tebakan/);
       assert.match(h.teks, /melewati anggaran/);
     }
   }

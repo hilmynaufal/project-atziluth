@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **Y0, Y2, dan Y3 selesai, Y1 sebagian (2026-12-04)**; sisa Y1 dan Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **Y0 sampai Y3 selesai (2026-12-04)**; Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -275,4 +275,28 @@ membetulkan jenis dari field `aplikasi` dan melarang jenis `aplikasi` kecuali di
 2. "Ubah judul besar di halaman Ringkasan menjadi 'Ringkasan Bank Sampah per Desa'": 26 detik (0,11 USD, 3 giliran); nama
    halaman berubah, jenis tetap kustom, `aplikasiMandiri` kosong, KPI dari perintah pertama masih ada, JS lolos kompilasi.
    Balasan menyebut alamat `/menu/…` dan menawarkan membukanya di layar.
+
+### Y1 selesai (2026-12-04)
+
+Pengguna meminta perubahannya yang tertunda di peminjaman-alat di-commit (dua commit: hashing sandi dan deploy Vercel; tata
+letak bebas, gaya, wizard). Cadangan `.vercel.bak-peminjaman-alat/` tidak ikut di-commit.
+
+**peminjaman-alat:**
+- `JENIS_BALIK` diperbaiki (`lib/rakit/layanan.ts`): peta tetap `{ table: 'tabel', card: 'kartu', custom: 'kustom' }` dan
+  `jenisHalaman()`; "aplikasi" hanya untuk halaman `halamanAplikasiId`. `rakit_skema` proyek 16 kini melaporkan `kustom`.
+- MCP proyek (`lib/rakit/mcp.ts`): `rakit_baca_halaman`, `rakit_impor_terapkan`, dan `rakit_ringkasan_tabel` untuk proyek
+  token itu saja, memakai hak pengguna pemilik token (id impor milik pengguna lain ditolak); pemeriksaan kompilasi JS di
+  `rakit_simpan_halaman` (sama dengan MCP pribadi). Aktivitas Ruang Rakit mengenali ketiga alat baru.
+
+**project-atziluth:**
+- `pesan_dashboard` dengan Yetzirah: server tidak lagi memuat data. Yetzirah menerima id impor dan pratinjau (kolom dengan tipe
+  tebakan, tiga baris contoh), memuat data dengan `rakit_impor_terapkan` (boleh mengoreksi tipe, keputusan §3 no. 4), membaca
+  statistik, lalu menyusun halaman. Bila Yetzirah gagal sebelum data termuat, server memuatnya dengan tipe tebakan supaya
+  proyek siap dicoba lagi lewat asisten Yetzirah.
+- `rakit_baca_halaman` masuk `ALAT_YETZIRAH`. Pembetulan jenis di `ubah_proyek_rakit` tetap ada sebagai pengaman.
+
+**Diverifikasi:** dengan token pekerja sungguhan untuk proyek 16 (dicabut sesudahnya), ketiga alat baru muncul dan bekerja;
+JS dengan `await` di tingkat atas ditolak; id impor asing ditolak. Pesanan `bank-sampah-dummy.xlsx` dengan Yetzirah asli
+menghasilkan proyek 19 dalam 56 detik (0,19 USD, 7 giliran): Yetzirah memuat 193 baris sendiri, menyatakan tidak ada tipe yang
+perlu dikoreksi, membuat halaman kustom yang lolos kompilasi dan membaca data lewat SDK. Suite Atziluth 351 lulus.
 
