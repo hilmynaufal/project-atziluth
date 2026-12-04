@@ -40,6 +40,8 @@ export const BERKAS_PERSONA_BERIAH = resolve(process.env.ATZILUTH_PERSONA_BERIAH
 export const BROWSER_JALUR = (process.env.ATZILUTH_BROWSER ?? '').trim();
 export const BROWSER_TAMPAK = /^(ya|1|true|on)$/i.test((process.env.ATZILUTH_BROWSER_TAMPAK ?? '').trim());
 export const VISION = /^(ya|1|true|on)$/i.test((process.env.ATZILUTH_VISION ?? '').trim());
+// Yetzirah (pembentuk) diajak bicara langsung dari HP (Y3): persona pengantar; pekerjaannya tetap claude -p.
+export const BERKAS_PERSONA_YETZIRAH = resolve(process.env.ATZILUTH_PERSONA_YETZIRAH ?? dariAkar('persona/yetzirah.md'));
 export const BERKAS_PERSONA_ASSIAH = resolve(process.env.ATZILUTH_PERSONA_ASSIAH ?? dariAkar('persona/assiah.md'));
 export const FOLDER_TANGKAPAN = resolve(process.env.ATZILUTH_TANGKAPAN ?? join(dirname(BERKAS_DB), 'tangkapan'));
 export const BOLEH_TULIS = !/^(tidak|0|false|off|mati)$/i.test((process.env.ATZILUTH_TULIS ?? '').trim());

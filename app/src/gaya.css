@@ -122,10 +122,11 @@ button.utama:disabled { opacity: .45; cursor: default; }
 .notif button { font-weight: 800; padding: 8px 14px; border-radius: 99px; background: var(--lembut); min-height: 36px; }
 
 /* Pemilih asisten */
-.pemilih { display: flex; gap: 8px; margin: 0 0 8px; }
-.pemilih button { flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 16px; background: var(--lembut); border: 2px solid transparent; min-height: 48px; }
-.pemilih button .ava { grid-row: span 2; }
-.pemilih button b { font-size: 13px; } .pemilih button small { color: var(--mut); font-size: 11px; font-weight: 600; }
+/* Empat asisten berdampingan: maskot di atas, nama dan peran di bawah, supaya muat di HP 360px. */
+.pemilih { display: flex; gap: 6px; margin: 0 0 8px; }
+.pemilih button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 6px 4px; border-radius: 16px; background: var(--lembut); border: 2px solid transparent; min-height: 48px; }
+.pemilih button b, .pemilih button small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pemilih button b { font-size: 12px; } .pemilih button small { color: var(--mut); font-size: 10px; font-weight: 600; }
 .pemilih button[aria-selected="true"] { border-color: var(--aksen); background: var(--kartu); }
 
 /* Screenshot di obrolan */

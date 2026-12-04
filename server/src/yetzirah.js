@@ -100,6 +100,7 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
   return {
     tersedia: Boolean(prog[0]),
     model,
+    anggaranUsd,
     /**
      * Satu pekerjaan Yetzirah.
      * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: (judul: string) => void }} p

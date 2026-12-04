@@ -42,6 +42,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {import('./agen.js').AlatAgen | null} [opsi.alat]  alat untuk agen (mis. alat berkas); null = hanya bercakap
  * @param {string} [opsi.catatanAlat]  penjelasan alat Atziluth untuk model; kosong = catatan bawaan alat berkas
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string } | null} [opsi.beriah]  asisten kedua (peneliti); null = tidak ada
+ * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen, catatanAlat?: string } | null} [opsi.yetzirah]  asisten pembentuk (Rakit lewat Claude Code); mendapat juga alat dari alatPresentasiAtz
  * @param {{ ambilPersona: () => string, alat: import('./agen.js').AlatAgen | null, catatanAlat?: string, lihatGambar?: boolean, tutup?: () => Promise<void> } | null} [opsi.assiah]  asisten ketiga (pelaksana, browser); null = tidak ada
  * @param {string | null} [opsi.folderTangkapan]  tempat file screenshot; disajikan lewat GET /tangkapan/:berkas (lingkup kendali)
  * @param {string | null} [opsi.folderKotak]  folder tukar berkas HP dan laptop (/kotak, kendali)
@@ -59,7 +60,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string} [opsi.direktoriApp]        folder hasil build PWA (app/dist) yang disajikan di `/`
  */
 export async function buatAplikasi(opsi = {}) {
-  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, catatanAlat, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000, asalInternalPresentasi = [], alatPresentasiAtz = null, batasLangkahAtz } = opsi;
+  const { berkasDb = ':memory:', batasReplay = 500, detakMs = 15000, statusMs = 2000, bacaStatus = bacaStatusLaptop, jam = () => new Date(), asalDiizinkan = [], llm = null, ambilPersona = () => PERSONA_CADANGAN, batasRiwayat, direktoriApp, alat = null, catatanAlat, batasLangkah, masaIzinMs, kirimPush, kontakPush, beriah = null, yetzirah = null, assiah = null, folderTangkapan = null, folderPresentasi = null, folderKotak = null, hostPublikPresentasi = hostPublikDns, waktuLayarMs = 10_000, asalInternalPresentasi = [], alatPresentasiAtz = null, batasLangkahAtz } = opsi;
   const penyimpanan = new Penyimpanan(berkasDb);
   const autentikasi = new Autentikasi(penyimpanan.db, jam);
   const app = Fastify({ logger: false });
@@ -186,6 +187,10 @@ export async function buatAplikasi(opsi = {}) {
   /** @type {Record<string, ReturnType<typeof buatAgen>>} */
   const agenPer = { atz: buatAgen({ ...baseAgen, ...(batasLangkahAtz ? { batasLangkah: batasLangkahAtz } : {}), ambilPersona, alat: alatAtz, catatanAlat, asisten: 'atz' }) };
   if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
+  if (yetzirah) {
+    const layar = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u) => kendaliPresentasi.bukaUrl(u), layarTerhubung: () => kendaliPresentasi.layarTerhubung() }) : null;
+    agenPer.yet = buatAgen({ ...baseAgen, batasLangkah: Math.max(batasLangkah ?? 6, 8), ambilPersona: yetzirah.ambilPersona, alat: layar ? gabungAlat(yetzirah.alat, layar) : yetzirah.alat, catatanAlat: yetzirah.catatanAlat, asisten: 'yet' });
+  }
   if (assiah) agenPer.ass = buatAgen({ ...baseAgen, ambilPersona: assiah.ambilPersona, alat: assiah.alat ? gabungAlat(gabungAlat(assiah.alat, buatAlatPresentasi(kendaliPresentasi)), buatAlatLayar({ kendali: { aktifUrl: () => kendaliPresentasi.aktifUrl(), jalankan: (p) => kendaliPresentasi.perintahLayar(p) }, jam: () => jam().getTime() })) : null, catatanAlat: assiah.catatanAlat, lihatGambar: assiah.lihatGambar, asisten: 'ass' });
   const semuaAgen = () => Object.values(agenPer);
   const agen = {

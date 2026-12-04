@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **Y0 dan Y2 selesai, Y1 sebagian (2026-12-04)**; sisa Y1, Y3, Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **Y0, Y2, dan Y3 selesai, Y1 sebagian (2026-12-04)**; sisa Y1 dan Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -243,3 +243,36 @@ satu; balasan menyebut alamat halaman; "Ya, buka" langsung memanggil `tampilkan_
 layar). Halaman dijalankan di sandbox dengan 193 baris: KPI cocok dengan DB, desa teratas Cinunuk 1.144,5 kg, empat grafik per
 desa dan tren, tabel desa dengan Rp/kg, tanpa galat; aktivitas tercatat di Ruang Rakit; token pekerja tidak ada yang aktif.
 Model Atziluth (gratis) sempat menyebut "tab Rakit di HP" yang tidak ada; bukan dari Yetzirah.
+
+### Y3 (2026-12-04)
+
+**project-atziluth:**
+- Asisten `yet` di pemilih PWA (keempat asisten kini berdampingan; maskot di atas nama supaya muat di HP 360px). Otaknya
+  model Atziluth biasa dengan persona `persona/yetzirah.md`; alatnya alat baca Rakit (`rakit_cari`, `rakit_skema`,
+  `rakit_ringkasan_tabel`), `tampilkan_rakit`, dan **`ubah_proyek_rakit`** (`server/src/alat/ubah-proyek.js`).
+- `ubah_proyek_rakit({ proyek, nama_proyek?, perintah, konteks? })`: satu izin per perintah ("Yetzirah akan mengubah proyek 16
+  …?", perintah tampil di pratinjau). Setelah disetujui, server membaca skema, isi halaman kustom (sampai 60 ribu karakter),
+  dan statistik hingga 4 tabel lewat token pribadi, lalu menyerahkannya bersama perintah ke satu `claude -p` baru. Ingatan
+  antar-perintah: ringkasan konteks dari model pengantar saja (§8 no. 2: belum perlu sesi).
+- Penerbitan/pencabutan token pekerja dipisah ke `alat/kerja-yetzirah.js`, dipakai `pesan_dashboard` dan `ubah_proyek_rakit`.
+- Uji: `server/uji/alat-ubah-proyek.test.mjs` (5); suite penuh 351 lulus.
+
+**peminjaman-alat:** `rakit_cari` kini menyertakan `id` proyek (model butuh id untuk `ubah_proyek_rakit`), dan alat pribadi
+baru `rakit_baca_halaman` (nama, jenis, alamat, html/css/js halaman; tanpa baris data) supaya perubahan tidak menulis ulang
+halaman dari nol.
+
+**Temuan: `rakit_skema` salah melaporkan jenis halaman.** `JENIS_BALIK` di `lib/rakit/layanan.ts` membalik peta
+`{ kustom: 'custom', aplikasi: 'custom' }`, sehingga setiap halaman kustom dilaporkan sebagai `aplikasi`. Pada uji pertama
+Yetzirah menyimpan ulang halaman proyek 16 dengan jenis `aplikasi`, sehingga halaman itu menjadi shell aplikasi mandiri dan
+menu zona tersembunyi. Proyek 16 sudah dipulihkan (disimpan ulang sebagai kustom; KPI barunya tetap ada). Atziluth kini
+membetulkan jenis dari field `aplikasi` dan melarang jenis `aplikasi` kecuali diminta. Perbaikan sebenarnya (satu baris di
+`layanan.ts`) menunggu pengguna meng-commit perubahannya di berkas itu; bug ini juga memengaruhi agen Rakit lain yang membaca
+`rakit_skema`.
+
+**Diverifikasi** dengan model Atziluth asli dan Claude Code asli (instans uji terpisah, izin disetujui otomatis) pada proyek 16:
+1. "Tambahkan satu KPI rata-rata berat per setoran (kg) … bagian lain jangan diubah": `rakit_cari`, izin dengan nama proyek
+   dan perintah lengkap, Yetzirah selesai dalam 36 detik (0,12 USD, 5 giliran). KPI ditambahkan (sebelum perbaikan jenis di atas).
+2. "Ubah judul besar di halaman Ringkasan menjadi 'Ringkasan Bank Sampah per Desa'": 26 detik (0,11 USD, 3 giliran); nama
+   halaman berubah, jenis tetap kustom, `aplikasiMandiri` kosong, KPI dari perintah pertama masih ada, JS lolos kompilasi.
+   Balasan menyebut alamat `/menu/…` dan menawarkan membukanya di layar.
+

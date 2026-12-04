@@ -21,8 +21,8 @@ export function useDetak(ms = 450) {
   return n;
 }
 
-/** Asisten yang sudah ada. Yetzirah dan Assiah menyusul. */
-export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti'], ['ass', 'Assiah', 'pelaksana']];
+/** Asisten yang ada. Yetzirah hanya aktif bila server menyambungkan Rakit dan Claude Code; bila tidak, server menolak perintahnya. */
+export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', 'peneliti'], ['yet', 'Yetzirah', 'pembentuk'], ['ass', 'Assiah', 'pelaksana']];
 const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
 export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
 

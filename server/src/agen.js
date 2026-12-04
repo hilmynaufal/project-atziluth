@@ -59,6 +59,7 @@ function judulLangkah(nama) {
   if (nama.some((n) => ['presentasikan', 'tombol_presentasi', 'halaman_presentasi', 'tutup_presentasi'].includes(n))) return 'Mengatur presentasi';
   if (nama.includes('tampilkan_rakit')) return 'Menampilkan halaman Rakit';
   if (nama.includes('pesan_dashboard')) return 'Memesan dashboard di Rakit';
+  if (nama.includes('ubah_proyek_rakit')) return 'Menyerahkan perintah ke Yetzirah';
   if (nama.some((n) => ['rakit_impor_terapkan', 'rakit_simpan_halaman', 'rakit_pasang_menu'].includes(n))) return 'Membangun di Rakit';
   if (nama.some((n) => n.startsWith('rakit_'))) return 'Membaca Rakit';
   if (nama.includes('ambil_dokumen_pse')) return 'Mengambil dokumen PSE';
