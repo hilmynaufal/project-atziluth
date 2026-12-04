@@ -106,7 +106,11 @@ export function buatKlienOpenRouter({ kunci, model, baseUrl = 'https://openroute
           nama: p.function.name,
           argumenMentah: typeof p.function.arguments === 'string' ? p.function.arguments : JSON.stringify(p.function.arguments ?? {}),
         }));
-      if (!teks && !panggilan.length) throw new GalatLlm('tak_terduga', 'Balasan kosong dari model.');
+      if (!teks && !panggilan.length) {
+        // Terpotong batas token (mis. saat menulis kode halaman yang panjang): sebutkan penyebabnya, bukan "kosong".
+        if (json?.choices?.[0]?.finish_reason === 'length') throw new GalatLlm('tak_terduga', 'Balasan model terpotong karena batas token (ATZILUTH_MAKS_TOKEN).');
+        throw new GalatLlm('tak_terduga', 'Balasan kosong dari model.');
+      }
       const u = json.usage;
       return { teks, panggilan, pemakaian: u ? { masuk: Number(u.prompt_tokens) || 0, keluar: Number(u.completion_tokens) || 0 } : null };
     },

@@ -1,6 +1,6 @@
 # Brief: Atziluth tersambung ke Panel/Koding (PSE) dan Rakit
 
-Status: **F0, F1, dan F2 selesai (2026-12-03)**, F3 dan F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
+Status: **F0 sampai F3 selesai (2026-12-03 sampai 2026-12-04)**, F4 rencana. Catatan pelaksanaan di §12. Menyentuh tiga repo: `project-atziluth` (pusat),
 `dashboard-pse` (Panel dan Koding), dan `peminjaman-alat` (Rakit). Rujukan di sisi lain:
 `dashboard-pse/docs/BRIEF-integrasi-agen.md`, `BRIEF-token-pribadi.md`, `BRIEF-rakit-low-code.md`,
 `BRIEF-modul-deploy.md`, dan `peminjaman-alat/RAKIT-POC.md`.
@@ -341,3 +341,34 @@ di-commit tidak disentuh):
 Rakit (sudah terpakai dan mati setelah 60 detik). `baca_layar` Assiah tidak bisa membaca isi iframe halaman kustom.
 Di panel peramban aplikasi desktop, halaman kustom Rakit gagal memuat data ("Failed to fetch") karena Local Network Access;
 ini bawaan Rakit, bukan dari F2.
+
+### F3 (2026-12-04)
+
+**peminjaman-alat** (cabang `feat/atziluth-f2`, commit 457d27c): impor dua langkah (`/api/rakit/saya/impor` lalu
+`rakit_impor_terapkan`), proyek mandiri, `rakit_ringkasan_tabel`, dan alat bangun di MCP pribadi; rincian di
+`RAKIT-POC.md`. Pengurai melewati baris judul laporan di atas tabel (umum di Excel sungguhan). JS halaman diperiksa
+kompilasinya sebelum disimpan.
+
+**project-atziluth:**
+- `server/src/alat/pesan-dashboard.js`: `pesan_dashboard({ berkas, nama })` dengan satu izin HP per pesanan. Server
+  mengunggah berkas dari Kotak ke Rakit (isi tidak lewat model), lalu membuat proyek mandiri lewat MCP (`rakit_buat_proyek`
+  tidak diberikan ke model). Izin itu mencakup `rakit_impor_terapkan`, `rakit_simpan_halaman`, `rakit_pasang_menu` hanya
+  untuk proyek pesanan itu, 30 menit, maks. 30 panggilan (`izinLewat` di adaptor MCP).
+- Batas langkah Atziluth 14 bila pesan_dashboard aktif. `max_tokens` model naik dari 1024 (dipatok) menjadi 8192 dan bisa
+  diatur (`ATZILUTH_MAKS_TOKEN`), batas waktu 180 detik (`ATZILUTH_LLM_TIMEOUT_MS`); balasan terpotong kini dilaporkan
+  sebagai terpotong, bukan "kosong".
+- Berkas contoh `docs/contoh/bank-sampah-dummy.xlsx` (193 baris rekaan, dengan baris judul di atas tabel).
+- Uji: `server/uji/alat-pesan-dashboard.test.mjs` (4); suite penuh 327 lulus.
+
+**Temuan saat verifikasi:**
+1. Percobaan pertama gagal setelah ringkasan: `max_tokens` 1024 memotong tool call berisi HTML/JS. Diperbaiki seperti di atas.
+2. Percobaan kedua lolos semua langkah dan model melaporkan dashboard tampil, tetapi JS-nya memakai `await` di tingkat atas,
+   yang tidak sah di `<script>` biasa Rakit: halaman akan gagal di peramban. Laporan model tidak cukup sebagai bukti. Diperbaiki
+   dengan pemeriksaan kompilasi JS di `rakit_simpan_halaman` (galat berisi saran untuk model) dan aturan di deskripsi alat.
+3. Percobaan ketiga: model menulis JS yang sah sejak awal. JS halaman dijalankan di sandbox Node dengan 193 baris dari DB:
+   KPI cocok dengan DB (6.881,7 kg; Rp 20.323.490; 5.327 nasabah; 193 transaksi), tiga grafik terisi, tanpa galat.
+4. Bila tugas gagal di tengah, riwayat percakapan tidak memuat apa yang sudah dikerjakan (hanya pesan yang disimpan), sehingga
+   model di giliran berikutnya bisa mengulang dari awal. Belum diperbaiki.
+
+Belum dicoba dari HP. Proyek uji 7 (tanpa halaman) dan 8 (halaman dengan JS tidak sah) masih ada di Rakit dummy; proyek 9
+adalah dashboard yang benar. `node scripts/rakit-dummy.mjs ulang` membersihkan semuanya.

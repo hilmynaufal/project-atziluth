@@ -112,9 +112,11 @@ function teksHasil(hasil) {
  * @param {typeof fetch} [o.fetchFn]
  * @param {number} [o.batasMs]
  * @param {number} [o.batasTeks]      panjang maksimal hasil alat yang diteruskan ke model
+ * @param {(nama: string, argumen: unknown) => boolean} [o.izinLewat]  true = alat tulis ini sudah tercakup izin
+ *   sebelumnya (mis. izin satu pesanan dashboard untuk proyek tertentu), jadi tidak meminta izin lagi
  * @returns {Promise<{ ok: true, alat: AlatAgen, nama: string[], mode: string | null } | { ok: false, galat: string }>}
  */
-export async function pasangAlatMcp({ label, url, token, daftarPutih = [], modeWajib = null, fetchFn, batasMs, batasTeks = 12_000 }) {
+export async function pasangAlatMcp({ label, url, token, daftarPutih = [], modeWajib = null, fetchFn, batasMs, batasTeks = 12_000, izinLewat = () => false }) {
   const klien = buatKlienMcp({ url, token, modeWajib, fetchFn, batasMs });
   /** @type {Awaited<ReturnType<typeof klien.mulai>>} */
   let awal;
@@ -164,7 +166,7 @@ export async function pasangAlatMcp({ label, url, token, daftarPutih = [], modeW
   /** @type {AlatAgen} */
   const alat = {
     definisi: [...dipakai.values()].map((d) => d.definisi),
-    perluIzin: (nama) => dipakai.has(nama) && !dipakai.get(nama)?.baca,
+    perluIzin: (nama, argumen) => dipakai.has(nama) && !dipakai.get(nama)?.baca && !izinLewat(nama, argumen),
     rencana(nama, argumen) {
       if (!dipakai.has(nama)) return { ok: false, hasil: tak };
       const rinci = JSON.stringify(argumen ?? {}).slice(0, 400);
@@ -178,7 +180,7 @@ export async function pasangAlatMcp({ label, url, token, daftarPutih = [], modeW
     async jalankan(nama, argumen, sinyal) {
       const d = dipakai.get(nama);
       if (!d) return tak;
-      if (!d.baca) return { ok: false, teks: 'Alat ini butuh persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
+      if (!d.baca && !izinLewat(nama, argumen)) return { ok: false, teks: 'Alat ini butuh persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
       return jalankanLangsung(nama, argumen, sinyal);
     },
   };

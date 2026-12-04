@@ -1,0 +1,138 @@
+// pesan_dashboard: satu izin untuk satu pesanan; berkas dari Kotak diunggah server ke Rakit, model hanya melihat pratinjau,
+// dan izin itu hanya mencakup alat bangun di proyek pesanan tersebut (30 menit, maks 30 panggilan).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ALAT_BANGUN, buatAlatPesanDashboard, buatIzinPesanan } from '../src/alat/pesan-dashboard.js';
+import { buatKlienMcp, pasangAlatMcp } from '../src/alat/mcp.js';
+
+const ISI = 'Tanggal,Desa,Berat\n2026-11-01,Sukamaju,12\n2026-11-02,RAHASIA-BARIS-PENUH,7\n';
+
+/** Rakit tiruan: /api/rakit/saya/impor dan MCP /api/rakit/saya/mcp. @param {import('node:test').TestContext} t */
+async function rakitPalsu(t, o = { mode: 'dummy', imporGagal: false }) {
+  const log = [];
+  const server = createServer((req, res) => {
+    const potong = [];
+    req.on('data', (c) => potong.push(c));
+    req.on('end', () => {
+      const badan = Buffer.concat(potong);
+      const h = { 'Content-Type': 'application/json', ...(o.mode ? { 'X-Mode-Data': o.mode } : {}) };
+      if (req.url === '/api/rakit/saya/impor') {
+        log.push({ impor: badan.toString(), nama: decodeURIComponent(String(req.headers['x-nama-berkas'])), auth: req.headers.authorization });
+        if (o.imporGagal) { res.writeHead(422, h); res.end(JSON.stringify({ error: 'Berkas tidak bisa dibaca' })); return; }
+        res.writeHead(200, h);
+        res.end(JSON.stringify({ data: { impor: 'imp-1', berkas: 'sampah.csv', lembar: 'Sheet1', jumlahBaris: 2, kolom: [{ kode: 'tanggal', tipeTebakan: 'tanggal' }], contohBaris: [{ tanggal: '2026-11-01' }] } }));
+        return;
+      }
+      const rpc = JSON.parse(badan.toString());
+      log.push({ mcp: rpc.method, params: rpc.params });
+      let result;
+      if (rpc.method === 'initialize') result = { protocolVersion: '2025-06-18' };
+      else if (rpc.method === 'tools/list') {
+        result = { tools: [
+          { name: 'rakit_cari', annotations: { readOnlyHint: true } },
+          ...ALAT_BANGUN.map((n) => ({ name: n, annotations: { readOnlyHint: false } })),
+          { name: 'rakit_buat_proyek', annotations: { readOnlyHint: false } },
+        ] };
+      } else if (rpc.params.name === 'rakit_buat_proyek') result = { content: [{ type: 'text', text: JSON.stringify({ proyek: 7, nama: rpc.params.arguments.nama }) }] };
+      else result = { content: [{ type: 'text', text: `ok ${rpc.params.name}` }] };
+      res.writeHead(200, h);
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, result }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
+  t.after(() => new Promise((r) => server.close(() => r(undefined))));
+  return { url: `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`, log };
+}
+
+function kotak(t) {
+  const d = mkdtempSync(join(tmpdir(), 'atz-pesan-'));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  writeFileSync(join(d, 'sampah.csv'), ISI);
+  writeFileSync(join(d, 'catatan.txt'), 'x');
+  return d;
+}
+
+function siapkan(t, r, folder, izin = buatIzinPesanan()) {
+  const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+  return { izin, alat: buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: folder, klien, izin, modeWajib: 'dummy' }) };
+}
+
+test('pesan_dashboard: lewat izin; berkas diunggah server, model hanya menerima pratinjau dan id proyek', async (t) => {
+  const r = await rakitPalsu(t);
+  const { alat } = siapkan(t, r, kotak(t));
+  assert.equal(alat.perluIzin('pesan_dashboard', {}), true);
+  assert.equal((await alat.jalankan('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' })).ok, false);
+
+  for (const salah of [{ berkas: 'tidak-ada.csv', nama: 'Bank Sampah' }, { berkas: 'catatan.txt', nama: 'Bank Sampah' }, { berkas: 'sampah.csv', nama: 'x' }, { berkas: '../rahasia.csv', nama: 'Bank Sampah' }]) {
+    assert.equal(alat.rencana('pesan_dashboard', salah).ok, false, JSON.stringify(salah));
+  }
+  const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' });
+  assert.equal(rc.ok, true);
+  if (!rc.ok) return;
+  assert.match(rc.izin.judul, /Bank Sampah/);
+  assert.equal(r.log.length, 0, 'belum ada yang dikirim sebelum disetujui');
+
+  const h = await rc.terapkan();
+  assert.equal(h.ok, true);
+  assert.equal(r.log[0].impor, ISI, 'isi berkas utuh dikirim server ke Rakit');
+  assert.equal(r.log[0].nama, 'sampah.csv');
+  assert.doesNotMatch(h.teks, /RAHASIA-BARIS-PENUH/, 'baris di luar pratinjau tidak sampai ke model');
+  assert.match(h.teks, /"proyek": 7/);
+  assert.match(h.teks, /"impor": "imp-1"/);
+  assert.deepEqual(r.log[1], { mcp: 'tools/call', params: { name: 'rakit_buat_proyek', arguments: { nama: 'Bank Sampah' } } });
+});
+
+test('pesan_dashboard: impor ditolak atau mode salah tidak membuat proyek', async (t) => {
+  const folder = kotak(t);
+  for (const o of [{ mode: 'dummy', imporGagal: true }, { mode: 'asli', imporGagal: false }]) {
+    const r = await rakitPalsu(t, o);
+    const { alat, izin } = siapkan(t, r, folder);
+    const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' });
+    assert.equal(rc.ok, true);
+    if (!rc.ok) return;
+    const h = await rc.terapkan();
+    assert.equal(h.ok, false);
+    assert.ok(!r.log.some((l) => l.mcp), 'rakit_buat_proyek tidak dipanggil');
+    assert.equal(izin.lewat('rakit_simpan_halaman', { proyek: 7 }), false);
+  }
+});
+
+test('izin pesanan: hanya alat bangun, hanya proyek pesanan, berakhir setelah 30 menit atau 30 panggilan', () => {
+  let sekarang = 1_000_000;
+  const izin = buatIzinPesanan(() => sekarang);
+  assert.equal(izin.lewat('rakit_simpan_halaman', { proyek: 7 }), false, 'belum diberi');
+  izin.beri(7);
+  assert.equal(izin.lewat('rakit_simpan_halaman', { proyek: 7 }), true);
+  assert.equal(izin.lewat('rakit_simpan_halaman', { proyek: 8 }), false, 'proyek lain tidak tercakup');
+  assert.equal(izin.lewat('rakit_buat_proyek', { proyek: 7 }), false, 'membuat proyek lain tidak tercakup');
+  assert.equal(izin.lewat('rakit_simpan_halaman', { proyek: '7' }), false);
+  // Satu panggilan yang diperiksa dua kali (perluIzin lalu jalankan) dihitung sekali.
+  const a = { proyek: 7 };
+  assert.equal(izin.lewat('rakit_pasang_menu', a), true);
+  assert.equal(izin.lewat('rakit_pasang_menu', a), true);
+  for (let i = 0; i < 28; i++) izin.lewat('rakit_pasang_menu', { proyek: 7 });
+  assert.equal(izin.lewat('rakit_pasang_menu', { proyek: 7 }), false, 'jatah 30 panggilan habis');
+  izin.beri(9);
+  sekarang += 31 * 60 * 1000;
+  assert.equal(izin.lewat('rakit_pasang_menu', { proyek: 9 }), false, 'kedaluwarsa');
+});
+
+test('adaptor MCP Rakit: alat bangun meminta izin kecuali untuk proyek yang sudah disetujui', async (t) => {
+  const r = await rakitPalsu(t);
+  const izin = buatIzinPesanan();
+  const h = await pasangAlatMcp({ label: 'Rakit', url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy', izinLewat: izin.lewat, daftarPutih: ['rakit_cari', ...ALAT_BANGUN] });
+  assert.equal(h.ok, true);
+  if (!h.ok) return;
+  assert.ok(!h.nama.includes('rakit_buat_proyek'), 'pembuatan proyek tidak diberikan ke model');
+  assert.equal(h.alat.perluIzin('rakit_simpan_halaman', { proyek: 7 }), true);
+  izin.beri(7);
+  const arg = { proyek: 7, kode: 'ringkasan' };
+  assert.equal(h.alat.perluIzin('rakit_simpan_halaman', arg), false);
+  assert.equal((await h.alat.jalankan('rakit_simpan_halaman', arg)).ok, true);
+  assert.equal(h.alat.perluIzin('rakit_simpan_halaman', { proyek: 8 }), true);
+  assert.equal((await h.alat.jalankan('rakit_simpan_halaman', { proyek: 8 })).ok, false);
+});

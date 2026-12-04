@@ -19,6 +19,10 @@ export const ASAL_DIIZINKAN = (process.env.ATZILUTH_ASAL ?? '').split(',').map((
 // LLM (OpenRouter). Tidak ada model bawaan: model dan harganya berubah-ubah, jadi dipilih sendiri.
 export const OPENROUTER_API_KEY = (process.env.OPENROUTER_API_KEY ?? '').trim();
 export const MODEL = (process.env.ATZILUTH_MODEL ?? '').trim();
+// Batas token keluaran per panggilan model. Menyusun halaman dashboard (HTML + JS di dalam satu tool call) butuh ruang
+// beberapa ribu token; ini batas atas, bukan pemakaian. Batas waktu ikut diperpanjang untuk balasan panjang.
+export const MAKS_TOKEN = Math.min(32_000, Math.max(256, Number.parseInt(process.env.ATZILUTH_MAKS_TOKEN ?? '8192', 10) || 8192));
+export const LLM_TIMEOUT_MS = Math.min(600_000, Math.max(10_000, Number.parseInt(process.env.ATZILUTH_LLM_TIMEOUT_MS ?? '180000', 10) || 180_000));
 // Opsional: alamat dasar lain (proksi, atau server tiruan saat uji). Kosong = OpenRouter resmi.
 export const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL ?? '').trim() || undefined;
 // Folder kerja: satu-satunya tempat Atziluth boleh membaca berkas. Bawaan: ~/ruang-atziluth (dibuat bila belum ada).
