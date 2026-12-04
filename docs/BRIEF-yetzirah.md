@@ -1,0 +1,176 @@
+# Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
+
+Status: **rancangan** (2026-12-04), belum dikerjakan. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+`project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
+
+## 1. Latar
+
+F3 membuat Atziluth bisa memesan dashboard dari Excel: Atziluth (model lewat OpenRouter) sendiri yang menyusun tabel,
+halaman, dan menu lewat MCP pribadi Rakit. Hasil uji menunjukkan batasnya ada di model, bukan alurnya:
+
+- tool call berisi HTML/JS terpotong batas token (diperbaiki dengan `ATZILUTH_MAKS_TOKEN`);
+- JS halaman memakai `await` di tingkat atas dan pasti gagal di peramban, padahal model melaporkan berhasil (diperbaiki dengan
+  pemeriksaan kompilasi di Rakit);
+- jawaban "ya, buka" berubah menjadi pesanan ganda (diperbaiki dengan catatan hasil alat dan pengaman pesanan).
+
+Rakit sejak awal dirancang untuk dibangun agen pemrograman: Ruang Rakit memberi perintah `claude mcp add`, dan MCP proyek
+(`/api/rakit/mcp`) punya petunjuk, templat prompt, resep, gaya, `rakit_tanya`, dan `rakit_lapor` (aktivitas tampil di Ruang
+Rakit). Claude Code sudah terpasang di laptop (2.1.330).
+
+## 2. Tujuan
+
+Yetzirah, asisten ketiga dalam keluarga (unsur udara, pembentuk; maskot visor dan headphone, sama dengan logo Rakit), adalah
+**pekerja** yang membangun di Rakit dengan Claude Code headless:
+
+1. **Diserahi Atziluth:** setelah pesanan dashboard disetujui, Atziluth menyiapkan proyek dan data, lalu menyerahkan
+   penyusunan halaman ke Yetzirah. Hasilnya (ringkasan dan alamat halaman) kembali ke Atziluth dan ke HP.
+2. **Diajak bicara langsung:** dari pemilih asisten di PWA, mis. "Yetzirah, ganti grafik di dashboard bank sampah jadi per
+   desa" untuk proyek yang sudah ada.
+
+**Bukan tujuan (untuk sekarang):** Yetzirah menyentuh berkas, perintah shell, atau web; membangun di luar Rakit; memakai
+Agent SDK (menyusul bila `claude -p` terbukti); berjalan dengan data asli selama F4 belum ada.
+
+## 3. Keputusan yang sudah diambil
+
+| Hal | Keputusan |
+|---|---|
+| Mesin | `claude -p` (CLI headless), dijalankan server Atziluth sebagai proses anak. Agent SDK nanti. |
+| Peran | Atziluth tetap pintu percakapan dan izin; Yetzirah hanya membangun. |
+
+## 4. Rancangan
+
+### 4.1 Alur pesanan dashboard
+
+```
+HP: 📎 bank-sampah.xlsx + "buatkan dashboard"
+Atziluth (model OpenRouter)
+  └─ pesan_dashboard ──[izin HP, satu kali]──┐
+Server Atziluth (tanpa model)                │
+  ├─ unggah berkas ke Rakit (impor, pratinjau)
+  ├─ buat proyek mandiri
+  ├─ terapkan impor dengan tipe tebakan (deterministik)
+  ├─ minta token pekerja proyek itu (rkt_, terikat satu proyek)
+  └─ jalankan Yetzirah: claude -p  ── MCP proyek Rakit saja ──> tabel/halaman/gaya/menu
+                                        │ stream-json (langkah, alat, biaya)
+  ◄── hasil terstruktur {ringkasan, halaman[{nama, tujuan}], catatan} ──┘
+  └─ cabut token pekerja
+Atziluth: "Dashboard jadi: /menu/... Mau saya buka di layar?" ──> tampilkan_rakit
+```
+
+Perubahan dari F3: langkah susun halaman tidak lagi dikerjakan model Atziluth. `rakit_impor_terapkan`,
+`rakit_simpan_halaman`, dan `rakit_pasang_menu` dilepas dari daftar putih Atziluth (tetap ada di Rakit sebagai cadangan).
+
+### 4.2 Pemanggilan `claude -p`
+
+Server menjalankan `claude` tanpa shell (`spawn` dengan larik argumen), di folder kerja kosong sementara:
+
+```
+claude -p "<tugas>" \
+  --output-format stream-json --verbose \
+  --json-schema '<skema hasil>' \
+  --tools "" \
+  --strict-mcp-config --mcp-config <berkas sementara: hanya server "rakit"> \
+  --allowedTools "mcp__rakit__rakit_skema mcp__rakit__rakit_simpan_halaman mcp__rakit__rakit_pasang_menu ..." \
+  --permission-mode dontAsk \
+  --append-system-prompt "<persona Yetzirah>" \
+  --model <YETZIRAH_MODEL> --max-budget-usd <YETZIRAH_ANGGARAN_USD> \
+  --no-session-persistence --setting-sources ""
+```
+
+| Opsi | Alasan |
+|---|---|
+| `--tools ""` | Tanpa alat bawaan: tidak ada Bash, baca/tulis berkas, atau web. Yetzirah hanya punya alat Rakit. |
+| `--strict-mcp-config` + satu server | MCP lain milik pengguna (Notion, Drive, dsb.) tidak ikut termuat. |
+| `--allowedTools` + `dontAsk` | Alat Rakit yang didaftar disetujui otomatis; semua yang lain ditolak tanpa bertanya (tidak ada yang bisa menjawab prompt di mode headless). Izin pengguna sudah diberikan di HP. |
+| `--setting-sources ""` | Tidak memuat `CLAUDE.md`, hook, atau pengaturan pengguna/proyek, supaya perilaku dapat diulang. Diuji dulu di Y0; bila belum cukup, `--bare`. |
+| `--no-session-persistence` | Tidak menyimpan sesi ke disk (data dummy sekalipun). |
+| `--json-schema` | Hasil akhir terstruktur, jadi Atziluth tidak perlu menebak alamat halaman dari teks. |
+| `--max-budget-usd` | Batas biaya per pekerjaan; melewati batas = pekerjaan berhenti dan dilaporkan. |
+| `--output-format stream-json --verbose` | Setiap pesan dan pemanggilan alat dialirkan per baris JSON untuk progres di HP. |
+
+Alat Rakit yang dibuka untuk Yetzirah (MCP proyek): `rakit_skema`, `rakit_simpan_tabel` (menambah kolom/tabel turunan),
+`rakit_simpan_halaman`, `rakit_pasang_menu`, `rakit_simpan_gaya`, `rakit_lapor`, dan prompt templat. Tidak dibuka:
+`rakit_mulai_dari_permintaan` (proyek sudah disiapkan server), `rakit_tambah_pengguna`, `rakit_tanya`/`rakit_tunggu_jawaban`
+(jawaban di UI Rakit belum dijembatani ke HP; lihat Y4). `rakit_data` (baca baris) lihat §6.
+
+Skema hasil (`--json-schema`):
+
+```json
+{ "type": "object", "required": ["ringkasan", "halaman"],
+  "properties": {
+    "ringkasan": { "type": "string" },
+    "halaman": { "type": "array", "items": { "type": "object", "required": ["nama", "tujuan"],
+      "properties": { "nama": { "type": "string" }, "tujuan": { "type": "string" } } } },
+    "catatan": { "type": "string" } } }
+```
+
+### 4.3 Proses dan peristiwa
+
+- **Runner** `server/src/yetzirah.js`: `jalankanYetzirah({ tugas, proyek, token, sinyal, padaLangkah })`. Mengurai
+  stream-json per baris: `system/init` (model, alat yang termuat; diperiksa bahwa hanya alat Rakit yang ada), pesan
+  `assistant` berisi `tool_use` (menjadi langkah), `tool_result` (ok/galat), dan `result` (subtype, `structured_output` atau
+  `result`, `total_cost_usd`, jumlah giliran).
+- **Peristiwa Atziluth:** tidak ada jenis baru. Saat diserahi Atziluth, langkah Yetzirah tampil sebagai `langkah.mulai` dan
+  `alat.panggil`/`alat.hasil` di tugas Atziluth dengan judul generik ("Yetzirah: menyusun halaman", "Yetzirah: memasang menu").
+  Saat diajak bicara langsung, tugasnya ber-`asisten: 'yet'` seperti Beriah dan Assiah.
+- **Berhenti:** tombol henti di HP membatalkan sinyal; runner mematikan pohon proses (`taskkill /T /F` di Windows). Batas
+  waktu per pekerjaan (bawaan 15 menit). Tetap satu tugas global.
+- **Biaya dan galat:** `result.subtype` selain sukses (batas anggaran, batas giliran, galat eksekusi) menjadi galat tugas
+  yang jelas; biaya dicatat di log server, tidak dikirim ke layar lihat.
+
+### 4.4 Rakit: token pekerja
+
+- `POST /api/rakit/saya/proyek/{id}/pekerja` (token pribadi, proyek di zona pengguna): menerbitkan token proyek `rkt_`
+  (`terbitkanTokenPortal`, label "Yetzirah") untuk satu proyek. `DELETE` mencabutnya. Token pekerja yang lebih tua dari
+  satu jam dicabut otomatis saat ada penerbitan baru (`rakit_token` belum punya masa berlaku).
+- Rute MCP proyek (`/api/rakit/mcp`) ikut mengirim `X-Mode-Data`, supaya runner memeriksa mode data sebelum bekerja.
+- Token hanya ditulis ke berkas konfigurasi MCP sementara di folder privat (dihapus setelah selesai), bukan ke argumen
+  baris perintah yang terlihat di daftar proses.
+
+### 4.5 Yetzirah diajak bicara langsung (Y3)
+
+- Asisten `yet` di pemilih PWA (maskot sudah ada). Perintah ke Yetzirah selalu lewat izin: "Yetzirah akan mengubah proyek
+  X?" Proyek ditentukan dari teks atau dari dashboard terakhir di percakapan; bila tidak jelas, Yetzirah bertanya balik lewat
+  jawaban biasa, bukan menebak.
+- Tiap perintah adalah satu `claude -p` baru dengan ringkasan percakapan singkat sebagai konteks (tanpa `--resume`, karena
+  sesi tidak disimpan). Bila nanti perlu ingatan antar-perintah, pertimbangkan `--session-id` dengan sesi yang disimpan.
+
+## 5. Keamanan
+
+- Yetzirah hanya punya alat MCP Rakit untuk **satu proyek** (token pekerja). Teks di data atau halaman yang berisi instruksi
+  paling jauh hanya bisa memengaruhi proyek itu.
+- Tidak ada alat bawaan, tidak ada MCP lain, tidak ada pengaturan pengguna yang termuat. `system/init` di awal stream
+  diperiksa; bila ada alat di luar daftar, proses dihentikan.
+- Izin HP tetap satu pintu: pesanan dashboard (satu izin) atau perintah langsung ke Yetzirah (satu izin per perintah).
+- Jabat tangan mode data tetap berlaku: Rakit harus menyatakan `dummy` selama Yetzirah memakai model Anthropic.
+
+## 6. Data
+
+`claude -p` mengirim data ke Anthropic, pihak ketiga, sama seperti OpenRouter. Selama F4 belum ada:
+
+- Yetzirah hanya bekerja di Rakit dummy (jabat tangan mode data).
+- Yang dilihat model: skema, statistik, dan pratinjau. `rakit_data` (membaca baris) **tidak** dibuka; halaman membaca data
+  saat dibuka lewat SDK, seperti di F3.
+- Saat F4 dibangun, Yetzirah mengikuti label yang sama: proyek berlabel di atas ambang untuk model luar tidak boleh
+  diserahkan ke Yetzirah (atau Yetzirah diarahkan ke model lokal lewat gateway, dengan kualitas yang perlu diuji ulang).
+
+## 7. Tahapan
+
+| Tahap | Isi | Selesai bila |
+|---|---|---|
+| Y0 | Uji manual: token pekerja untuk proyek 11 (skrip), `claude -p` dengan opsi §4.2 dari terminal, tugas "perbaiki dashboard bank sampah" | Halaman jadi dan JS-nya jalan dengan data (dicek di sandbox); stream-json memperlihatkan hanya alat Rakit; `--setting-sources ""` cukup atau perlu `--bare`; biaya dan waktu tercatat |
+| Y1 | Rakit: rute token pekerja (terbit/cabut, pembersihan), `X-Mode-Data` di MCP proyek | Token pekerja hanya untuk proyek di zona pengguna; dicabut setelah dipakai; uji murni |
+| Y2 | Atziluth: runner `yetzirah.js` (spawn, stream-json, henti, batas waktu, anggaran), `pesan_dashboard` menyerahkan ke Yetzirah, daftar putih Atziluth disesuaikan | Excel dari HP menjadi dashboard lewat Yetzirah; "ya, buka" membuka halamannya; tombol henti mematikan proses; uji dengan `claude` tiruan |
+| Y3 | Yetzirah sebagai asisten `yet` di PWA untuk mengubah proyek yang ada | Perintah ubah dashboard dari HP berhasil dengan satu izin |
+| Y4 | Jembatan `rakit_tanya` ke HP (pertanyaan Yetzirah tampil sebagai kartu izin/pertanyaan) | Yetzirah bisa bertanya pilihan tampilan dan memakai jawabannya |
+
+## 8. Belum diputuskan
+
+1. **Model Yetzirah** (`--model`): `opus` (paling mampu) atau `sonnet` (lebih murah dan cepat). Usulan: mulai dengan `sonnet`
+   di Y0 dan bandingkan dengan `opus` pada tugas yang sama.
+2. **Cara masuk dan biaya:** memakai login Claude Code yang ada di laptop atau `ANTHROPIC_API_KEY` khusus Yetzirah. Pemakaian
+   otomatis dari server sebaiknya dengan API key dan sesuai ketentuan langganan yang dipakai.
+3. **Anggaran per pekerjaan** (`--max-budget-usd`), usulan awal 1 USD, disesuaikan setelah Y0.
+4. **Impor:** tipe kolom ditebak deterministik oleh Rakit (usulan), atau Yetzirah boleh mengoreksi (perlu alat impor di MCP
+   proyek, yang menyentuh `lib/rakit/mcp.ts`).
+5. **Gaya:** Yetzirah memakai gaya Rakit bawaan, atau ada panduan gaya kabupaten yang dibaca dari proyek atau berkas.
