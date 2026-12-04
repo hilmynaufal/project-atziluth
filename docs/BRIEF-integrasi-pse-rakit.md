@@ -368,7 +368,11 @@ kompilasinya sebelum disimpan.
 3. Percobaan ketiga: model menulis JS yang sah sejak awal. JS halaman dijalankan di sandbox Node dengan 193 baris dari DB:
    KPI cocok dengan DB (6.881,7 kg; Rp 20.323.490; 5.327 nasabah; 193 transaksi), tiga grafik terisi, tanpa galat.
 4. Bila tugas gagal di tengah, riwayat percakapan tidak memuat apa yang sudah dikerjakan (hanya pesan yang disimpan), sehingga
-   model di giliran berikutnya bisa mengulang dari awal. Belum diperbaiki.
+   model di giliran berikutnya bisa mengulang dari awal. **Diperbaiki 2026-12-04**: pesan pengguna yang tugasnya tidak
+   berbalas (gagal, dihentikan, terputus) diikuti catatan sistem berisi status akhir dan langkah alat yang sudah jalan (hasil
+   lengkap dari memori proses; setelah restart dari peristiwa tersimpan, nama alat dan ringkasan saja). Diuji dengan model
+   asli: tugas sengaja digagalkan setelah impor, lalu "lanjutkan" (juga setelah server dimulai ulang) meneruskan di proyek
+   yang sama tanpa impor ulang. Izin pesanan disimpan di memori, jadi setelah restart setiap langkah tulis meminta izin lagi.
 
 Belum dicoba dari HP. Proyek uji 7 (tanpa halaman) dan 8 (halaman dengan JS tidak sah) masih ada di Rakit dummy; proyek 9
 adalah dashboard yang benar. `node scripts/rakit-dummy.mjs ulang` membersihkan semuanya.

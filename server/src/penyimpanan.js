@@ -60,6 +60,19 @@ export class Penyimpanan {
     return this.pilihPesan.all(asisten, n).map(baris).reverse();
   }
 
+  /**
+   * Peristiwa alat dan akhir tugas untuk beberapa tugas (urut seq), untuk menyusun catatan tugas yang tidak selesai.
+   * @param {string[]} ids @returns {Peristiwa[]}
+   */
+  peristiwaTugas(ids) {
+    if (!ids.length) return [];
+    const tanda = ids.map(() => '?').join(', ');
+    return this.db
+      .prepare(`SELECT * FROM peristiwa WHERE tugas IN (${tanda}) AND jenis IN ('alat.panggil', 'alat.hasil', 'tugas.gagal', 'tugas.dihentikan', 'tugas.selesai') ORDER BY seq`)
+      .all(...ids)
+      .map(baris);
+  }
+
   /** Menghapus pesan obrolan (pengguna dan asisten) milik satu asisten. Peristiwa tugas dan izin tidak disentuh. @param {string} asisten @returns {number} jumlah baris dihapus */
   hapusPesan(asisten) {
     const r = this.db.prepare("DELETE FROM peristiwa WHERE asisten = ? AND jenis IN ('pesan.pengguna', 'pesan.asisten')").run(asisten);
