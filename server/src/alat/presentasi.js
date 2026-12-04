@@ -138,6 +138,6 @@ export function gabungAlat(dasar, tambahan) {
     perluIzin: (nama, argumen) => milik(nama).perluIzin(nama, argumen),
     rencana: (nama, argumen) => milik(nama).rencana(nama, argumen),
     ringkasPanggilan: (nama, argumen) => milik(nama).ringkasPanggilan(nama, argumen),
-    jalankan: (nama, argumen, sinyal) => milik(nama).jalankan(nama, argumen, sinyal),
+    jalankan: (nama, argumen, sinyal, kabar) => milik(nama).jalankan(nama, argumen, sinyal, kabar),
   };
 }

@@ -9,8 +9,8 @@ import { GalatLlm } from './llm.js';
 /** @typedef {import('./llm.js').KlienLlm} KlienLlm */
 /** @typedef {import('./llm.js').PesanLlm} PesanLlm */
 /** @typedef {{ ok: boolean, teks: string, ringkas: string, tangkapan?: { id: string, judul: string }, gambar?: string }} HasilAlat */
-/** @typedef {{ ok: false, hasil: HasilAlat } | { ok: true, izin: { risiko: 'rendah' | 'sedang' | 'tinggi', judul: string, rinci: string, pratinjau: string }, terapkan: (sinyal?: AbortSignal) => HasilAlat | Promise<HasilAlat> }} RencanaAlat */
-/** @typedef {{ definisi: object[], perluIzin: (nama: string, argumen?: unknown) => boolean, rencana: (nama: string, argumen: unknown) => RencanaAlat, ringkasPanggilan: (nama: string, argumen: unknown) => string, jalankan: (nama: string, argumen: unknown, sinyal?: AbortSignal) => HasilAlat | Promise<HasilAlat> }} AlatAgen */
+/** @typedef {{ ok: false, hasil: HasilAlat } | { ok: true, izin: { risiko: 'rendah' | 'sedang' | 'tinggi', judul: string, rinci: string, pratinjau: string }, terapkan: (sinyal?: AbortSignal, kabar?: (judul: string) => void) => HasilAlat | Promise<HasilAlat> }} RencanaAlat */
+/** @typedef {{ definisi: object[], perluIzin: (nama: string, argumen?: unknown) => boolean, rencana: (nama: string, argumen: unknown) => RencanaAlat, ringkasPanggilan: (nama: string, argumen: unknown) => string, jalankan: (nama: string, argumen: unknown, sinyal?: AbortSignal, kabar?: (judul: string) => void) => HasilAlat | Promise<HasilAlat> }} AlatAgen */
 /** @typedef {{ id: string, kendali: AbortController, selesai?: Promise<void> }} TugasJalan */
 
 const MAKS_PANGGILAN_PER_PUTARAN = 4;
@@ -218,6 +218,8 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
       /** @type {PesanLlm[]} */
       let pesan = susunRiwayat(id);
       let idx = 0;      // langkah 0 ("Menyusun jawaban") sudah dicatat oleh mulai()
+      /** Alat yang bekerja lama (mis. Yetzirah) melaporkan langkahnya sendiri; judulnya generik dan dipotong. @param {string} judul */
+      const kabar = (judul) => { idx++; catatBila('langkah.mulai', { idx, judul: String(judul).slice(0, 80), fase: 'membaca' }); };
       let nomorPanggil = 0;
 
       for (let putaran = 0; ; putaran++) {
@@ -260,12 +262,12 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
               catatBila('langkah.mulai', { idx, judul: 'Menunggu persetujuan', fase: 'menunggu' });
               const k = await mintaIzin(id, sinyal, r.izin);
               if (sinyal.aborted || k === 'dibatalkan') return;
-              if (k === 'ya') h = await r.terapkan(sinyal);
+              if (k === 'ya') h = await r.terapkan(sinyal, kabar);
               else h = k === 'tidak'
                 ? { ok: false, teks: 'Pengguna menolak izin. Jangan ulangi permintaan yang sama.', ringkas: 'Ditolak' }
                 : { ok: false, teks: 'Izin kedaluwarsa tanpa jawaban. Jangan ulangi kecuali pengguna meminta lagi.', ringkas: 'Kedaluwarsa' };
             }
-          } else h = await perkakas.jalankan(p.nama, argumen, sinyal);
+          } else h = await perkakas.jalankan(p.nama, argumen, sinyal, kabar);
           if (sinyal.aborted) return;
           catatBila('alat.hasil', { panggilId, ok: h.ok, ringkas: h.ringkas });
           catatJejak(id, { alat: p.nama, argumen: sah ? p.argumenMentah.slice(0, POTONG_ARGUMEN) : '', ok: h.ok, hasil: String(h.teks ?? '').replace(/\s+/g, ' ').slice(0, POTONG_HASIL) });

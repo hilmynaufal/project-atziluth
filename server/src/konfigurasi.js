@@ -63,3 +63,10 @@ export const MODE_DATA = /^asli$/i.test((process.env.ATZILUTH_DATA ?? '').trim()
 export const RAKIT_URL = (process.env.RAKIT_URL ?? '').trim().replace(/\/+$/, '');
 export const RAKIT_TOKEN = (process.env.RAKIT_TOKEN ?? '').trim();
 export const RAKIT_ALAT = (process.env.ATZILUTH_RAKIT_ALAT ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+// Yetzirah (docs/BRIEF-yetzirah.md): pekerja pembentuk dengan Claude Code headless. YETZIRAH=mati mematikannya;
+// YETZIRAH_CLAUDE = jalur claude.exe (kosong = dicari otomatis), YETZIRAH_MODEL (bawaan sonnet), YETZIRAH_ANGGARAN_USD
+// (bawaan 1) per pekerjaan, YETZIRAH_BATAS_MENIT (bawaan 15).
+export const YETZIRAH_AKTIF = !/^(mati|tidak|0|false|off)$/i.test((process.env.YETZIRAH ?? '').trim());
+export const YETZIRAH_MODEL = (process.env.YETZIRAH_MODEL ?? '').trim() || 'sonnet';
+export const YETZIRAH_ANGGARAN_USD = Math.min(20, Math.max(0.1, Number.parseFloat(process.env.YETZIRAH_ANGGARAN_USD ?? '1') || 1));
+export const YETZIRAH_BATAS_MENIT = Math.min(60, Math.max(1, Number.parseInt(process.env.YETZIRAH_BATAS_MENIT ?? '15', 10) || 15));

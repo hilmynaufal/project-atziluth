@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **Y0 selesai (2026-12-04)**; Y1 sampai Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **Y0 dan Y2 selesai, Y1 sebagian (2026-12-04)**; sisa Y1, Y3, Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -207,3 +207,39 @@ Catatan Yetzirah jujur: ia menyebut belum bisa melihat tampilan dan menandai KPI
 3. Pemeriksaan kompilasi JS hanya ada di MCP pribadi; MCP proyek tidak. Y1: pasang juga di `rakit_simpan_halaman` proyek
    (menyentuh `lib/rakit/mcp.ts` atau `lib/rakit/layanan.ts`, menunggu commit pengguna).
 4. Sandbox pemeriksa halaman perlu `getComputedStyle` dan `Chart.defaults` tiruan karena halaman Yetzirah membaca gaya.
+
+### Y1 sebagian (2026-12-04)
+
+**peminjaman-alat** (cabang `feat/atziluth-f2`, commit 9e68f97): rute token pekerja
+`POST/DELETE /api/rakit/saya/proyek/{id}/pekerja` (token proyek `rkt_` berlabel "Yetzirah (pekerja)", hanya proyek di
+zona pemilik token pribadi; token pekerja lebih tua dari satu jam dicabut saat penerbitan baru) dan `X-Mode-Data` di MCP
+proyek. Diuji langsung: terbit, dipakai, ditolak untuk proyek di luar zona, mati setelah dicabut.
+
+**Belum:** `rakit_impor_terapkan`/`rakit_ringkasan_tabel` dan pemeriksaan kompilasi JS di MCP proyek (menyentuh
+`lib/rakit/mcp.ts`, menunggu pengguna meng-commit perubahannya). Sampai itu ada, impor diterapkan server dengan tipe
+tebakan (koreksi tipe oleh Yetzirah belum bisa) dan statistik diberikan di tugas.
+
+### Y2 (2026-12-04)
+
+**project-atziluth:**
+- `server/src/yetzirah.js`: runner `claude -p` dengan opsi §4.2 plus `--disallowedTools` untuk alat proyek yang tidak
+  dipakai (temuan Y0). `claude.exe` dijalankan langsung tanpa shell (dicari di balik shim npm; `YETZIRAH_CLAUDE` untuk
+  jalur lain). Token pekerja hanya di `mcp.json` privat di folder sementara yang dihapus sesudahnya. `system/init`
+  diperiksa: selain `StructuredOutput` dan `mcp__rakit__*`, atau MCP Rakit tidak tersambung, proses dihentikan. Batas
+  waktu, tombol henti (`taskkill /T /F`), anggaran, dan hasil terstruktur (`tujuan` wajib jalur; yang bukan jalur dibuang).
+- Alat dapat melaporkan langkahnya sendiri (`kabar`, menjadi `langkah.mulai` di tugas Atziluth): HP melihat "Mengunggah
+  berkas", "Memuat data", "Yetzirah menyusun halaman", dst. Tanpa jenis peristiwa baru.
+- `pesan_dashboard` dengan Yetzirah: unggah, proyek, impor (tipe tebakan), statistik, token pekerja, Yetzirah, cabut token
+  (selalu, juga saat gagal). Argumen baru `permintaan` (apa yang ditonjolkan pengguna). Tanpa `claude.exe` kembali ke
+  perilaku F3. Biaya, durasi, dan giliran dicatat di log server.
+- Konfigurasi: `YETZIRAH`, `YETZIRAH_CLAUDE`, `YETZIRAH_MODEL` (sonnet), `YETZIRAH_ANGGARAN_USD` (1),
+  `YETZIRAH_BATAS_MENIT` (15). Daftar putih model Atziluth tinggal `rakit_cari,rakit_skema,rakit_ringkasan_tabel`.
+- Uji: `server/uji/yetzirah.test.mjs` (5, dengan `claude-tiruan.mjs`) dan satu uji jalur Yetzirah di
+  `alat-pesan-dashboard.test.mjs`; suite penuh 345 lulus.
+
+**Diverifikasi** dengan model Atziluth asli dan Claude Code asli (instans uji terpisah): "Buatkan dashboard dari Excel ini,
+tonjolkan perbandingan antar desa" + lampiran menghasilkan proyek 16 dalam ±1,5 menit; HP melihat langkah Yetzirah satu per
+satu; balasan menyebut alamat halaman; "Ya, buka" langsung memanggil `tampilkan_rakit` dengan alamat itu (instans uji tanpa
+layar). Halaman dijalankan di sandbox dengan 193 baris: KPI cocok dengan DB, desa teratas Cinunuk 1.144,5 kg, empat grafik per
+desa dan tren, tabel desa dengan Rp/kg, tanpa galat; aktivitas tercatat di Ruang Rakit; token pekerja tidak ada yang aktif.
+Model Atziluth (gratis) sempat menyebut "tab Rakit di HP" yang tidak ada; bukan dari Yetzirah.

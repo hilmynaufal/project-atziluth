@@ -157,3 +157,66 @@ test('pesan_dashboard: berkas yang sama tidak dipesan ulang dalam 30 menit, kecu
   sekarang += 31 * 60 * 1000;
   assert.equal(alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' }).ok, true, 'setelah 30 menit boleh lagi');
 });
+
+/** Rakit tiruan untuk jalur Yetzirah: impor, MCP pribadi (buat_proyek, impor_terapkan, ringkasan_tabel), token pekerja. */
+async function rakitYetzirah(t) {
+  const log = [];
+  const server = createServer((req, res) => {
+    const potong = [];
+    req.on('data', (c) => potong.push(c));
+    req.on('end', () => {
+      const h = { 'Content-Type': 'application/json', 'X-Mode-Data': 'dummy' };
+      const kirim = (o) => { res.writeHead(200, h); res.end(JSON.stringify(o)); };
+      if (req.url === '/api/rakit/saya/impor') return kirim({ data: { impor: 'imp-1', berkas: 'sampah.csv', jumlahBaris: 2, kolom: [], contohBaris: [] } });
+      if (req.url?.startsWith('/api/rakit/saya/proyek/7/pekerja')) { log.push(`${req.method} pekerja ${req.url.split('?')[1] ?? ''}`); return kirim(req.method === 'POST' ? { data: { id: 55, token: 'rkt_PEKERJA', mcp: 'http://rakit/api/rakit/mcp' } } : { data: { dicabut: 1 } }); }
+      const rpc = JSON.parse(Buffer.concat(potong).toString());
+      log.push(`mcp ${rpc.params?.name ?? rpc.method}`);
+      const teks = { rakit_buat_proyek: { proyek: 7, nama: 'Bank Sampah' }, rakit_impor_terapkan: { dimuat: 193, kolom: [{ kode: 'berat_kg', tipe: 'angka' }] }, rakit_ringkasan_tabel: { kolom: [{ kode: 'berat_kg', total: 6881.7 }] } }[rpc.params?.name] ?? {};
+      kirim({ jsonrpc: '2.0', id: rpc.id, result: { content: [{ type: 'text', text: JSON.stringify(teks) }] } });
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
+  t.after(() => new Promise((r) => server.close(() => r(undefined))));
+  return { url: `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`, log };
+}
+
+test('pesan_dashboard + Yetzirah: server memuat data, token pekerja hanya untuk Yetzirah dan selalu dicabut', async (t) => {
+  for (const berhasil of [true, false]) {
+    const r = await rakitYetzirah(t);
+    const panggilan = [];
+    const yetzirah = {
+      tersedia: true,
+      model: 'sonnet',
+      async jalankan(/** @type {any} */ p) {
+        panggilan.push(p);
+        p.padaLangkah('Yetzirah menyusun halaman');
+        return berhasil
+          ? { ok: true, hasil: { ringkasan: 'Dashboard jadi.', halaman: [{ nama: 'Ringkasan', tujuan: '/menu/bank-ringkasan' }], catatan: null }, biayaUsd: 0.1, durasiMs: 1, giliran: 3 }
+          : { ok: false, galat: 'Yetzirah berhenti: melewati anggaran biaya.' };
+      },
+    };
+    const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+    const alat = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: kotak(t), klien, izin: buatIzinPesanan(), modeWajib: 'dummy', yetzirah: /** @type {any} */ (yetzirah) });
+    const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', permintaan: 'tonjolkan per desa' });
+    assert.equal(rc.ok, true);
+    if (!rc.ok) return;
+    assert.match(rc.izin.rinci, /Yetzirah \(Claude Code, model sonnet\)/);
+    const kabar = [];
+    const h = await rc.terapkan(undefined, (j) => kabar.push(j));
+
+    assert.deepEqual(r.log, ['mcp rakit_buat_proyek', 'mcp rakit_impor_terapkan', 'mcp rakit_ringkasan_tabel', 'POST pekerja ', 'DELETE pekerja token=55']);
+    assert.deepEqual(kabar, ['Mengunggah berkas ke Rakit', 'Memuat data ke Rakit', 'Menyerahkan ke Yetzirah', 'Yetzirah menyusun halaman']);
+    assert.deepEqual(panggilan[0].mcp, { url: 'http://rakit/api/rakit/mcp', token: 'rkt_PEKERJA' });
+    assert.match(panggilan[0].tugas, /tonjolkan per desa/);
+    assert.match(panggilan[0].tugas, /6881\.7/);
+    assert.doesNotMatch(h.teks, /rkt_PEKERJA/, 'token pekerja tidak pernah sampai ke model');
+    if (berhasil) {
+      assert.equal(h.ok, true);
+      assert.match(h.teks, /\/menu\/bank-ringkasan/);
+      assert.match(h.teks, /tampilkan_rakit/);
+    } else {
+      assert.equal(h.ok, false);
+      assert.match(h.teks, /melewati anggaran/);
+    }
+  }
+});

@@ -12,6 +12,6 @@ export function gabungAlat(...daftar) {
     perluIzin: (nama, argumen) => pemilik.get(nama)?.perluIzin(nama, argumen) ?? false,
     rencana: (nama, argumen) => pemilik.get(nama)?.rencana(nama, argumen) ?? { ok: false, hasil: tak },
     ringkasPanggilan: (nama, argumen) => pemilik.get(nama)?.ringkasPanggilan(nama, argumen) ?? `Memanggil ${String(nama).slice(0, 40)}`,
-    jalankan: (nama, argumen, sinyal) => pemilik.get(nama)?.jalankan(nama, argumen, sinyal) ?? tak,
+    jalankan: (nama, argumen, sinyal, kabar) => pemilik.get(nama)?.jalankan(nama, argumen, sinyal, kabar) ?? tak,
   };
 }

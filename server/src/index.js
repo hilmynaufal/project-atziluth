@@ -10,12 +10,13 @@ import { buatAssiah } from './assiah.js';
 import { bersihkanTangkapan } from './alat/browser.js';
 import { buatKlienMcp, pasangAlatMcp } from './alat/mcp.js';
 import { buatAlatPesanDashboard, buatIzinPesanan } from './alat/pesan-dashboard.js';
+import { buatYetzirah, cariClaude } from './yetzirah.js';
 import { buatAlatDokumenPse } from './alat/dokumen-pse.js';
 import { buatAlatTampilkanRakit } from './alat/rakit-layar.js';
 import { normalkanAsal } from './presentasi.js';
 import { gabungAlat } from './alat/gabung.js';
 import { CATATAN_ALAT } from './agen.js';
-import { ASAL_DIIZINKAN, BERKAS_DB, BERKAS_PERSONA_ASSIAH, BERKAS_PERSONA_BERIAH, BOLEH_TULIS, BROWSER_JALUR, BROWSER_TAMPAK, FOLDER_TANGKAPAN, VISION, BRAVE_API_KEY, PUSH_KONTAK, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA, PSE_URL, PSE_TOKEN, PSE_ALAT, MODE_DATA, RAKIT_URL, RAKIT_TOKEN, RAKIT_ALAT, MAKS_TOKEN, LLM_TIMEOUT_MS } from './konfigurasi.js';
+import { ASAL_DIIZINKAN, BERKAS_DB, BERKAS_PERSONA_ASSIAH, BERKAS_PERSONA_BERIAH, BOLEH_TULIS, BROWSER_JALUR, BROWSER_TAMPAK, FOLDER_TANGKAPAN, VISION, BRAVE_API_KEY, PUSH_KONTAK, BERKAS_PERSONA, DIREKTORI_APP, HOST, MODEL, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, PORT, RUANG_KERJA, PSE_URL, PSE_TOKEN, PSE_ALAT, MODE_DATA, RAKIT_URL, RAKIT_TOKEN, RAKIT_ALAT, MAKS_TOKEN, LLM_TIMEOUT_MS, YETZIRAH_AKTIF, YETZIRAH_MODEL, YETZIRAH_ANGGARAN_USD, YETZIRAH_BATAS_MENIT } from './konfigurasi.js';
 
 mkdirSync(dirname(BERKAS_DB), { recursive: true });
 
@@ -80,12 +81,16 @@ if (folderKotak) mkdirSync(folderKotak, { recursive: true });
 const alatDokumen = pse && folderKotak && pse.nama.includes('pse_dokumen_cari')
   ? buatAlatDokumenPse({ url: PSE_URL, token: PSE_TOKEN, folderKotak, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null })
   : null;
-// Pesan dashboard: berkas dari Kotak ke Rakit lewat server, butuh folder Kotak dan alat impor di daftar putih Rakit.
-const alatPesan = rakit && folderKotak && rakit.nama.includes('rakit_impor_terapkan')
-  ? buatAlatPesanDashboard({ url: RAKIT_URL, token: RAKIT_TOKEN, folderKotak, izin: izinPesanan, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, klien: buatKlienMcp({ url: `${RAKIT_URL}/api/rakit/saya/mcp`, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, batasMs: 30_000 }) })
+// Yetzirah: pekerja Claude Code headless untuk menyusun dashboard (hanya bila Rakit tersambung dan claude.exe ada).
+const jalurClaude = YETZIRAH_AKTIF && rakit ? cariClaude() : null;
+const yetzirah = jalurClaude ? buatYetzirah({ perintah: [jalurClaude], model: YETZIRAH_MODEL, anggaranUsd: YETZIRAH_ANGGARAN_USD, batasMs: YETZIRAH_BATAS_MENIT * 60_000 }) : null;
+// Pesan dashboard: berkas dari Kotak ke Rakit lewat server. Dengan Yetzirah tidak perlu alat bangun di daftar putih Atziluth.
+const alatPesan = rakit && folderKotak && (yetzirah || rakit.nama.includes('rakit_impor_terapkan'))
+  ? buatAlatPesanDashboard({ yetzirah, url: RAKIT_URL, token: RAKIT_TOKEN, folderKotak, izin: izinPesanan, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, klien: buatKlienMcp({ url: `${RAKIT_URL}/api/rakit/saya/mcp`, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, batasMs: 30_000 }) })
   : null;
 const alatAtz = [alat, pse?.alat ?? null, alatDokumen, rakit?.alat ?? null, alatPesan].filter((a) => a !== null).reduce((/** @type {import('./agen.js').AlatAgen | null} */ g, a) => (g ? gabungAlat(g, a) : a), null);
-const catatanAtz = (alat ? CATATAN_ALAT : '') + (pse ? CATATAN_PSE : '') + (rakit ? CATATAN_RAKIT : '');
+const CATATAN_YETZIRAH = '\n\nPenyusunan dashboard dikerjakan Yetzirah (asisten pembentuk): setelah pesan_dashboard disetujui, hasilnya sudah berupa dashboard jadi beserta alamat halamannya. Kamu tidak perlu dan jangan memanggil alat bangun Rakit sendiri; sampaikan hasil Yetzirah dan tawarkan tampilkan_rakit. Isi argumen permintaan pada pesan_dashboard dengan apa yang ingin ditonjolkan pengguna.';
+const catatanAtz = (alat ? CATATAN_ALAT : '') + (pse ? CATATAN_PSE : '') + (rakit ? CATATAN_RAKIT : '') + (yetzirah && alatPesan ? CATATAN_YETZIRAH : '');
 // Rakit: satu-satunya asal lokal yang boleh dipresentasikan, dan alat tampilkan_rakit (butuh kendali presentasi dari aplikasi).
 const asalInternalPresentasi = rakit ? normalkanAsal([RAKIT_URL]) : [];
 const alatPresentasiAtz = rakit ? buatAlatTampilkanRakit({ url: RAKIT_URL, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null }) : null;
@@ -98,6 +103,7 @@ if (adaApp && !ASAL_DIIZINKAN.length) console.log('Untuk akses dari HP, isi ATZI
 console.log(alat ? `Alat berkas aktif (${BOLEH_TULIS ? 'baca; tulis dengan persetujuan dari HP' : 'hanya baca'}). Folder kerja: ${alat.akar}` : 'Alat berkas mati (ATZILUTH_RUANG kosong): Atziluth hanya bercakap.');
 console.log(pse ? `PSE tersambung (${PSE_URL}, mode data ${pse.mode ?? 'tidak dinyatakan'}). Alat: ${pse.nama.join(', ') || '(tidak ada)'}` : PSE_URL ? 'PSE tidak tersambung (lihat galat di atas).' : 'Integrasi PSE mati (PSE_URL/PSE_TOKEN kosong).');
 console.log(rakit ? `Rakit tersambung (${RAKIT_URL}, mode data ${rakit.mode ?? 'tidak dinyatakan'}). Alat: ${rakit.nama.join(', ') || '(tidak ada)'}, tampilkan_rakit${alatPesan ? ', pesan_dashboard' : ''}` : RAKIT_URL ? 'Rakit tidak tersambung (lihat galat di atas).' : 'Integrasi Rakit mati (RAKIT_URL/RAKIT_TOKEN kosong).');
+console.log(yetzirah ? `Yetzirah (pembentuk) aktif: Claude Code ${jalurClaude}, model ${YETZIRAH_MODEL}, anggaran ${YETZIRAH_ANGGARAN_USD} USD, batas ${YETZIRAH_BATAS_MENIT} menit per pekerjaan.` : rakit ? 'Yetzirah mati (YETZIRAH=mati atau claude.exe tidak ditemukan): dashboard disusun model Atziluth.' : 'Yetzirah mati (Rakit tidak tersambung).');
 console.log(`Beriah (peneliti) aktif. ${beriah.adaPencarian ? 'Pencarian: Brave Search.' : 'Pencarian web mati (BRAVE_API_KEY kosong): hanya bisa membaca alamat yang diberikan.'}${beriah.akarRiset ? ` Folder riset: ${beriah.akarRiset}` : ''}`);
 console.log(assiah ? `Assiah (pelaksana) aktif. Browser terisolasi: ${assiah.jalurBrowser}${BROWSER_TAMPAK ? ' (jendela tampak)' : ' (tanpa tampilan)'}. Screenshot ${VISION ? 'ikut dikirim ke model (ATZILUTH_VISION=ya)' : 'hanya tampil di HP; model membaca teks halaman'}.` : 'Assiah mati: Edge/Chrome tidak ditemukan. Isi ATZILUTH_BROWSER dengan jalur browser.');
 console.log(llm ? `LLM: OpenRouter · model ${MODEL}` : `LLM belum aktif (kurang: ${kurang.join(', ')}). Salin .env.example menjadi .env lalu isi. Perintah ke agen akan ditolak sampai itu beres.`);
