@@ -1,6 +1,6 @@
 # Brief: Yetzirah, pembentuk dengan Claude Code headless (`claude -p`)
 
-Status: **rancangan, keputusan awal diambil** (2026-12-04), belum dikerjakan. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
+Status: **Y0 selesai (2026-12-04)**; Y1 sampai Y4 rencana. Catatan pelaksanaan di §9. Lanjutan dari `BRIEF-integrasi-pse-rakit.md` (F3). Menyentuh
 `project-atziluth` (pusat) dan `peminjaman-alat` (Rakit).
 
 ## 1. Latar
@@ -179,3 +179,31 @@ Kelima pertanyaan awal sudah dijawab (§3). Tersisa:
 1. **Ketentuan pemakaian otomatis:** Yetzirah memakai login Claude Code di laptop. Pastikan pemakaian dari server (dipicu dari
    HP) sesuai ketentuan langganan yang dipakai; bila perlu, beralih ke API key cukup dengan variabel lingkungan.
 2. **Ingatan antar-perintah** untuk Y3 (sesi disimpan dengan `--session-id` atau ringkasan saja).
+
+## 9. Catatan pelaksanaan
+
+### Y0 (2026-12-04): uji manual `claude -p` pada proyek 11
+
+Token pekerja `rkt_` untuk proyek 11 diterbitkan dengan skrip sementara (nilai hanya ditulis ke berkas konfigurasi MCP di
+folder privat), lalu `claude -p` dijalankan dengan opsi §4.2 (`--model sonnet`, `--max-budget-usd 1`), tugas: halaman
+"Ringkasan Bank Sampah" baru (4 KPI, 3 grafik, tabel 8 desa teratas) tanpa menghapus halaman lama. Token dicabut sesudahnya.
+
+**Hasil:** `success` dalam 48 detik, 7 giliran, biaya 0,15 USD (model `claude-sonnet-5-5`). Alat yang dipakai:
+`rakit_skema`, `rakit_simpan_halaman` (dua kali: yang kedua memperbaiki `saranGaya` dari Rakit sendiri, mis. warna hex
+diganti kit `rk-*`), `rakit_pasang_menu`, lalu hasil terstruktur. JS halaman dijalankan di sandbox dengan 193 baris
+asli: KPI cocok dengan DB (6.881,7 kg; Rp 20.323.490; 5.327; 193), tiga grafik terisi (5 jenis, 5 kecamatan, 4 bulan), tabel
+desa sama dengan peringkat SQL (Cinunuk 1.144,5 kg teratas), tanpa galat. Langkahnya tercatat di aktivitas Ruang Rakit.
+Catatan Yetzirah jujur: ia menyebut belum bisa melihat tampilan dan menandai KPI nasabah yang mungkin terhitung berulang.
+
+**Penguncian terbukti:** `system/init` memuat alat bawaan hanya `StructuredOutput` (`--tools ""` bekerja), MCP hanya
+`rakit` (`--strict-mcp-config`), `permissionMode: dontAsk`; `--setting-sources ""` diterima tanpa galat.
+
+**Temuan untuk Y1/Y2:**
+1. `--allowedTools` tidak menyembunyikan alat MCP lain; alat di luar daftar tetap terlihat model dan ditolak `dontAsk`.
+   Yetzirah sempat mencoba `rakit_mulai_dari_permintaan` (ditolak) karena petunjuk MCP proyek menyuruh memanggilnya dulu
+   untuk membaca gaya. Y2: sembunyikan alat lain dengan `--disallowedTools` dan berikan gaya proyek lewat `rakit_skema`
+   atau tugas (Y1, di Rakit).
+2. Field `tujuan` di hasil terstruktur diisi deskripsi, bukan jalur. Y2: beri `description` dan `pattern: "^/"` pada skema.
+3. Pemeriksaan kompilasi JS hanya ada di MCP pribadi; MCP proyek tidak. Y1: pasang juga di `rakit_simpan_halaman` proyek
+   (menyentuh `lib/rakit/mcp.ts` atau `lib/rakit/layanan.ts`, menunggu commit pengguna).
+4. Sandbox pemeriksa halaman perlu `getComputedStyle` dan `Chart.defaults` tiruan karena halaman Yetzirah membaca gaya.
