@@ -154,6 +154,15 @@ button.bahaya.lebar { width: 100%; margin-top: 4px; }
 .kartu.tinjau { margin-top: 10px; } .kartu.tinjau b { word-break: break-all; }
 .papan { margin: 10px 0 0; height: 180px; border-radius: 14px; background: var(--kartu, #1e2430); border: 1px dashed var(--mut, #667); display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 12px; color: var(--mut, #99a); touch-action: none; user-select: none; -webkit-user-select: none; }
 .btn.mik { background: var(--kartu); color: var(--tx, inherit); border: 1px solid var(--gar); }
+.btn.lampir { background: var(--kartu); color: var(--tx, inherit); border: 1px solid var(--gar); }
+/* Lampiran pesan: chip di atas kolom ketik dan di dalam gelembung pengguna. */
+.lampiran-siap { list-style: none; margin: 0; padding: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-lampiran { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 4px 4px 10px; border-radius: 16px; border: 1px solid var(--gar); background: var(--kartu); font-size: 13px; }
+.chip-lampiran .potong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60vw; }
+.chip-lampiran button { min-width: 28px; min-height: 28px; border: 0; border-radius: 14px; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
+.chip-lampiran.unggah { padding-right: 10px; opacity: .8; }
+.lampiran-gl { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.lampiran-gl li { padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, .18); overflow-wrap: anywhere; }
 .btn.mik.mendengar { background: var(--gagal); color: #fff; border-color: transparent; animation: denyut 1.2s ease-in-out infinite; }
 @keyframes denyut { 50% { box-shadow: 0 0 0 8px rgba(255, 80, 80, .25); } }
 .suara-opsi { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mut, #99a); padding: 4px 16px 10px; }

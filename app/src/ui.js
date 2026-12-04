@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { buatPengenal, cariPengenal } from './suara.js';
 import { Markdown } from './markdown.js';
 import { tahapBicara, teksUcapan } from './bicara-logika.js';
+import { gabungLampiran, ikonLampiran, MAKS_LAMPIRAN, pisahLampiran } from './lampiran.js';
 import htm from 'htm';
 import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
@@ -157,7 +158,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
     </section>
     <h3 class="sub">Terakhir <button class="tautan" onClick=${() => pindah('perintah')}>buka obrolan ›</button></h3>
     ${terakhir.length ? html`<div class="daftar">${terakhir.map((m) => html`<button key=${m.seq} class="baris" onClick=${() => pindah('perintah')}>
-      <span class="kecil-tag">${m.d === 'pengguna' ? `Kamu → ${namaDari(m.a)}` : namaDari(m.a)} · ${jam(m.t)}</span><span class="potong">${m.teks}</span></button>`)}</div>`
+      <span class="kecil-tag">${m.d === 'pengguna' ? `Kamu → ${namaDari(m.a)}` : namaDari(m.a)} · ${jam(m.t)}</span><span class="potong">${ringkasPesan(m)}</span></button>`)}</div>`
       : html`<p class="redup kosong">Belum ada percakapan. Mulai dari tab Perintah.</p>`}
     <h3 class="sub">Perangkat ini</h3>
     <section class="kartu perangkat">
@@ -177,6 +178,10 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
   const [teks, setTeks] = useState('');
   const [galat, setGalat] = useState(/** @type {string | null} */ (null));
   const [kirimSibuk, setKirimSibuk] = useState(false);
+  /** Lampiran yang sudah diunggah ke Kotak untuk pesan berikutnya (nama di Kotak), dan unggahan yang sedang berjalan. */
+  const [lampiran, setLampiran] = useState(/** @type {string[]} */ ([]));
+  const [mengunggah, setMengunggah] = useState(/** @type {string | null} */ (null));
+  const pilihBerkas = useRef(/** @type {HTMLInputElement | null} */ (null));
   const bawah = useRef(/** @type {HTMLDivElement | null} */ (null));
   const bingkai = useDetak();
   const mode = modeTampil(keadaan, Date.now());
@@ -188,21 +193,32 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
   useEffect(() => { bawah.current?.scrollIntoView({ block: 'end' }); }, [pesan.length, bekerja]);
 
   /** Nilai terbaru untuk callback suara (dibuat sekali, jadi tidak boleh menangkap nilai lama). */
-  const terbaru = useRef({ aktif, bekerja, fase, kirimSibuk, otomatis: false });
+  const terbaru = useRef({ aktif, bekerja, fase, kirimSibuk, otomatis: false, lampiran: /** @type {string[]} */ ([]), mengunggah: /** @type {string | null} */ (null) });
   const [otomatis, setOtomatis] = useState(() => { try { return localStorage.getItem('atz.suaraKirim') === 'ya'; } catch { return false; } });
-  terbaru.current = { aktif, bekerja, fase, kirimSibuk, otomatis };
+  terbaru.current = { aktif, bekerja, fase, kirimSibuk, otomatis, lampiran, mengunggah };
   const [mendengar, setMendengar] = useState(false);
   const pengenal = useRef(/** @type {ReturnType<typeof buatPengenal> | null} */ (null));
   const Suara = cariPengenal();
 
   async function kirimIsi(/** @type {string} */ isi) {
     const t = terbaru.current;
-    if (!isi || t.kirimSibuk || t.bekerja || t.fase !== 'terhubung') return false;
+    if ((!isi && !t.lampiran.length) || t.mengunggah || t.kirimSibuk || t.bekerja || t.fase !== 'terhubung') return false;
     setKirimSibuk(true); setGalat(null);
-    const r = await klien.kirim(isi, t.aktif);
+    const r = await klien.kirim(gabungLampiran(isi, t.lampiran), t.aktif);
     setKirimSibuk(false);
-    if (r.ok) setTeks(''); else setGalat(r.galat);
+    if (r.ok) { setTeks(''); setLampiran([]); } else setGalat(r.galat);
     return r.ok;
+  }
+  /** Berkas dari tombol lampiran langsung diunggah ke Kotak; namanya ikut pesan berikutnya. */
+  async function lampirkan(/** @type {Event} */ e) {
+    const el = /** @type {HTMLInputElement} */ (e.target);
+    const f = el.files?.[0]; el.value = '';
+    if (!f) return;
+    if (lampiran.length >= MAKS_LAMPIRAN) { setGalat(`Maksimal ${MAKS_LAMPIRAN} lampiran per pesan.`); return; }
+    setMengunggah(f.name); setGalat(null);
+    const r = await klien.kotakUnggah(f, f);
+    setMengunggah(null);
+    if (r.ok) setLampiran((x) => (x.includes(r.nama) ? x : [...x, r.nama])); else setGalat(`Lampiran gagal: ${r.galat ?? 'tidak terkirim'}`);
   }
   async function kirim(/** @type {Event} */ e) {
     e.preventDefault();
@@ -236,7 +252,7 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
       ${pesan.length === 0 && !bekerja ? html`<p class="redup kosong">Tulis sesuatu untuk ${namaDari(aktif)}. Balasan muncul di sini.</p>` : null}
       ${pesan.map((m) => m.d === 'asisten'
         ? html`<div key=${m.seq} class="asisten-baris"><span class="ava"><${Maskot} id=${m.a} pose="diam" bingkai=${0} kelas="kecil" /></span><div class="gl as md-gl"><${Markdown} teks=${m.teks} /><time>${jam(m.t)}</time></div></div>`
-        : m.d === 'pengguna' ? html`<div key=${m.seq} class="gl saya">${m.teks}<time>${jam(m.t)}</time></div>`
+        : m.d === 'pengguna' ? html`<${GelembungSaya} key=${m.seq} m=${m} />`
         : m.d === 'gambar' ? html`<${Tangkapan} key=${m.seq} klien=${klien} m=${m} />`
         : html`<div key=${m.seq} class=${'catatan ' + m.d} role=${m.d === 'galat' ? 'alert' : null}>${m.teks}</div>`)}
       ${bekerjaDiSini ? html`<div class="asisten-baris"><span class="ava"><${Maskot} id=${aktif} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label=${namaDari(aktif) + ' sedang menyusun jawaban'}><i></i><i></i><i></i></div></div>` : null}
@@ -246,17 +262,40 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
       <div ref=${bawah}></div>
     </div>
     ${galat ? html`<p class="galat bar-galat" role="alert">${galat}</p>` : null}
+    ${lampiran.length || mengunggah ? html`<ul class="lampiran-siap" aria-label="Lampiran untuk pesan berikutnya">
+      ${lampiran.map((n) => html`<li key=${n} class="chip-lampiran"><span aria-hidden="true">${ikonLampiran(n)}</span><span class="potong">${n}</span>
+        <button type="button" aria-label=${'Lepas lampiran ' + n} title="Lepas dari pesan (berkas tetap di Kotak)" onClick=${() => setLampiran((x) => x.filter((y) => y !== n))}>×</button></li>`)}
+      ${mengunggah ? html`<li class="chip-lampiran unggah" role="status"><span aria-hidden="true">⏳</span><span class="potong">Mengunggah ${mengunggah}…</span></li>` : null}
+    </ul>` : null}
     <form class="ketik" onSubmit=${kirim}>
+      <input ref=${pilihBerkas} type="file" hidden onChange=${lampirkan} />
+      ${!bekerja ? html`<button type="button" class="btn lampir" aria-label="Lampirkan berkas" title="Lampirkan berkas (diunggah ke Kotak)"
+        disabled=${fase !== 'terhubung' || Boolean(mengunggah) || lampiran.length >= MAKS_LAMPIRAN} onClick=${() => pilihBerkas.current?.click()}>📎</button>` : null}
       <textarea rows="1" value=${teks} placeholder=${fase === 'terhubung' ? `Ketik perintah untuk ${namaDari(aktif)}…` : 'Menunggu laptop…'} maxlength="4000" aria-label=${'Pesan untuk ' + namaDari(aktif)}
         disabled=${fase !== 'terhubung'} onInput=${(/** @type {any} */ e) => setTeks(e.currentTarget.value)}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) kirim(e); }}></textarea>
       ${Suara && !bekerja ? html`<button type="button" class=${'btn mik' + (mendengar ? ' mendengar' : '')} aria-label=${mendengar ? 'Berhenti mendengar' : 'Bicara'} aria-pressed=${mendengar} disabled=${fase !== 'terhubung'} onClick=${ketukMikrofon}>${mendengar ? '■' : '🎤'}</button>` : null}
       ${bekerja
         ? html`<button type="button" class="btn henti" aria-label="Hentikan tugas" onClick=${() => klien.hentikan()}>■</button>`
-        : html`<button type="submit" class="btn" aria-label="Kirim" disabled=${!teks.trim() || kirimSibuk || fase !== 'terhubung'}>➤</button>`}
+        : html`<button type="submit" class="btn" aria-label="Kirim" disabled=${(!teks.trim() && !lampiran.length) || Boolean(mengunggah) || kirimSibuk || fase !== 'terhubung'}>➤</button>`}
     </form>
     ${Suara ? html`<label class="suara-opsi"><input type="checkbox" checked=${otomatis} onChange=${ubahOtomatis} /> Kirim otomatis setelah selesai bicara</label>` : null}
   </main>`;
+}
+
+/** Ringkasan satu pesan untuk Rumah: teks tanpa penanda lampiran, ditambah jumlah lampiran. */
+function ringkasPesan(/** @type {any} */ m) {
+  if (m.d !== 'pengguna') return m.teks;
+  const p = pisahLampiran(m.teks);
+  return p.lampiran.length ? `${p.teks} 📎${p.lampiran.length}` : p.teks;
+}
+
+/** Gelembung pesan pengguna; penanda lampiran ditampilkan sebagai chip. */
+function GelembungSaya({ m }) {
+  const p = pisahLampiran(m.teks);
+  return html`<div class="gl saya">${p.teks}
+    ${p.lampiran.length ? html`<ul class="lampiran-gl" aria-label="Lampiran">${p.lampiran.map((n) => html`<li key=${n}><span aria-hidden="true">${ikonLampiran(n)}</span> ${n}</li>`)}</ul>` : null}
+    <time>${jam(m.t)}</time></div>`;
 }
 
 const TEKS_RISIKO = { rendah: 'Risiko rendah', sedang: 'Risiko sedang', tinggi: 'Risiko tinggi' };
