@@ -83,7 +83,7 @@ const alatDokumen = pse && folderKotak && pse.nama.includes('pse_dokumen_cari')
   : null;
 // Yetzirah: pekerja Claude Code headless untuk menyusun dashboard (hanya bila Rakit tersambung dan claude.exe ada).
 const jalurClaude = YETZIRAH_AKTIF && rakit ? cariClaude() : null;
-const yetzirah = jalurClaude ? buatYetzirah({ perintah: [jalurClaude], model: YETZIRAH_MODEL, anggaranUsd: YETZIRAH_ANGGARAN_USD, batasMs: YETZIRAH_BATAS_MENIT * 60_000 }) : null;
+const yetzirah = jalurClaude ? buatYetzirah({ perintah: [jalurClaude], model: YETZIRAH_MODEL, anggaranUsd: YETZIRAH_ANGGARAN_USD, batasMs: YETZIRAH_BATAS_MENIT * 60_000, berkasLog: join(dirname(BERKAS_DB), 'yetzirah.log') }) : null;
 // Pesan dashboard: berkas dari Kotak ke Rakit lewat server. Dengan Yetzirah tidak perlu alat bangun di daftar putih Atziluth.
 const alatPesan = rakit && folderKotak && (yetzirah || rakit.nama.includes('rakit_impor_terapkan'))
   ? buatAlatPesanDashboard({ yetzirah, url: RAKIT_URL, token: RAKIT_TOKEN, folderKotak, izin: izinPesanan, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, klien: buatKlienMcp({ url: `${RAKIT_URL}/api/rakit/saya/mcp`, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, batasMs: 30_000 }) })

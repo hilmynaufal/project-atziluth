@@ -21,6 +21,7 @@ else {
   tulis({ type: 'assistant', message: { content: [{ type: 'text', text: 'menyusun' }, { type: 'tool_use', name: 'mcp__rakit__rakit_simpan_halaman', input: { kode: 'ringkasan' } }] } });
   tulis({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__rakit__rakit_pasang_menu', input: {} }] } });
   if (perilaku === 'anggaran') tulis({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, total_cost_usd: 1.02, num_turns: 9 });
+  else if (perilaku === 'galat_api') tulis({ type: 'result', subtype: 'success', is_error: true, result: 'API Error: 529 overloaded', total_cost_usd: 0, num_turns: 1 });
   else if (perilaku === 'tanpa_hasil') { /* keluar tanpa baris result */ }
   else {
     tulis({

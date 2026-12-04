@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node --watch --no-warnings=ExperimentalWarning src/index.js",
     "start": "node --no-warnings=ExperimentalWarning src/index.js",
-    "perangkat": "node --no-warnings=ExperimentalWarning src/cli.js"
+    "perangkat": "node --no-warnings=ExperimentalWarning src/cli.js",
+    "yetzirah": "node --no-warnings=ExperimentalWarning src/cli-yetzirah.js"
   },
   "dependencies": {
     "@atziluth/bersama": "*",

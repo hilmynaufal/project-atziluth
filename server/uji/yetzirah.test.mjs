@@ -76,6 +76,9 @@ test('Yetzirah: anggaran habis, tanpa hasil, dan gagal dijalankan dilaporkan jel
   const a = await siapkan(t, 'anggaran').jalan();
   assert.equal(a.ok, false);
   if (!a.ok) { assert.match(a.galat, /melewati anggaran biaya/); assert.equal(a.biayaUsd, 1.02); }
+  const e = await siapkan(t, 'galat_api').jalan();
+  assert.equal(e.ok, false);
+  if (!e.ok) assert.match(e.galat, /API Error: 529 overloaded/, 'pesan galat Claude Code ikut');
   const b = await siapkan(t, 'tanpa_hasil').jalan();
   assert.equal(b.ok, false);
   if (!b.ok) assert.match(b.galat, /berhenti tanpa hasil/);
@@ -100,4 +103,22 @@ test('Yetzirah: batas waktu dan tombol henti mematikan proses', async (t) => {
   const h2 = await b.jalan(k.signal);
   assert.equal(h2.ok, false);
   if (!h2.ok) assert.equal(h2.galat, 'Dihentikan.');
+});
+
+test('Yetzirah: setiap pekerjaan dicatat ke berkas log tanpa token; galat Claude Code ikut di pesan', async (t) => {
+  const a = siapkan(t, 'sukses');
+  const log = join(a.induk, 'yetzirah.log');
+  const y = buatYetzirah({ perintah: [process.execPath, TIRUAN], folderInduk: a.induk, berkasLog: log });
+  await y.jalankan({ tugas: 'x', mcp: { url: 'http://x', token: TOKEN } });
+  process.env.YT_PERILAKU = 'anggaran';
+  const g = await y.jalankan({ tugas: 'x', mcp: { url: 'http://x', token: TOKEN } });
+  assert.equal(g.ok, false);
+  const baris = readFileSync(log, 'utf8').trim().split('\n').map((b) => JSON.parse(b));
+  assert.equal(baris.length, 2);
+  assert.equal(baris[0].ok, true);
+  assert.deepEqual(baris[0].halaman, ['/menu/proyek-ringkasan']);
+  assert.equal(baris[1].ok, false);
+  assert.equal(baris[1].subtype, 'error_max_budget_usd');
+  assert.ok(baris[1].alatInit.includes('mcp__rakit__rakit_skema'));
+  assert.ok(!readFileSync(log, 'utf8').includes(TOKEN), 'token tidak pernah masuk log');
 });

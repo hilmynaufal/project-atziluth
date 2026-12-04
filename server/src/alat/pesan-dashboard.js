@@ -151,7 +151,7 @@ export function buatAlatPesanDashboard({ url, token, folderKotak, klien, izin, m
       const h = await y.jalankan({ tugas, mcp: { url: pekerja.mcp, token: pekerja.token }, sinyal, padaLangkah: kabar });
       // Biaya dan durasi hanya ke log server (tidak ke model atau layar lihat).
       console.log(`[yetzirah] proyek ${proyek.proyek}: ${h.ok ? 'selesai' : `gagal (${h.galat})`}${h.biayaUsd != null ? `, biaya ${h.biayaUsd.toFixed(3)} USD` : ''}${h.ok ? `, ${Math.round(h.durasiMs / 1000)} detik, ${h.giliran ?? '?'} giliran` : ''}`);
-      if (!h.ok) return { ok: false, teks: `Proyek ${proyek.proyek} dan datanya sudah siap, tetapi Yetzirah gagal: ${h.galat}`, ringkas: 'Yetzirah gagal' };
+      if (!h.ok) return { ok: false, teks: `Proyek ${proyek.proyek} dan datanya sudah siap, tetapi Yetzirah gagal: ${h.galat} Sampaikan alasan ini apa adanya ke pengguna; pengguna bisa meminta Yetzirah mencoba lagi untuk proyek ${proyek.proyek}.`, ringkas: `Yetzirah gagal: ${h.galat.replace(/^Yetzirah /, '').slice(0, 60)}` };
       const halaman = h.hasil.halaman;
       return {
         ok: true,

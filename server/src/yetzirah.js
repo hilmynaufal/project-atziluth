@@ -2,7 +2,7 @@
 // Lihat docs/BRIEF-yetzirah.md §4.2–4.3. Server Atziluth memanggilnya setelah izin pengguna; model Atziluth tidak
 // pernah melihat token pekerja. Satu pekerjaan = satu proses `claude`, folder kerja kosong sementara, lalu dibersihkan.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -89,9 +89,14 @@ function rapikanHasil(s) {
  * @param {number} [o.batasMs]
  * @param {string} [o.persona]
  * @param {string} [o.folderInduk]     tempat folder sementara (bawaan tmpdir)
+ * @param {(init: any) => void} [o.diagnosa]  menerima peristiwa system/init apa adanya (untuk diagnosa dari terminal)
+ * @param {string | null} [o.berkasLog]       log JSONL per pekerjaan (tanpa token dan tanpa isi tugas), supaya kegagalan
+ *   tetap bisa diperiksa setelah server dimulai ulang
  */
-export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, batasMs = 15 * 60_000, persona = PERSONA_YETZIRAH, folderInduk = tmpdir() } = {}) {
+export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, batasMs = 15 * 60_000, persona = PERSONA_YETZIRAH, folderInduk = tmpdir(), diagnosa, berkasLog = null } = {}) {
   const prog = perintah ?? [/** @type {string} */ (cariClaude())];
+  /** @param {Record<string, unknown>} catatan */
+  const tulisLog = (catatan) => { if (berkasLog) { try { appendFileSync(berkasLog, JSON.stringify({ t: new Date().toISOString(), model, ...catatan }) + '\n'); } catch { /* log tidak boleh menggagalkan pekerjaan */ } } };
   return {
     tersedia: Boolean(prog[0]),
     model,
@@ -132,6 +137,8 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
       let akhir = null;
       let sisa = '';
       let stderr = '';
+      /** @type {string[]} */
+      let alatInit = [];
       const henti = (/** @type {string} */ galat) => { if (!gagal) gagal = { ok: false, galat }; matikan(anak); };
       const waktu = setTimeout(() => henti(`Yetzirah melewati batas waktu ${Math.round(batasMs / 60000)} menit.`), batasMs);
       const batal = () => henti('Dihentikan.');
@@ -143,6 +150,8 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
         let e;
         try { e = JSON.parse(baris); } catch { return; }
         if (e.type === 'system' && e.subtype === 'init') {
+          diagnosa?.(e);
+          alatInit = Array.isArray(e.tools) ? e.tools.slice(0, 40) : [];
           // Pengaman: hanya StructuredOutput dan alat MCP Rakit yang boleh termuat.
           const asing = (e.tools ?? []).filter((/** @type {string} */ t) => t !== 'StructuredOutput' && !t.startsWith('mcp__rakit__'));
           const mcpLain = (e.mcp_servers ?? []).filter((/** @type {any} */ s) => s?.name !== 'rakit');
@@ -174,17 +183,25 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
       try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* dibersihkan sistem */ }
 
       const biayaUsd = typeof akhir?.total_cost_usd === 'number' ? akhir.total_cost_usd : null;
-      if (gagal) return { ok: false, galat: /** @type {{ galat: string }} */ (gagal).galat, biayaUsd };
-      if (!akhir) return { ok: false, galat: `Yetzirah berhenti tanpa hasil (kode ${kode}). ${stderr.replace(/\s+/g, ' ').trim().slice(0, 200)}`.trim(), biayaUsd };
+      const durasiMs = Date.now() - mulai;
+      const stderrSingkat = stderr.replace(/\s+/g, ' ').trim().slice(0, 300);
+      // Pesan galat dari Claude Code sendiri (mis. galat API, batas pemakaian) ada di field result.
+      const pesanClaude = typeof akhir?.result === 'string' ? akhir.result.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+      /** @param {string} galat */
+      const gagalDicatat = (galat) => { tulisLog({ ok: false, galat, subtype: akhir?.subtype ?? null, kodeKeluar: kode, biayaUsd, durasiMs, giliran: akhir?.num_turns ?? null, alatInit, stderr: stderrSingkat }); return { ok: /** @type {const} */ (false), galat, biayaUsd }; };
+      if (gagal) return gagalDicatat(/** @type {{ galat: string }} */ (gagal).galat);
+      if (!akhir) return gagalDicatat(`Yetzirah berhenti tanpa hasil (kode ${kode}). ${stderrSingkat.slice(0, 200)}`.trim());
       if (akhir.subtype !== 'success' || akhir.is_error) {
         const sebab = String(akhir.subtype ?? '').includes('budget') ? 'melewati anggaran biaya' : String(akhir.subtype ?? '').includes('max_turns') ? 'melewati batas giliran' : `galat (${String(akhir.subtype ?? 'tidak dikenal')})`;
-        return { ok: false, galat: `Yetzirah berhenti: ${sebab}.`, biayaUsd };
+        return gagalDicatat(`Yetzirah berhenti: ${sebab}.${pesanClaude ? ` ${pesanClaude.slice(0, 200)}` : ''}`);
       }
       /** @type {any} */
       let s = akhir.structured_output;
       if (!s && typeof akhir.result === 'string') { try { s = JSON.parse(akhir.result); } catch { s = null; } }
-      if (!s) return { ok: false, galat: 'Yetzirah selesai tanpa hasil terstruktur.', biayaUsd };
-      return { ok: true, hasil: rapikanHasil(s), biayaUsd, durasiMs: Date.now() - mulai, giliran: typeof akhir.num_turns === 'number' ? akhir.num_turns : null };
+      if (!s) return gagalDicatat('Yetzirah selesai tanpa hasil terstruktur.');
+      const hasil = rapikanHasil(s);
+      tulisLog({ ok: true, subtype: akhir.subtype, biayaUsd, durasiMs, giliran: akhir.num_turns ?? null, halaman: hasil.halaman.map((/** @type {any} */ h) => h.tujuan) });
+      return { ok: true, hasil, biayaUsd, durasiMs, giliran: typeof akhir.num_turns === 'number' ? akhir.num_turns : null };
     },
   };
 }
