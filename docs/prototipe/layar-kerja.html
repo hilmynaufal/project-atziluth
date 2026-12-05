@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipe layar kerja Atziluth</title>
+<style>
+@property --sudut { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; background: #12131a; color: #e8e9f0; }
+#desktop { position: fixed; inset: 0; background: radial-gradient(120% 90% at 20% 10%, #232640 0%, #14151f 60%); }
+.jendela { position: absolute; border-radius: 10px; background: #1b1d2a; border: 1px solid #2c2f44; overflow: hidden; }
+.jendela .bar { height: 28px; background: #232638; display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+.jendela .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a3e58; }
+.jendela .isi { padding: 14px; display: grid; gap: 8px; }
+.jendela .isi b { display: block; height: 8px; border-radius: 4px; background: #2a2e45; }
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: #0d0e15; border-top: 1px solid #23253a; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.taskbar i { width: 26px; height: 26px; border-radius: 7px; background: #262a40; }
+
+#overlay { position: fixed; inset: 0; pointer-events: none; --warna: #9a7be0; --kec: 3.2s; --inten: 1; }
+.redup { position: absolute; inset: 0; background: rgba(5,6,12,.42); opacity: 0; transition: opacity .8s; }
+#overlay[data-mode="takeover"].bekerja .redup { opacity: 1; }
+.tepi { position: absolute; inset: 0; opacity: 0; transition: opacity .7s; }
+.tepi .dasar { position: absolute; inset: 0; box-shadow: inset 0 0 100px 8px color-mix(in srgb, var(--warna) calc(50% * var(--inten)), transparent), inset 0 0 22px 2px color-mix(in srgb, var(--warna) calc(60% * var(--inten)), transparent); animation: napas 3.4s ease-in-out infinite; }
+.cincin { position: absolute; inset: 0; padding: 4px; opacity: 0; transition: opacity .5s; background: conic-gradient(from var(--sudut), transparent 0 52%, color-mix(in srgb, var(--warna) 55%, transparent) 82%, #fff 99.5%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; animation: putar var(--kec) linear infinite; }
+.cincin.lembut { filter: blur(14px); padding: 20px; }
+#overlay.bekerja[data-mode="efek"] .tepi, #overlay.bekerja[data-mode="takeover"] .tepi { opacity: var(--inten); }
+#overlay[data-keadaan="alat"] .cincin { opacity: 1; }
+#overlay[data-keadaan="selesai"] .tepi .dasar { animation: kilat 1.6s ease-out forwards; }
+#overlay[data-keadaan="galat"] .tepi .dasar { animation: kedip .5s steps(2) 3; }
+#overlay[data-keadaan="izin"] .tepi .dasar { animation: denyut 1.6s ease-in-out infinite; }
+@keyframes putar { to { --sudut: 360deg; } }
+@keyframes napas { 50% { opacity: .55; } }
+@keyframes denyut { 50% { opacity: .35; } }
+@keyframes kilat { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes kedip { 50% { opacity: .15; } }
+
+.pil { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -80px); display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 8px; border-radius: 999px; background: rgba(14,15,24,.92); border: 1px solid color-mix(in srgb, var(--warna) 50%, #2c2f44); font-size: 13px; transition: transform .5s cubic-bezier(.2,1.2,.3,1); white-space: nowrap; }
+#overlay.bekerja[data-mode="efek"] .pil, #overlay.bekerja[data-mode="takeover"] .pil { transform: translate(-50%, 0); }
+.pil canvas { width: 28px; height: 28px; image-rendering: pixelated; }
+.pil .titik { width: 7px; height: 7px; border-radius: 50%; background: var(--warna); animation: denyut 1.2s ease-in-out infinite; }
+.pil .waktu { color: #9a9db5; font-variant-numeric: tabular-nums; }
+
+.maskotsudut { position: absolute; right: 18px; bottom: 58px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gel { max-width: 200px; padding: 6px 10px; border-radius: 12px; background: rgba(20,28,24,.9); color: #eef3ee; font-size: 13px; text-align: center; opacity: 0; transform: translateY(6px); transition: .3s; }
+.gel.ada { opacity: 1; transform: none; }
+.maskotsudut canvas { width: 128px; height: 128px; image-rendering: pixelated; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); animation: bob 1.8s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+
+.panel { position: absolute; right: 18px; bottom: 236px; width: 560px; border-radius: 18px; background: #fff; color: #14201a; border: 1px solid #e1e7de; box-shadow: 0 18px 50px -12px rgba(0,0,0,.65), 0 0 0 2px color-mix(in srgb, var(--warna) 55%, transparent); padding: 10px 12px 12px; opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .5s, transform .5s cubic-bezier(.2,1,.3,1); transform-origin: 100% 100%; }
+#overlay.bekerja.yet[data-mode="efek"] .panel, #overlay.bekerja.yet[data-mode="takeover"] .panel { opacity: 1; transform: none; }
+#overlay[data-mode="takeover"] .panel { right: 50%; bottom: 66px; margin-right: -400px; width: 800px; transform-origin: 50% 100%; }
+.kepala { display: flex; align-items: center; gap: 10px; }
+.kepala canvas { width: 44px; height: 44px; image-rendering: pixelated; flex: none; }
+.kepala .teks { min-width: 0; flex: 1; }
+.kepala .atas { font-size: 11px; letter-spacing: .04em; color: #8a968e; }
+.kepala .atas b { font-weight: 700; color: #5a3fb0; }
+.kepala .kata { font-size: 17px; font-weight: 300; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kepala .sub { font-size: 12px; color: #66736b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-duo .terminal { display: none; }
+.panel .rk-duo .panggung { height: 250px; border-radius: 12px; margin-top: 8px; box-shadow: none; }
+#overlay[data-mode="takeover"] .panel .rk-duo .panggung { height: 300px; }
+.panel .rk-duo .stasiun .nama { font-size: 9.5px; }
+.panel .rk-duo .aktor .label { font-size: 9px; }
+
+#overlay[data-tema="gelap"] .panel { background: rgba(15,16,26,.96); color: #eceefa; border-color: #2a2e48; box-shadow: 0 18px 50px -12px rgba(0,0,0,.8), 0 0 0 2px color-mix(in srgb, var(--warna) 55%, transparent), 0 0 40px -6px color-mix(in srgb, var(--warna) 45%, transparent); }
+#overlay[data-tema="gelap"] .kepala .atas { color: #7a7fa3; }
+#overlay[data-tema="gelap"] .kepala .atas b { color: #b9a4f5; }
+#overlay[data-tema="gelap"] .kepala .sub { color: #8d92b5; }
+#overlay[data-tema="gelap"] .rk-duo { --duo-garis: #2a2e48; --duo-redup: #7a7fa3; --duo-tinta: #eceefa; --duo-bayang: none; }
+#overlay[data-tema="gelap"] .rk-duo .panggung { background: linear-gradient(180deg,#181a2a 0%,#12131f 72%,#0d0e18 72%,#0a0b13 100%); border-color: #262a42; }
+#overlay[data-tema="gelap"] .rk-duo .panggung::before { background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--warna) 30%, transparent) 1px, transparent 0); opacity: .5; }
+#overlay[data-tema="gelap"] .rk-duo .lantai { background: repeating-linear-gradient(90deg,#2c3050 0 12px,transparent 12px 20px); }
+#overlay[data-tema="gelap"] .rk-duo .aktor.aktif .label { color: #8fe07a; }
+#overlay[data-tema="gelap"] .rk-duo .gelembung { background: #20233a; }
+#overlay[data-tema="gelap"] .rk-duo .bayangan { background: rgba(0,0,0,.35); }
+#overlay[data-tema="gelap"] .rk-duo .kertas { background: #20233a; border-color: #5b6190; }
+#kontrol { position: fixed; top: 14px; left: 14px; width: 262px; padding: 12px; border-radius: 12px; background: #fff; color: #1d1d1b; font-size: 13px; z-index: 9; box-shadow: 0 6px 24px rgba(0,0,0,.4); pointer-events: auto; }
+#kontrol h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; }
+#kontrol .baris { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+#kontrol button, #kontrol select { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 7px; border: 1px solid #cfcdc4; background: #f6f5f0; color: #1d1d1b; cursor: pointer; }
+#kontrol button.on { background: #1d1d1b; color: #fff; border-color: #1d1d1b; }
+#kontrol .main { width: 100%; background: #9a7be0; color: #fff; border-color: #9a7be0; padding: 8px; font-size: 13px; }
+#kontrol label { display: block; margin-bottom: 4px; color: #5f5e5a; font-size: 12px; }
+#kontrol input[type=range] { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .cincin { animation-duration: 12s; } .tepi .dasar, .maskotsudut canvas { animation: none; } }
+</style>
+</head>
+<body>
+<div id="desktop">
+  <div class="jendela" style="left:330px;top:70px;width:520px;height:330px"><div class="bar"><i></i><i></i><i></i></div><div class="isi"><b style="width:70%"></b><b style="width:45%"></b><b style="width:82%"></b><b style="width:60%"></b><b style="width:35%"></b><b style="width:75%"></b><b style="width:50%"></b></div></div>
+  <div class="jendela" style="left:600px;top:250px;width:440px;height:260px"><div class="bar"><i></i><i></i><i></i></div><div class="isi"><b style="width:55%"></b><b style="width:80%"></b><b style="width:40%"></b><b style="width:65%"></b></div></div>
+  <div class="taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
+<div id="overlay" data-tema="gelap" data-mode="efek" data-keadaan="siaga">
+  <div class="redup"></div>
+  <div class="tepi"><div class="dasar"></div><div class="cincin lembut"></div><div class="cincin"></div></div>
+  <div class="pil"><canvas id="pilIkon" width="32" height="32"></canvas><span class="titik"></span><span id="pilTeks">Yetzirah</span><span class="waktu" id="pilWaktu">0:00</span></div>
+
+  <div class="panel">
+    <div class="kepala"><canvas id="kepalaYet" width="32" height="32"></canvas>
+      <div class="teks"><div class="atas"><b>YETZIRAH</b> MENGAWASI <span id="ucapYet"></span></div><div class="kata" id="kataPanel">Menunggu agen</div><div class="sub" id="subPanel">tempel prompt ke agen</div></div></div>
+    <div id="panggungDuo"></div>
+  </div>
+
+  <div class="maskotsudut"><div class="gel" id="gel"></div><canvas id="maskot" width="32" height="32"></canvas></div>
+</div>
+
+<div id="kontrol">
+  <h2>Kontrol prototipe</h2>
+  <label>Mode tampilan (pengaturan baki)</label>
+  <div class="baris" id="kMode"><button data-v="maskot">Maskot saja</button><button data-v="efek" class="on">Tepi + panel</button><button data-v="takeover">Takeover penuh</button></div>
+  <button class="main" id="main">Putar skenario Yetzirah</button>
+  <div style="height:10px"></div>
+  <label>Atau paksa satu keadaan (efek tepi + maskot)</label>
+  <div class="baris" id="kKead"><button data-v="berpikir">Berpikir</button><button data-v="alat">Alat</button><button data-v="izin">Izin</button><button data-v="selesai">Selesai</button><button data-v="galat">Galat</button><button data-v="siaga">Siaga</button></div>
+  <label>Asisten untuk keadaan paksa</label>
+  <div class="baris"><select id="kAsisten"><option value="yet">Yetzirah</option><option value="atz">Atziluth</option><option value="ber">Beriah</option><option value="ass">Assiah</option></select></div>
+  <label>Panggung Rakit</label>
+  <div class="baris" id="kTema"><button data-v="gelap" class="on">Gelap</button><button data-v="terang">Terang (asli Rakit)</button></div>
+  <label>Intensitas efek: <span id="intLabel">100</span>%</label>
+  <input type="range" id="kInten" min="30" max="100" value="100" step="5">
+</div>
+<script>"use strict";
+(() => {
+  // src/mesin-rakit.ts
+  var WARNA = {
+    "#": "#438a2a",
+    "2": "#2b561f",
+    d: "#1f3d15",
+    w: "#ffffff",
+    e: "#14201a",
+    b: "#d9632b",
+    B: "#a8461a",
+    h: "#8a5a2b",
+    H: "#5b6660",
+    l: "#3d4a43",
+    L: "#9cc7ff",
+    p: "#fffdf5",
+    g: "#b9c4bd",
+    y: "#ffc93c",
+    z: "#7f9387",
+    q: "#1d4ed8",
+    O: "#c9d3cc",
+    o: "#ffffff",
+    k: "#a87b4f",
+    K: "#7a5634",
+    s: "#cbeebd",
+    r: "#be123c"
+  };
+  var W = 26;
+  var OX = 6;
+  var OY = 6;
+  var kosong = (w, h) => Array.from({ length: h }, () => Array(w).fill(null));
+  var cap = (g, x, y, baris) => baris.forEach((r, j) => [...r].forEach((c, i) => {
+    if (c !== "." && g[y + j] && x + i >= 0 && x + i < g[0].length) g[y + j][x + i] = c;
+  }));
+  var titik = (g, x, y, c) => {
+    if (g[y] && x >= 0 && x < g[0].length) g[y][x] = c;
+  };
+  var KEPALA = {
+    k1: { warna: "#", baris: ["##.........##", "###.......###", "#############", "#wwwwwwwwwww#", "#wwAAwwwBBww#", "#wwAAwwwBBww#", "#wwwwwewwwww#", "#wwwwwwwwwww#", "#############"] },
+    k2: { warna: "2", baris: ["22.........22", "222.......222", "2222222222222", "2222222222222", "22AA22222BB22", "22AA22222BB22", "222222w222222", "222w2w2w2w222", "2222222222222", ".22222222222."] }
+  };
+  function mataKepala(id, mode) {
+    const buka = id === "k1" ? "e" : "w", dasar = id === "k1" ? "w" : "2";
+    return KEPALA[id].baris.map((r, i) => {
+      if (i !== 4 && i !== 5) return r;
+      if (mode === "tutup") return i === 4 ? r.replace(/AA|BB/g, dasar + dasar) : r.replace(/AA|BB/g, buka + buka);
+      if (mode === "kiri") return r.replace(/.AA/, "AA" + dasar).replace(/.BB/, "BB" + dasar).replace(/AA|BB/g, buka + buka);
+      if (mode === "kanan") return r.replace(/AA./, dasar + "AA").replace(/BB./, dasar + "BB").replace(/AA|BB/g, buka + buka);
+      if (mode === "senang") return i === 4 ? r.replace(/AA|BB/g, buka + buka) : r.replace(/AA|BB/g, dasar + dasar);
+      return r.replace(/AA|BB/g, buka + buka);
+    });
+  }
+  var TANGAN_KETIK = 14;
+  var KAKI = { diri: "...dd...dd...", jalan1: "..dd.....dd..", jalan2: "....dd.dd....", duduk: "..ddd...ddd.." };
+  function tokoh(id, o = {}) {
+    const K = KEPALA[id], g = kosong(W, OY + K.baris.length + 3), x = OX, y = OY + (o.dy || 0), c = K.warna;
+    const kepala = mataKepala(id, o.mata || "buka");
+    cap(g, x, y, kepala);
+    const yb = y + kepala.length;
+    cap(g, x, yb, [".." + c.repeat(9) + "..", ".." + c.repeat(9) + ".."]);
+    cap(g, x, yb + 2, [KAKI[o.kaki || "diri"]]);
+    const L = o.lengan || "bawah";
+    const t = (pts) => pts.forEach(([a, b, w]) => titik(g, x + a, yb + b, w || c));
+    if (L === "bawah") t([[1, 0, "w"], [11, 0, "w"]]);
+    if (L === "ayun1") t([[1, -1, "w"], [11, 1, "w"]]);
+    if (L === "ayun2") t([[1, 1, "w"], [11, -1, "w"]]);
+    if (L === "atas") t([[-1, -8, "w"], [-1, -7], [-1, -6], [-1, -5], [13, -8, "w"], [13, -7], [13, -6], [13, -5]]);
+    if (L === "kertas") {
+      cap(g, x + 2, yb - 2, ["ppppppppp", "pgggggggp", "ppppppppp"]);
+      t([[1, -1, "w"], [11, -1, "w"]]);
+    }
+    if (L === "serah") {
+      t([[1, 0, "w"], [11, 0], [12, 0], [13, 0, "w"]]);
+      cap(g, x + 14, yb - 2, ["pppp", "pggp", "pppp"]);
+    }
+    if (L === "tunjuk") t([[1, 0, "w"], [11, -1], [12, -1], [13, -1], [14, -1, "w"]]);
+    if (L === "lup1" || L === "lup2") {
+      const dy = L === "lup2" ? -1 : 0;
+      t([[1, 0, "w"], [11, 0, "w"], [12, -1 + dy, "h"], [13, -2 + dy, "h"]]);
+      cap(g, x + 13, yb - 6 + dy, [".HH.", "HLLH", "HLLH", ".HH."]);
+    }
+    if (L === "dagu") t([[1, 0, "w"], [10, -1, "w"]]);
+    if (L === "ketik1" || L === "ketik2") t([[1, 0, "w"], [11, 0], [12, -1], [13, -1], [TANGAN_KETIK, L === "ketik1" ? -2 : -3, "w"]]);
+    if (L === "palu1") {
+      t([[1, 0, "w"], [11, -1, "w"]]);
+      cap(g, x + 11, y + 2, ["..HHH", "..HHH", "..h..", ".h...", "h...."]);
+    }
+    if (L === "palu2") {
+      t([[1, 0, "w"], [11, 0], [12, 0, "w"]]);
+      cap(g, x + 13, yb - 1, ["....H", "hhhhH", "....H"]);
+    }
+    if (L === "lambai1") t([[1, 0, "w"], [13, -4], [13, -5], [14, -6, "w"]]);
+    if (L === "lambai2") t([[1, 0, "w"], [13, -4], [14, -5], [15, -5, "w"]]);
+    if (L === "garuk") t([[1, 0, "w"], [12, -6], [12, -7], [11, -8, "w"]]);
+    if (o.benda === "bata") cap(g, x - 1, y - 3, ["bbbbbbBbbbbbbbb", "BBBBBBBBBBBBBBB", "bbbBbbbbbbbBbbb"]);
+    (o.efek || []).forEach(([j, a, b]) => {
+      if (j === "y") cap(g, x + a, y + b, [".y.", "yyy", ".y."]);
+      if (j === "z") cap(g, x + a, y + b, ["zzz", ".z.", "zzz"]);
+      if (j === "o") titik(g, x + a, y + b, "O");
+      if (j === "awan") cap(g, x + a, y + b, [".OOOOO.", "OoooooO", "OoooooO", ".OOOOO."]);
+      if (j === ".") titik(g, x + a, y + b, "e");
+      if (j === "?") cap(g, x + a, y + b, [".qq.", "q..q", "..q.", "....", "..q."]);
+      if (j === "papan") cap(g, x + a, y + b, ["KKKKKKK", "KpqqqpK", "KqpppqK", "KpppqpK", "KppqppK", "KpppppK", "KppqppK", "KKKKKKK", "...h...", "...h..."]);
+    });
+    return g;
+  }
+  function gambar(cv, g, s) {
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    if (cv.width !== g[0].length * s || cv.height !== g.length * s) {
+      cv.width = g[0].length * s;
+      cv.height = g.length * s;
+    }
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    g.forEach((r, j) => r.forEach((c, i) => {
+      if (c) {
+        ctx.fillStyle = WARNA[c];
+        ctx.fillRect(i * s, j * s, s, s);
+      }
+    }));
+  }
+  var UMUM = {
+    diam: { fps: 4, bingkai: [...Array(7).fill({}), { mata: "tutup" }] },
+    jalan: { fps: 8, bingkai: [{ kaki: "jalan1", lengan: "ayun1" }, { dy: -1 }, { kaki: "jalan2", lengan: "ayun2" }, { dy: -1 }] },
+    merayakan: { fps: 6, bingkai: [{ lengan: "atas", mata: "senang", efek: [["y", -5, 0], ["y", 15, 2]] }, { lengan: "atas", mata: "senang", dy: -3, efek: [["y", -4, 4], ["y", 16, -2]] }] }
+  };
+  var ANIM = {
+    k1: {
+      ...UMUM,
+      membaca: { fps: 3, bingkai: [{ lengan: "kertas", mata: "kiri" }, { lengan: "kertas" }, { lengan: "kertas", mata: "kanan" }, { lengan: "kertas", mata: "kanan", dy: -1 }] },
+      menyerahkan: { fps: 3, bingkai: [{ lengan: "serah", mata: "kanan" }, { lengan: "serah", mata: "kanan", dy: -1 }] },
+      memeriksa: { fps: 3, bingkai: [{ lengan: "lup1", mata: "kanan" }, { lengan: "lup2", mata: "kanan" }, { lengan: "lup1", mata: "buka" }] },
+      merenung: { fps: 3, bingkai: [0, 1, 2, 3].map((n) => ({ lengan: "dagu", mata: n % 2 ? "kanan" : "kiri", efek: [["o", 14, 1], ["o", 15, -1], ["awan", 15, -6], ...[0, 1, 2].slice(0, n).map((k) => [".", 17 + k, -4])] })) },
+      menunjuk: { fps: 3, bingkai: [{ lengan: "tunjuk", mata: "kanan" }, { lengan: "tunjuk", mata: "kanan", dy: -1 }] },
+      // Mengangkat papan bertanda tanya: agen menunggu jawaban pengguna.
+      bertanya: { fps: 2, bingkai: [{ lengan: "tunjuk", mata: "kanan", efek: [["papan", 13, 0]] }, { lengan: "tunjuk", mata: "kanan", dy: -1, efek: [["papan", 13, 0]] }] }
+    },
+    k2: {
+      ...UMUM,
+      tidur: { fps: 2, bingkai: [{ mata: "tutup", kaki: "duduk", efek: [["z", 14, 0]] }, { mata: "tutup", kaki: "duduk", efek: [["z", 15, -3]] }, { mata: "tutup", kaki: "duduk", efek: [["z", 16, -6]] }] },
+      melambai: { fps: 4, bingkai: [{ lengan: "lambai1", mata: "senang" }, { lengan: "lambai2", mata: "senang" }] },
+      mengetik: { fps: 8, bingkai: [{ lengan: "ketik1", mata: "kanan" }, { lengan: "ketik2", mata: "kanan" }] },
+      membawa: { fps: 6, bingkai: [{ benda: "bata", lengan: "atas", kaki: "jalan1" }, { benda: "bata", lengan: "atas", dy: -1 }, { benda: "bata", lengan: "atas", kaki: "jalan2" }, { benda: "bata", lengan: "atas", dy: -1 }] },
+      memalu: { fps: 6, bingkai: [{ lengan: "palu1", mata: "kanan" }, { lengan: "palu1", mata: "kanan" }, { lengan: "palu2", mata: "tutup", efek: [["y", 18, 9]] }] },
+      bingung: { fps: 3, bingkai: [{ lengan: "garuk", mata: "kiri", efek: [["?", 5, -6]] }, { lengan: "garuk", mata: "kanan", efek: [["?", 5, -6]] }] }
+    }
+  };
+  var CACHE = null;
+  var cache = () => CACHE ?? (CACHE = {
+    k1: Object.fromEntries(Object.entries(ANIM.k1).map(([k, a]) => [k, a.bingkai.map((b) => tokoh("k1", b))])),
+    k2: Object.fromEntries(Object.entries(ANIM.k2).map(([k, a]) => [k, a.bingkai.map((b) => tokoh("k2", b))]))
+  });
+  var MEJA_KAKI = ["kkkkkkkkkkkkkkkkkkkkkkkk", "K.K..................K.K", "K.K..................K.K", "K.K..................K.K"];
+  var MEJA_BIASA = [".ll.................s...", "..l................sss..", "..l.................s...", ".lll...............kkk..", ".yyy...............kkk.."];
+  var MEJA_KETIK = [
+    [".ll...s.................", "..l..sss......lLLLLl....", "..l...s.......lsLLLl....", ".lll.kkk......lLsLLl....", ".yyy.kkk......lllllllll."],
+    [".ll...s.................", "..l..sss......lLsLLl....", "..l...s.......lLLsLl....", ".lll.kkk......lsLLLl....", ".yyy.kkk......lllllllll."]
+  ];
+  var KOLOM_KEYBOARD = 21;
+  var RAK = ["kkkkkkkkkkkkk", "k.pp.ppp.pp.k", "k.pg.pgp.pg.k", "k.pp.ppp.pp.k", "kkkkkkkkkkkkk", "k.ppp.pp.pp.k", "k.pgp.pg.pg.k", "k.ppp.pp.pp.k", "kkkkkkkkkkkkk", "k...........k", "K...........K"];
+  var POLA = ["aaaaaaaaaaaaaa", "a............a", "a.cc.cc.cc...a", "a............a", "a.dd.d.......a", "a.dd.dd.d..d.a", "a.dd.dd.dd.d.a", "aaaaaaaaaaaaaa"];
+  var URUT = (() => {
+    const s = [];
+    POLA.forEach((r, y) => [...r].forEach((c, x) => {
+      if (c !== ".") s.push({ x, y, c });
+    }));
+    return s.sort((a, b) => b.y - a.y || a.x - b.x);
+  })();
+  var BATA_PER_TULIS = 6;
+  var KATA_PIKIR = [
+    ["membaca", "rak", "Membaca ulang permintaan"],
+    ["merenung", null, "Menimbang langkah berikutnya"],
+    ["merenung", null, "Mengaduk resep"],
+    ["memeriksa", "lokasiKanan", "Mengintip bangunan"],
+    ["membaca", "rak", "Mencocokkan fitur"]
+  ];
+  function petaSinyal(s, judulLangkah) {
+    if (s.sifat === "tanya") return { aktor: "k1", anim: "membaca", ke: "rak", kata: "Membaca jawaban Anda" };
+    if (s.sifat === "lapor") {
+      const nama = judulLangkah ?? s.langkah ?? "langkah";
+      if (s.langkah === "semua") return { aktor: "k1", anim: "merayakan", ke: "lokasiKanan", kata: "Melaporkan hasil akhir" };
+      if (s.status === "mulai") return { aktor: "k1", anim: "menunjuk", ke: "depanMeja", kata: `Mulai: ${nama}` };
+      return { aktor: "k1", anim: "membaca", ke: "rak", kata: `Selesai: ${nama}` };
+    }
+    switch (s.alat) {
+      case "rakit_mulai_dari_permintaan":
+        return { aktor: "k1", anim: "membaca", ke: "rak", kata: "Membaca permintaan" };
+      case "rakit_referensi":
+        return { aktor: "k1", anim: "membaca", ke: "rak", kata: "Mengamati gambar referensi" };
+      case "rakit_skema":
+        return { aktor: "k1", anim: "memeriksa", ke: "lokasiKanan", kata: "Memeriksa hasil" };
+      case "rakit_simpan_tabel":
+        return { aktor: "k2", anim: "memalu", ke: "lokasiKiri", kata: "Mengangkut bata", angkut: true, bata: true };
+      case "rakit_data":
+        return s.sifat === "baca" ? { aktor: "k1", anim: "memeriksa", ke: "lokasiKanan", kata: "Membaca data" } : { aktor: "k2", anim: "memalu", ke: "lokasiKiri", kata: "Mengisi data", angkut: true, bata: true };
+      case "rakit_simpan_halaman":
+        return { aktor: "k2", anim: "mengetik", ke: "meja", kata: "Merangkai halaman", bata: true };
+      case "rakit_pasang_menu":
+        return { aktor: "k2", anim: "memalu", ke: "lokasiKiri", kata: "Memasang menu", bata: true };
+      case "rakit_simpan_gaya":
+        return { aktor: "k2", anim: "mengetik", ke: "meja", kata: "Menyetel gaya aplikasi", bata: true };
+      case "rakit_tambah_pengguna":
+        return { aktor: "k2", anim: "melambai", ke: "lokasiKiri", kata: "Menambah pengguna", bata: true };
+      default:
+        return { aktor: "k2", anim: "mengetik", ke: "meja", kata: "Bekerja", bata: true };
+    }
+  }
+  var CSS_DUO = `
+.rk-duo { min-width:0; --duo-garis:#e1e7de; --duo-redup:#8a968e; --duo-tinta:#14201a; --duo-bayang:0 1px 2px rgba(20,32,26,.05),0 10px 30px -14px rgba(20,32,26,.22); }
+.rk-duo canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+.rk-duo .panggung { position:relative; height:300px; border-radius:20px; overflow:hidden; border:1px solid var(--duo-garis); box-shadow:var(--duo-bayang);
+  background:linear-gradient(180deg,#fff 0%,#f1f7ee 72%,#e6efe1 72%,#e1ebdb 100%); }
+.rk-duo .panggung::before { content:""; position:absolute; inset:0 0 28% 0; opacity:.55;
+  background-image:radial-gradient(circle at 1px 1px, rgba(67,138,42,.18) 1px, transparent 0); background-size:20px 20px; }
+.rk-duo .lantai { position:absolute; left:0; right:0; top:72%; height:4px; background:repeating-linear-gradient(90deg,#cfdcc9 0 12px,transparent 12px 20px); }
+.rk-duo .stasiun { position:absolute; bottom:28%; transform:translateX(-50%); }
+.rk-duo .stasiun .nama { position:absolute; left:50%; transform:translateX(-50%); top:calc(100% + 16px); font-size:11px; font-weight:700; color:var(--duo-redup); white-space:nowrap; letter-spacing:.04em; }
+.rk-duo .aktor { position:absolute; bottom:28%; left:0; transform:translateX(-50%); z-index:3; }
+.rk-duo .aktor.balik canvas { transform:scaleX(-1); }
+.rk-duo .aktor .label { position:absolute; left:50%; transform:translateX(-50%); top:calc(100% + 34px); font:700 10.5px/1 ui-monospace,Consolas,monospace; color:var(--duo-redup); white-space:nowrap; transition:color .2s; }
+.rk-duo .aktor.aktif .label { color:#346d23; }
+.rk-duo .aktor.aktif .label::before { content:"\u25CF "; }
+.rk-duo .gelembung { position:absolute; left:50%; bottom:calc(100% - 6px); transform:translateX(-50%); background:#fff; border:1px solid var(--duo-garis); border-radius:10px; padding:3px 9px; font-size:11.5px; font-weight:700; color:var(--duo-tinta); white-space:nowrap; box-shadow:var(--duo-bayang); opacity:0; transition:opacity .2s; pointer-events:none; }
+.rk-duo .gelembung.tampil { opacity:1; }
+.rk-duo .bayangan { position:absolute; left:50%; bottom:-5px; width:60px; height:8px; margin-left:-30px; border-radius:50%; background:rgba(20,32,26,.12); }
+.rk-duo .kertas { position:absolute; z-index:4; width:20px; height:14px; background:#fff; border:2px solid #b9c4bd; border-radius:2px; opacity:0; pointer-events:none; }
+.rk-duo .kertas.terbang { animation:rkduo-terbang .7s ease-in-out forwards; }
+@keyframes rkduo-terbang { 0% { opacity:1; transform:translate(0,0) rotate(0); } 60% { transform:translate(calc(var(--dx) * .6),-34px) rotate(12deg); } 100% { opacity:1; transform:translate(var(--dx),-6px) rotate(0); } }
+.rk-duo .terminal { margin-top:12px; background:var(--duo-tinta); color:#cfdcd3; border-radius:16px; padding:12px 16px; font:12.5px/1.65 ui-monospace,"Cascadia Mono",Consolas,monospace; box-shadow:var(--duo-bayang); min-height:70px; }
+.rk-duo .baris1 { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+.rk-duo .spin { color:#d97745; width:1ch; display:inline-block; text-align:center; }
+.rk-duo .siapa { color:#9be07e; font-weight:700; } .rk-duo .siapa.k2 { color:#9cc7ff; }
+.rk-duo .kata { color:#ffd9c2; font-weight:700; }
+.rk-duo .kilau { background:linear-gradient(90deg,#ffd9c2 0%,#fff 50%,#ffd9c2 100%); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:rkduo-kilau 1.8s linear infinite; }
+@keyframes rkduo-kilau { from { background-position:200% 0; } to { background-position:-200% 0; } }
+.rk-duo .meta { color:#7f9387; }
+.rk-duo .alat { padding-left:2ch; color:#9cc7ff; overflow-wrap:anywhere; }
+.rk-duo .alat::before { content:"\u23BF  "; color:#56635b; }
+.rk-duo .alat.pikir { color:#7f9387; font-style:italic; }
+.rk-duo .alat.galat { color:#fb7185; }
+@media (max-width:640px) { .rk-duo .panggung { height:260px; } .rk-duo .stasiun .nama, .rk-duo .aktor .label { display:none; } }
+`;
+  function buatDuo(wadah, opsi = {}) {
+    const CA = cache();
+    const root = document.createElement("div");
+    root.className = "rk-duo";
+    const htmlAktor = (id, label) => `<div class="aktor" data-r="${id}"><span class="gelembung"></span><span class="bayangan"></span><canvas></canvas><span class="label">${label}</span></div>`;
+    root.innerHTML = `<div class="panggung" data-r="panggung" aria-hidden="true">
+      <div class="lantai"></div>
+      <div class="stasiun" style="left:12%"><canvas data-r="rak"></canvas><span class="nama">RAK PERMINTAAN</span></div>
+      <div class="stasiun" style="left:43%"><canvas data-r="meja"></canvas><span class="nama">MEJA KODE</span></div>
+      <div class="stasiun" style="left:76%"><canvas data-r="lokasi"></canvas><span class="nama">LOKASI RAKIT</span></div>
+      ${htmlAktor("k1", "k1 \xB7 Panel")}${htmlAktor("k2", "k2 \xB7 Koding")}
+      <div class="kertas" data-r="kertas"></div>
+    </div>
+    <div class="terminal" role="status">
+      <div class="baris1"><span class="spin" data-r="spin" aria-hidden="true">\u273B</span><span class="siapa" data-r="siapa">k1</span><span class="kata" data-r="kata"></span><span class="meta" data-r="meta"></span></div>
+      <div class="alat" data-r="alat"></div>
+    </div>`;
+    wadah.replaceChildren(root);
+    const $r = (n) => root.querySelector(`[data-r="${n}"]`);
+    const panggung = $r("panggung");
+    const lebar = () => panggung.clientWidth || 600;
+    const skala = () => lebar() < 520 ? 3 : lebar() < 760 ? 4 : 5;
+    const prop = (cv, baris) => gambar(cv, baris.map((r) => [...r].map((c) => c === "." ? null : c)), skala());
+    let mejaTerakhir = "";
+    function gambarMeja(ketik, n) {
+      const kunci = ketik ? "k" + n % 2 : "b";
+      if (kunci === mejaTerakhir) return;
+      mejaTerakhir = kunci;
+      prop($r("meja"), [...ketik ? MEJA_KETIK[n % 2] : MEJA_BIASA, ...MEJA_KAKI]);
+    }
+    function gambarProp() {
+      mejaTerakhir = "";
+      prop($r("rak"), RAK);
+      gambarMeja(false, 0);
+    }
+    function gambarLokasi(n) {
+      const g = POLA.map((r) => [...r].map((c) => c === "." ? null : "O"));
+      URUT.slice(0, n).forEach(({ x, y, c }) => g[y][x] = c === "a" ? "#" : c === "c" ? "y" : "s");
+      gambar($r("lokasi"), g, lebar() < 520 ? 5 : lebar() < 760 ? 7 : 10);
+    }
+    const TEMPAT = { rak: 0.225, meja: 0.53, lokasiKiri: 0.605, lokasiKanan: 0.895, depanMeja: 0.37 };
+    const HADAP_KIRI = { rak: true, meja: true, lokasiKiri: false, lokasiKanan: true, depanMeja: false };
+    function hitungTempatMeja() {
+      const meja = $r("meja");
+      if (!panggung.clientWidth || !meja.width) return;
+      const s = skala(), rp = panggung.getBoundingClientRect(), rm = meja.getBoundingClientRect();
+      TEMPAT.meja = (rm.left - rp.left + (KOLOM_KEYBOARD + 0.5) * s + (OX + TANGAN_KETIK + 0.5 - W / 2) * s) / panggung.clientWidth;
+      TEMPAT.depanMeja = (rm.left - rp.left - (OX + 10 + 1 - W / 2) * s + s) / panggung.clientWidth;
+    }
+    const buatAktor = (id, di, anim) => {
+      const el = $r(id);
+      return { id, el, kanvas: el.querySelector("canvas"), gelembungEl: el.querySelector(".gelembung"), x: TEMPAT[di], tujuan: null, dituju: di, anim, rencana: null, gelembungSampai: 0, bawa: false, lanjut: null, serah: false };
+    };
+    const aktor = { k1: buatAktor("k1", "rak", "membaca"), k2: buatAktor("k2", "meja", "tidur") };
+    const pergi = (a, ke) => {
+      a.tujuan = TEMPAT[ke];
+      a.dituju = ke;
+    };
+    function gelembung(a, teks, ms = 1800) {
+      a.gelembungEl.textContent = teks;
+      a.gelembungEl.classList.add("tampil");
+      a.gelembungSampai = performance.now() + ms;
+    }
+    const kurang = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const acak = (a) => a[Math.floor(Math.random() * a.length)];
+    const S = {
+      fase: "menunggu",
+      sudahSerah: false,
+      antre: [],
+      kini: null,
+      sisa: Infinity,
+      mulai: performance.now(),
+      jumlah: 0,
+      bata: 0,
+      spin: 0,
+      aktif: "k1"
+    };
+    function status(siapa, kata, alat, jenis = "") {
+      S.aktif = siapa.includes("+") ? "keduanya" : siapa.startsWith("k2") ? "k2" : "k1";
+      const sp = $r("siapa");
+      sp.textContent = siapa;
+      sp.className = "siapa" + (S.aktif === "k2" ? " k2" : "");
+      const k = $r("kata");
+      k.replaceChildren(Object.assign(document.createElement("span"), { className: "kilau", textContent: `${kata}\u2026` }));
+      const al = $r("alat");
+      al.textContent = alat;
+      al.className = "alat " + jenis;
+      opsi.padaStatus?.({ siapa, kata, alat, jenis });
+    }
+    const tambahBata = (n) => {
+      S.bata = Math.min(URUT.length, S.bata + n);
+      gambarLokasi(S.bata);
+    };
+    function jalankan(ev) {
+      S.kini = ev;
+      const { k1, k2 } = aktor;
+      if (ev.jenis === "serah") {
+        S.sudahSerah = true;
+        S.sisa = 4200;
+        pergi(k2, "meja");
+        k2.rencana = "melambai";
+        gelembung(k2, "Halo!", 1400);
+        pergi(k1, "depanMeja");
+        k1.rencana = "menyerahkan";
+        k1.serah = true;
+        status("k1", "Menyerahkan resep", "rakit_mulai_dari_permintaan");
+        return;
+      }
+      if (ev.jenis === "pikir") {
+        S.sisa = 1800 + Math.random() * 1800;
+        const [anim, ke, kata] = acak(KATA_PIKIR);
+        k1.rencana = anim;
+        if (ke) pergi(k1, ke);
+        else if (k1.tujuan === null) k1.anim = anim;
+        if (k2.tujuan === null) k2.anim = "diam";
+        k2.rencana = null;
+        status("k1", kata, "agen sedang berpikir, belum memanggil alat", "pikir");
+        return;
+      }
+      const { s, p } = ev;
+      const teksAlat = `${s.alat}${s.ringkasan ? ` \xB7 ${s.ringkasan}` : ""}`;
+      S.sisa = S.antre.length > 3 ? 1200 : 2600 + Math.random() * 1e3;
+      if (s.status === "galat") {
+        pergi(k2, "lokasiKiri");
+        k2.rencana = "bingung";
+        k2.bawa = false;
+        k2.lanjut = null;
+        gelembung(k2, "Hmm?", 2200);
+        pergi(k1, "lokasiKanan");
+        k1.rencana = "menunjuk";
+        const sebab = (s.ringkasan ?? "").split(": ").slice(1).join(": ");
+        if (sebab) setTimeout(() => {
+          if (S.kini === ev) gelembung(k1, sebab.length > 30 ? sebab.slice(0, 29) + "\u2026" : sebab, 2400);
+        }, 900);
+        status("k2", "Mencoba lagi", teksAlat, "galat");
+        S.sisa = 4400;
+        return;
+      }
+      const a = aktor[p.aktor], lain = p.aktor === "k1" ? k2 : k1;
+      if (lain.tujuan === null) lain.anim = "diam";
+      lain.rencana = null;
+      a.rencana = p.anim;
+      if (p.angkut) {
+        a.bawa = false;
+        a.lanjut = "lokasiKiri";
+        pergi(a, "meja");
+        if (Math.abs(a.x - TEMPAT.meja) < 0.01) a.tujuan = TEMPAT.meja + 1e-4;
+      } else pergi(a, p.ke);
+      if (p.aktor === "k2" && Math.abs(k1.x - TEMPAT[p.ke]) < 0.08) {
+        pergi(k1, "rak");
+        k1.rencana = "diam";
+      }
+      status(p.aktor, p.kata, teksAlat);
+    }
+    function selesaiPeristiwa() {
+      const ev = S.kini;
+      if (ev?.jenis === "alat") {
+        if (ev.p.bata && ev.s.status !== "galat") tambahBata(BATA_PER_TULIS);
+        if (ev.p.angkut) aktor.k2.bawa = false;
+      }
+      S.kini = null;
+      if (S.antre.length) return jalankan(S.antre.shift());
+      if (S.fase !== "menunggu" && S.fase !== "selesai") jalankan({ jenis: "pikir" });
+      else S.sisa = Infinity;
+    }
+    function keSelesai() {
+      const { k1, k2 } = aktor;
+      S.antre = [];
+      S.kini = null;
+      S.sisa = Infinity;
+      S.bata = URUT.length;
+      gambarLokasi(S.bata);
+      pergi(k1, "lokasiKanan");
+      k1.rencana = "merayakan";
+      pergi(k2, "lokasiKiri");
+      k2.rencana = "merayakan";
+      k2.bawa = false;
+      k2.lanjut = null;
+      status("k1 + k2", "Tos! Aplikasi siap dicoba", "semua langkah resep selesai");
+      setTimeout(() => {
+        if (S.fase === "selesai") {
+          gelembung(k1, "Mantap!", 3e3);
+          gelembung(k2, "Beres!", 3e3);
+        }
+      }, 1400);
+    }
+    function keBertanya() {
+      const { k1, k2 } = aktor;
+      S.antre = [];
+      S.kini = null;
+      S.sisa = Infinity;
+      pergi(k1, "depanMeja");
+      k1.rencana = opsi.bertanya === "pikir" ? "merenung" : "bertanya";
+      if (k2.tujuan === null) k2.anim = "diam";
+      k2.rencana = "diam";
+      k2.bawa = false;
+      k2.lanjut = null;
+      if (opsi.bertanya !== "pikir") setTimeout(() => {
+        if (S.fase === "bertanya") gelembung(k1, "Pilih yang mana?", 2600);
+      }, 900);
+      status("k1", "Menunggu jawaban Anda", "rakit_tanya \xB7 jawab pertanyaan di bawah", "pikir");
+    }
+    function keMenunggu() {
+      const { k1, k2 } = aktor;
+      Object.assign(S, { antre: [], kini: null, sisa: Infinity, sudahSerah: false, bata: 0, jumlah: 0, mulai: performance.now() });
+      gambarLokasi(0);
+      pergi(k1, "rak");
+      k1.rencana = "membaca";
+      k2.bawa = false;
+      k2.lanjut = null;
+      pergi(k2, "meja");
+      k2.rencana = "tidur";
+      status("k1", "Menunggu agen", "tempel prompt ke agen Anda; layar ini berubah sendiri", "pikir");
+    }
+    function pastikanSerah() {
+      if (S.sudahSerah) return;
+      S.sudahSerah = true;
+      const ev = { jenis: "serah" };
+      if (S.kini?.jenis === "pikir" || !S.kini) jalankan(ev);
+      else S.antre.unshift(ev);
+    }
+    let lalu = performance.now(), akuSpin = 0, rafId = 0, hidup = true;
+    function gerak(a, dt) {
+      if (a.tujuan === null) return;
+      const v = 17e-5 * dt, d = a.tujuan - a.x;
+      if (kurang || Math.abs(d) <= v) {
+        a.x = a.tujuan;
+        a.tujuan = null;
+        a.el.classList.toggle("balik", !!HADAP_KIRI[a.dituju]);
+        if (a.lanjut) {
+          a.bawa = true;
+          pergi(a, a.lanjut);
+          a.lanjut = null;
+          return;
+        }
+        a.bawa = false;
+        if (a.rencana) a.anim = a.rencana;
+        if (a.serah) {
+          a.serah = false;
+          terbangkanKertas();
+        }
+        return;
+      }
+      a.x += Math.sign(d) * v;
+      a.anim = a.bawa ? "membawa" : "jalan";
+      a.el.classList.toggle("balik", d < 0);
+    }
+    function terbangkanKertas() {
+      const k = $r("kertas"), r = panggung.getBoundingClientRect(), a = aktor.k1.el.getBoundingClientRect(), b = aktor.k2.el.getBoundingClientRect();
+      k.style.left = `${a.right - r.left - 18}px`;
+      k.style.top = `${a.top - r.top + a.height * 0.55}px`;
+      k.style.setProperty("--dx", `${b.left - a.right + 30}px`);
+      k.classList.remove("terbang");
+      void k.offsetWidth;
+      k.classList.add("terbang");
+      setTimeout(() => gelembung(aktor.k1, "Ini resepnya!", 1500), 100);
+      setTimeout(() => {
+        gelembung(aktor.k2, "Siap!", 1500);
+        k.classList.remove("terbang");
+      }, 1300);
+    }
+    function langkahWaktu(kini) {
+      const dt = Math.max(0, Math.min(1e3, kini - lalu));
+      lalu = kini;
+      gerak(aktor.k1, Math.min(dt, 400));
+      gerak(aktor.k2, Math.min(dt, 400));
+      const ev = S.kini;
+      const bertugas = ev?.jenis === "alat" && ev.s.status !== "galat" ? aktor[ev.p.aktor] : aktor.k1;
+      if (bertugas.tujuan === null) S.sisa -= dt;
+      if (S.sisa <= 0) selesaiPeristiwa();
+      gambarMeja(aktor.k2.anim === "mengetik" && aktor.k2.tujuan === null, Math.floor(kini / 260));
+      for (const a of [aktor.k1, aktor.k2]) {
+        const an = ANIM[a.id][a.anim] ?? ANIM[a.id].diam;
+        const n = Math.floor(kini / (1e3 / an.fps)) % an.bingkai.length;
+        a.el.style.left = `${a.x * 100}%`;
+        gambar(a.kanvas, CA[a.id][a.anim in CA[a.id] ? a.anim : "diam"][kurang ? 0 : n], skala());
+        a.el.classList.toggle("aktif", S.aktif === a.id || S.aktif === "keduanya");
+        if (a.gelembungSampai && kini > a.gelembungSampai) {
+          a.gelembungEl.classList.remove("tampil");
+          a.gelembungSampai = 0;
+        }
+      }
+      akuSpin += dt;
+      const spin = $r("spin");
+      if (akuSpin > (S.fase === "menunggu" ? 260 : 120)) {
+        akuSpin = 0;
+        S.spin = (S.spin + 1) % 10;
+        spin.textContent = S.fase === "selesai" ? "\u2713" : S.kini?.jenis === "alat" && S.kini.s.status === "galat" ? "!" : ["\xB7", "\u2722", "\u2733", "\u2736", "\u273B", "\u273D", "\u273B", "\u2736", "\u2733", "\u2722"][S.spin];
+      }
+      spin.style.color = S.fase === "selesai" ? "#9be07e" : S.kini?.jenis === "alat" && S.kini.s.status === "galat" ? "#fb7185" : "";
+      const det = Math.floor((kini - S.mulai) / 1e3);
+      $r("meta").textContent = S.fase === "menunggu" ? `(${det} dtk \xB7 menunggu sinyal pertama)` : `(${det} dtk \xB7 ${S.jumlah} sinyal)`;
+    }
+    const putar = (kini) => {
+      if (!hidup) return;
+      langkahWaktu(kini);
+      rafId = requestAnimationFrame(putar);
+    };
+    const ukurUlang = () => {
+      gambarProp();
+      gambarLokasi(S.bata);
+      hitungTempatMeja();
+    };
+    const ro = new ResizeObserver(ukurUlang);
+    ro.observe(panggung);
+    ukurUlang();
+    keMenunggu();
+    rafId = requestAnimationFrame(putar);
+    return {
+      fase(f) {
+        if (f === "galat") return;
+        if (f === S.fase && f !== "menunggu") return;
+        const sebelum = S.fase;
+        S.fase = f;
+        if (f === "menunggu") return keMenunggu();
+        if (f === "selesai") return keSelesai();
+        if (f === "bertanya") {
+          S.sudahSerah = true;
+          return keBertanya();
+        }
+        if (sebelum === "bertanya") return jalankan({ jenis: "pikir" });
+        if (sebelum === "menunggu" || !S.sudahSerah) pastikanSerah();
+      },
+      sinyal(s, judulLangkah) {
+        if (S.fase === "selesai") return;
+        S.jumlah++;
+        if (S.fase === "bertanya") return;
+        if (S.fase === "menunggu") S.fase = "membangun";
+        pastikanSerah();
+        const ev = { jenis: "alat", s, p: petaSinyal(s, judulLangkah) };
+        while (S.antre.length >= 6) {
+          const i = S.antre.findIndex((x) => x.jenis === "alat");
+          if (i < 0) break;
+          const [buang] = S.antre.splice(i, 1);
+          if (buang.jenis === "alat" && buang.p.bata && buang.s.status !== "galat") tambahBata(BATA_PER_TULIS);
+        }
+        if (!S.kini || S.kini.jenis === "pikir") {
+          S.kini = null;
+          jalankan(ev);
+        } else S.antre.push(ev);
+      },
+      hapus() {
+        hidup = false;
+        cancelAnimationFrame(rafId);
+        ro.disconnect();
+        root.remove();
+      }
+    };
+  }
+
+  // ../../bersama/maskot.mjs
+  var N = 32;
+  var INKC = "#1d1b3a";
+  var mk = () => Array.from({ length: N }, () => (
+    /** @type {any[]} */
+    Array(N).fill(null)
+  ));
+  var inb = (x, y) => x >= 0 && x < N && y >= 0 && y < N;
+  var put = (g, x, y, m) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (inb(x, y)) g[y][x] = m;
+  };
+  var rect = (g, x, y, w, h, m) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(g, x + i, y + j, m);
+  };
+  var ell = (g, cx, cy, rx, ry, m) => {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+      if (dx * dx + dy * dy <= 1) g[y][x] = m;
+    }
+  };
+  var tri = (g, a, b, c, m) => {
+    const sg = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const p = [x + 0.5, y + 0.5], d1 = sg(p, a, b), d2 = sg(p, b, c), d3 = sg(p, c, a);
+      const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+      if (!(neg && pos)) g[y][x] = m;
+    }
+  };
+  var fx = ([x, y]) => [N - x, y];
+  var mput = (g, x, y, m) => {
+    put(g, x, y, m);
+    put(g, N - 1 - x, y, m);
+  };
+  var mrect = (g, x, y, w, h, m) => {
+    rect(g, x, y, w, h, m);
+    rect(g, N - x - w, y, w, h, m);
+  };
+  var mtri = (g, a, b, c, m) => {
+    tri(g, a, b, c, m);
+    tri(g, fx(a), fx(b), fx(c), m);
+  };
+  var ring = (g, cx, cy, r1, r2, m, ymax = N) => {
+    for (let y = 0; y < N; y++) {
+      if (y > ymax) continue;
+      for (let x = 0; x < N; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+        if (d >= r1 && d <= r2) g[y][x] = m;
+      }
+    }
+  };
+  var hx = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  var hex = (a) => "#" + a.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  var darken = (h, a) => hex(hx(h).map((v) => v * (1 - a)));
+  var mix = (a, b, t) => hex(hx(a).map((v, i) => v * (1 - t) + hx(b)[i] * t));
+  function paint(g, P) {
+    const c = mk();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const m = g[y][x];
+      if (!m) continue;
+      const p = P[m];
+      if (p.flat) {
+        c[y][x] = p.b;
+        continue;
+      }
+      const s = (xx, yy) => inb(xx, yy) && g[yy][xx] === m;
+      c[y][x] = !s(x, y + 1) ? p.d : !s(x, y - 1) || !s(x - 1, y) ? p.l : p.b;
+    }
+    const o = c.map((r) => r.slice());
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (c[y][x]) continue;
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const nx = x + dx, ny = y + dy;
+        if (inb(nx, ny) && g[ny][nx]) {
+          const p = P[g[ny][nx]];
+          o[y][x] = p.o || darken(p.d || p.b, 0.55);
+          break;
+        }
+      }
+    }
+    return o;
+  }
+  var BAHAN = {
+    i: { b: "#f6a6c8", l: "#ffc4de", d: "#d6809f" },
+    c: { b: "#ffd54a", l: "#fff08a", d: "#d9a010" },
+    ti: { b: "#d8323a", l: "#f06068", d: "#a01820" },
+    bk: { b: "#2f6aa0", l: "#4a88c2", d: "#1f4570" },
+    y: { b: "#f2c230", l: "#ffe066", d: "#c08a12" },
+    tb: { b: "#8a5a2c", l: "#a87848", d: "#5a3a18" },
+    v: { flat: true, b: "#1d1b3a", o: "#0e0d20" },
+    q: { b: "#4b3f99", l: "#6a5cc4", d: "#2f2870" }
+  };
+  var furPal = (fur) => ({ h: { b: fur, l: mix(fur, "#ffffff", 0.3), d: mix(fur, "#000000", 0.25) }, p: { b: mix(fur, "#ffffff", 0.86), l: "#ffffff", d: mix(fur, "#ffffff", 0.62) }, ...BAHAN });
+  var cupBand = { pre(g) {
+    ring(g, 16, 14, 12.2, 14, "q", 14);
+  }, cups(g) {
+    mrect(g, 2, 12, 4, 8, "q");
+  } };
+  var GEAR = {
+    direktur: { shades: true, post(g) {
+      mrect(g, 12, 22, 3, 2, "p");
+      rect(g, 15, 23, 2, 2, "ti");
+      rect(g, 14, 25, 4, 3, "ti");
+      rect(g, 15, 28, 2, 1, "ti");
+    } },
+    kacamata: {
+      post(g) {
+        rect(g, 11, 23, 10, 6, "bk");
+        mrect(g, 8, 27, 5, 3, "p");
+      },
+      det(c) {
+        ring(c, 11.5, 15.5, 3.2, 4.4, "#f0c050");
+        ring(c, 20.5, 15.5, 3.2, 4.4, "#f0c050");
+        rect(c, 15, 15, 2, 1, "#f0c050");
+        mrect(c, 5, 15, 2, 1, "#f0c050");
+        rect(c, 13, 24, 6, 1, "#ffd54a");
+        rect(c, 13, 26, 6, 1, "#9fc4ee");
+      }
+    },
+    visorPhone: { visor: true, tanpaKumis: true, pre: cupBand.pre, post(g) {
+      rect(g, 7, 12, 18, 8, "v");
+      cupBand.cups(g);
+    } },
+    helm: {
+      post(g) {
+        rect(g, 11, 4, 10, 2, "y");
+        rect(g, 9, 6, 14, 3, "y");
+        rect(g, 4, 9, 24, 2, "y");
+        rect(g, 9, 25, 14, 2, "tb");
+      },
+      det(c) {
+        rect(c, 15, 4, 2, 5, "#ffe066");
+        rect(c, 14, 7, 4, 2, "#fff6c0");
+        rect(c, 15, 25, 2, 2, "#ffd54a");
+        rect(c, 21, 22, 2, 3, "#c4ced6");
+        rect(c, 20, 20, 4, 2, "#c4ced6");
+      }
+    }
+  };
+  var CY = "#7df9ff";
+  var HJ = "#7bf08a";
+  var OR = "#ffb030";
+  var MR = "#ff5a5a";
+  function mataKucing(c, pose, b) {
+    const I = INKC;
+    if (pose === "berpikir") {
+      mrect(c, 10, 13, 3, 3, I);
+      put(c, 12, 13, "#fff");
+      put(c, 21, 13, "#fff");
+    } else if (pose === "membaca" || pose === "mengetik") {
+      mrect(c, 10, 15, 3, 3, I);
+      put(c, 10, 15, "#fff");
+      put(c, 19, 15, "#fff");
+    } else if (pose === "menunggu") {
+      mrect(c, 10, 13, 3, 4, I);
+      put(c, 10, 13, "#fff");
+      put(c, 19, 13, "#fff");
+    } else if (pose === "galat") {
+      [[10, 14], [12, 14], [11, 15], [10, 16], [12, 16]].forEach(([x, y]) => mput(c, x, y, I));
+    } else if (pose === "selesai") {
+      [[10, 15], [11, 14], [12, 15]].forEach(([x, y]) => mput(c, x, y, I));
+    } else if (b) mrect(c, 10, 15, 3, 1, I);
+    else {
+      mrect(c, 10, 14, 3, 3, I);
+      put(c, 10, 14, "#fff");
+      put(c, 19, 14, "#fff");
+    }
+  }
+  function alis(c, pose, col) {
+    if (pose === "berpikir") rect(c, 9, 12, 4, 1, col);
+    else if (pose === "menunggu") mrect(c, 9, 12, 4, 1, col);
+    else if (pose === "galat") [[9, 13], [10, 12], [11, 12], [12, 11]].forEach(([x, y]) => mput(c, x, y, col));
+  }
+  function mataShades(c, pose, _b, f) {
+    mrect(c, 8, 13, 7, 4, "#101018");
+    rect(c, 15, 13, 2, 1, "#101018");
+    mrect(c, 6, 13, 2, 1, "#101018");
+    const G = "#7080ff";
+    if (pose === "membaca" || pose === "mengetik") mrect(c, 9, 16, 4, 1, "#9aa6ff");
+    else if (pose === "galat") [[9, 13], [10, 14], [11, 15], [12, 16]].forEach(([x, y]) => mput(c, x, y, "#e5e8ff"));
+    else if (pose === "selesai") {
+      mput(c, 9, 14, "#fff");
+      mput(c, 12, 15, "#fff");
+      mput(c, 10, 16, G);
+    } else if (pose === "berpikir") {
+      mput(c, 11, 14, G);
+      mput(c, 12, 14, G);
+    } else {
+      mput(c, f ? 9 : 10, 14, G);
+      mput(c, f ? 10 : 11, 15, G);
+    }
+  }
+  function mataVisor(c, pose, b, f) {
+    rect(c, 8, 13, 2, 1, "#3a3870");
+    if (pose === "berpikir") {
+      rect(c, 11, 13, 3, 3, CY);
+      rect(c, 20, 13, 3, 3, CY);
+    } else if (pose === "membaca") {
+      rect(c, 9 + f, 15, 4, 2, CY);
+      rect(c, 19 + f, 15, 4, 2, CY);
+    } else if (pose === "mengetik") {
+      [[11, 14], [12, 15], [11, 16]].forEach(([x, y]) => put(c, x, y, HJ));
+      if (f) rect(c, 14, 16, 3, 1, HJ);
+    } else if (pose === "menunggu") mrect(c, 10, 13, 3, 4, OR);
+    else if (pose === "galat") [[10, 14], [12, 14], [11, 15], [10, 16], [12, 16]].forEach(([x, y]) => mput(c, x, y, MR));
+    else if (pose === "selesai") [[10, 15], [11, 14], [12, 15]].forEach(([x, y]) => mput(c, x, y, HJ));
+    else if (b) mrect(c, 10, 15, 3, 1, CY);
+    else mrect(c, 10, 14, 3, 3, CY);
+  }
+  function mulut(c, pose, visor) {
+    const M = visor ? "#4a3a80" : "#6a4a90", y0 = visor ? 21 : 19;
+    if (!visor) rect(c, 14, 18, 4, 1, "#f6a6c8");
+    if (pose === "selesai") {
+      rect(c, 14, y0, 4, 2, M);
+      rect(c, 15, y0 + 1, 2, 1, "#f06a8a");
+    } else if (pose === "galat") {
+      put(c, 14, y0 + 1, M);
+      put(c, 15, y0, M);
+      put(c, 16, y0, M);
+      put(c, 17, y0 + 1, M);
+    } else if (pose === "menunggu") rect(c, 15, y0, 2, 2, M);
+    else if (pose === "berpikir") rect(c, 15, y0, 3, 1, M);
+    else if (visor) rect(c, 15, y0, 2, 1, M);
+    else {
+      mput(c, 14, y0, M);
+      mput(c, 15, y0 + 1, M);
+    }
+  }
+  function simbol(c, pose, f) {
+    if (pose === "berpikir") {
+      const k = "#8a968e";
+      rect(c, 27, 5, 2, 2, k);
+      rect(c, 30, 5, 2, 2, f ? k : null);
+      if (f) rect(c, 28, 2, 2, 2, k);
+    } else if (pose === "menunggu") {
+      const k = f ? "#ffb030" : "#ff9a1e";
+      ["###", "..#", ".##", "...", ".#."].forEach((r, j) => [...r].forEach((ch, i) => {
+        if (ch === "#") put(c, 28 + i, 2 + j, k);
+      }));
+    } else if (pose === "galat") {
+      [".#.", ".#.", ".#.", "...", ".#."].forEach((r, j) => [...r].forEach((ch, i) => {
+        if (ch === "#") put(c, 28 + i, 2 + j, "#e5383b");
+      }));
+      rect(c, 3, 9 + f, 2, 3, "#6fc0ea");
+      put(c, 3, 8 + f, "#6fc0ea");
+    } else if (pose === "selesai") {
+      [[27, 6], [28, 7], [29, 6], [30, 5], [31, 4]].forEach(([x, y]) => put(c, x, y, "#2fb344"));
+      if (f) {
+        put(c, 4, 6, "#ffd54a");
+        put(c, 28, 11, "#ffd54a");
+      } else {
+        put(c, 5, 4, "#ffd54a");
+        put(c, 29, 12, "#ffd54a");
+      }
+    }
+  }
+  function benda(c, pose, f, paw) {
+    if (pose === "membaca") {
+      rect(c, 10, 23, 12, 6, "#fffbe8");
+      rect(c, 15, 23, 2, 6, "#e0c890");
+      [24, 26, 28].forEach((y) => {
+        mrect(c, 11, y, 4, 1, "#c9b890");
+      });
+      mrect(c, 9, 27, 3, 2, paw);
+    } else if (pose === "mengetik") {
+      rect(c, 10, 22, 12, 6, "#3a3f4a");
+      rect(c, 15, 24, 2, 2, "#c8d0d8");
+      rect(c, 8, 28, 16, 1, "#2a2e38");
+      rect(c, 9, 21 - f, 3, 2, paw);
+      rect(c, 20, 20 + f, 3, 2, paw);
+    }
+  }
+  function kucing(fur, gear, f, b, pose) {
+    const g = mk();
+    if (gear.pre) gear.pre(g, f);
+    mtri(g, [5, 10], [6, 2], [13, 9], "h");
+    mtri(g, [8, 9], [7, 5], [11, 8], "i");
+    rect(g, 6, 9, 20, 14, "h");
+    rect(g, 5, 11, 22, 10, "h");
+    rect(g, 9, 23, 14, 5, "h");
+    ell(g, 16, 26, 4, 3, "p");
+    mrect(g, 8, 27, 5, 3, "p");
+    rect(g, 23, 25, 6, 2, "h");
+    rect(g, 27, 20 - f, 2, 7 + f, "h");
+    rect(g, 27, 20 - f, 2, 2, "p");
+    ell(g, 16, 18, 8, 5, "p");
+    if (gear.post) gear.post(g, f);
+    const P = furPal(fur), c = paint(g, P);
+    if (gear.visor) mataVisor(c, pose, b, f);
+    else {
+      if (gear.shades) mataShades(c, pose, b, f);
+      else mataKucing(c, pose, b);
+      alis(c, pose, darken(fur, 0.6));
+    }
+    mulut(c, pose, !!gear.visor);
+    if (!gear.tanpaKumis) mrect(c, 2, 17, 3, 1, "#fffbf0");
+    if (gear.det) gear.det(c, b, f);
+    benda(c, pose, f, P.p.b);
+    simbol(c, pose, f);
+    return c;
+  }
+  var TOKOH = {
+    atz: { id: "atz", nama: "Atziluth", unsur: "Api", aksen: "#e8541c", fur: "#f09a4a", gear: GEAR.direktur },
+    ber: { id: "ber", nama: "Beriah", unsur: "Air", aksen: "#3d7fb8", fur: "#7aa8d8", gear: GEAR.kacamata },
+    yet: { id: "yet", nama: "Yetzirah", unsur: "Udara", aksen: "#9a7be0", fur: "#b79cf2", gear: GEAR.visorPhone },
+    ass: { id: "ass", nama: "Assiah", unsur: "Tanah", aksen: "#5aa33c", fur: "#8fc06a", gear: GEAR.helm }
+  };
+  function gambarMaskot(id, pose, bingkai = 0, kedip = false) {
+    const t = TOKOH[id] ?? TOKOH.atz;
+    return kucing(t.fur, t.gear, bingkai ? 1 : 0, kedip, pose);
+  }
+  function lukisKeCanvas(ctx, g) {
+    ctx.clearRect(0, 0, N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const w = g[y][x];
+      if (w) {
+        ctx.fillStyle = w;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  // src/entri.js
+  var $ = (s) => document.querySelector(s);
+  var ov = $("#overlay");
+  var IZIN = "#F5C542";
+  var OK = "#3FCB84";
+  var GALAT = "#F0605D";
+  var aktif = "yet";
+  var kead = "siaga";
+  var poseSinyal = null;
+  var tick = 0;
+  var TERANG = { ...WARNA };
+  var GELAP = { ...WARNA, "2": "#46a266", d: "#3a7d2c", "#": "#5cae3c", B: "#e0793a", b: "#f08a45", l: "#5e6a96", L: "#9cc7ff", H: "#8b93bd", e: "#14201a", k: "#c29463", K: "#8f6a45", z: "#9aa3d0", g: "#aab4cc", p: "#f4f6ff", O: "#8d93c0", o: "#20233a", s: "#8ee0b0", y: "#ffd24d" };
+  var pasangTema = (t) => {
+    Object.assign(WARNA, t === "gelap" ? GELAP : TERANG);
+    ov.dataset.tema = t;
+  };
+  pasangTema("gelap");
+  var st = document.createElement("style");
+  st.textContent = CSS_DUO;
+  document.head.append(st);
+  var POSE = { siaga: "diam", berpikir: "berpikir", alat: "mengetik", izin: "menunggu", selesai: "selesai", galat: "galat" };
+  function lukis() {
+    const pose = kead === "alat" && poseSinyal ? poseSinyal : POSE[kead];
+    const b = tick % 2, kedip = tick % 7 === 6;
+    for (const [sel, id] of [["#maskot", aktif], ["#pilIkon", aktif], ["#kepalaYet", "yet"]]) {
+      const cv = $(sel);
+      lukisKeCanvas(cv.getContext("2d"), gambarMaskot(id, id === "yet" && sel === "#kepalaYet" ? kead === "alat" ? "membaca" : POSE[kead] : pose, b, kedip));
+    }
+  }
+  setInterval(() => {
+    tick++;
+    lukis();
+  }, 380);
+  var warnaDari = () => kead === "izin" ? IZIN : kead === "selesai" ? OK : kead === "galat" ? GALAT : TOKOH[aktif].aksen;
+  var mulaiWaktu = 0;
+  var pewaktu = null;
+  var fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  function waktu(hidup) {
+    clearInterval(pewaktu);
+    if (!hidup) return;
+    mulaiWaktu = Date.now();
+    const t = () => {
+      $("#pilWaktu").textContent = fmt(Math.round((Date.now() - mulaiWaktu) / 1e3));
+    };
+    t();
+    pewaktu = setInterval(t, 500);
+  }
+  var LABEL = { berpikir: "berpikir\u2026", alat: "bekerja\u2026", izin: "menunggu izin di HP", selesai: "selesai", galat: "ada kendala", siaga: "" };
+  function set(k, teks) {
+    const mulai = !["berpikir", "alat", "izin"].includes(kead) && ["berpikir", "alat", "izin"].includes(k);
+    kead = k;
+    ov.dataset.keadaan = k;
+    ov.classList.toggle("bekerja", k !== "siaga");
+    ov.classList.toggle("yet", aktif === "yet");
+    ov.style.setProperty("--warna", warnaDari());
+    ov.style.setProperty("--kec", k === "alat" ? "2.6s" : "3.2s");
+    const t = teks ?? LABEL[k];
+    $("#pilTeks").textContent = TOKOH[aktif].nama + (t ? " \xB7 " + t : "");
+    const g = $("#gel");
+    g.textContent = t ? TOKOH[aktif].nama + " " + t : "";
+    g.classList.toggle("ada", !!t);
+    if (mulai) waktu(true);
+    if (["selesai", "galat", "siaga"].includes(k)) {
+      clearInterval(pewaktu);
+    }
+    lukis();
+  }
+  var duo = buatDuo($("#panggungDuo"), {
+    bertanya: "pikir",
+    padaStatus: ({ siapa, kata, alat }) => {
+      const [, ...rinci] = alat.split(" \xB7 ");
+      $("#kataPanel").textContent = kata;
+      $("#subPanel").textContent = (siapa === "k2" ? "Koding" : siapa === "k1" ? "Panel" : "Panel dan Koding") + " \xB7 " + (rinci.join(" \xB7 ") || alat.replace(/^rakit_/, ""));
+      if (aktif === "yet" && ["alat", "berpikir"].includes(kead)) $("#pilTeks").textContent = "Yetzirah \xB7 " + kata.toLowerCase();
+    }
+  });
+  var jadwal = [];
+  var at = (ms, fn) => jadwal.push(setTimeout(fn, ms));
+  var henti = () => {
+    jadwal.forEach(clearTimeout);
+    jadwal = [];
+  };
+  var sig = (alat, sifat, ringkasan, status = "ok") => ({ alat, sifat, status, ringkasan, langkah: null });
+  function skenario() {
+    henti();
+    aktif = "yet";
+    $("#kAsisten").value = "yet";
+    duo.fase("menunggu");
+    poseSinyal = null;
+    set("berpikir", "membaca permintaan\u2026");
+    $("#ucapYet").textContent = "Saya awasi, ya.";
+    const urut = [
+      [sig("rakit_mulai_dari_permintaan", "baca", "permintaan: dashboard peminjaman"), "membaca"],
+      [sig("rakit_data", "baca", "membaca 193 baris"), "membaca"],
+      [sig("rakit_data", "tulis", "memuat 193 baris ke proyek"), "mengetik"],
+      [sig("rakit_skema", "baca", "1 tabel, 8 kolom"), "membaca"],
+      [sig("rakit_simpan_halaman", "tulis", "halaman Ringkasan"), "mengetik"],
+      [sig("rakit_simpan_halaman", "tulis", "halaman Tren bulanan"), "mengetik"],
+      [sig("rakit_simpan_gaya", "tulis", "gaya bawaan Rakit"), "mengetik"],
+      [sig("rakit_skema", "baca", "memeriksa hasil"), "membaca"]
+    ];
+    at(1200, () => {
+      duo.fase("membangun");
+      set("alat");
+    });
+    urut.forEach(([s, pose], i) => at(1500 + i * 2300, () => {
+      poseSinyal = pose;
+      duo.sinyal(s);
+    }));
+    const akhir = 1500 + urut.length * 2300 + 3600;
+    at(akhir, () => {
+      duo.fase("selesai");
+      poseSinyal = null;
+      set("selesai", "selesai: dashboard siap");
+      $("#ucapYet").textContent = "Semua beres.";
+    });
+    at(akhir + 5500, () => {
+      duo.fase("menunggu");
+      set("siaga");
+    });
+  }
+  $("#main").onclick = skenario;
+  $("#kKead").onclick = (e) => {
+    const v = e.target.dataset?.v;
+    if (!v) return;
+    henti();
+    aktif = $("#kAsisten").value;
+    poseSinyal = null;
+    set(v);
+  };
+  $("#kMode").onclick = (e) => {
+    const v = e.target.dataset?.v;
+    if (!v) return;
+    ov.dataset.mode = v;
+    document.querySelectorAll("#kMode button").forEach((b) => b.classList.toggle("on", b === e.target));
+  };
+  $("#kTema").onclick = (x) => {
+    const v = x.target.dataset?.v;
+    if (!v) return;
+    pasangTema(v);
+    document.querySelectorAll("#kTema button").forEach((b) => b.classList.toggle("on", b === x.target));
+  };
+  $("#kAsisten").onchange = (e) => {
+    aktif = e.target.value;
+    set(kead);
+  };
+  $("#kInten").oninput = (e) => {
+    ov.style.setProperty("--inten", e.target.value / 100);
+    $("#intLabel").textContent = e.target.value;
+  };
+  set("siaga");
+  setTimeout(skenario, 700);
+})();
+</script>
+</body>
+</html>
