@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
 import { jalankanAlat } from './alat.mjs';
 import { INTENSITAS, TAMPILAN, bacaTampilan, opsiTepi } from './tampilan.mjs';
+import { pantauLayarPenuh } from './layar-penuh.mjs';
 import { KODE_TOMBOL, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
@@ -22,7 +23,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const berkasToken = () => join(app.getPath('userData'), 'token.json');
 const berkasPilihan = () => join(app.getPath('userData'), 'pilihan.json');
-const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false };
+const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true };
 // Pintasan darurat: layar tembus klik tidak bisa diklik untuk ditutup, jadi efek bisa dimatikan sementara dari keyboard.
 const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendela = null;
@@ -31,6 +32,9 @@ const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendelaTepi = null;
 let tepiAktif = false;
 let efekDimatikan = false;
+/** Ada aplikasi layar penuh (film, presentasi, permainan): efek tepi mengalah selama pilihan jeda otomatis menyala. */
+let layarPenuh = false;
+/** @type {ReturnType<typeof pantauLayarPenuh> | null} */ let pemantauLayar = null;
 let segarkanMenu = () => {};
 /** @type {Tray | null} */ let baki = null;
 let token = '';
@@ -65,7 +69,7 @@ function buatJendela() {
 function perbaruiTepi() {
   const w = jendelaTepi;
   if (!w || w.isDestroyed()) return;
-  const o = opsiTepi(pilihan, efekDimatikan);
+  const o = opsiTepi(pilihan, efekDimatikan, layarPenuh);
   // Ruang kerja (tanpa bilah tugas) relatif terhadap jendela tepi, supaya panel kerja sejajar dengan maskot di pojoknya.
   const b = screen.getPrimaryDisplay().bounds, wa = screen.getPrimaryDisplay().workArea;
   const ruang = { kiri: wa.x - b.x, atas: wa.y - b.y, kanan: b.x + b.width - (wa.x + wa.width), bawah: b.y + b.height - (wa.y + wa.height) };
@@ -74,6 +78,12 @@ function perbaruiTepi() {
   w.webContents.send('atz:tepi-opsi', isi);
   if (jendela && !jendela.isDestroyed()) jendela.webContents.send('atz:tepi-opsi', isi);
   if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
+}
+
+/** Pemantau layar penuh hanya jalan selama jeda otomatis menyala. */
+function aturPemantau() {
+  if (pilihan.jedaOtomatis && !pemantauLayar) pemantauLayar = pantauLayarPenuh({ padaUbah: (p) => { layarPenuh = p; perbaruiTepi(); } });
+  else if (!pilihan.jedaOtomatis && pemantauLayar) { pemantauLayar.henti(); pemantauLayar = null; layarPenuh = false; perbaruiTepi(); }
 }
 
 function letakkanTepi() {
@@ -256,6 +266,7 @@ function buatBaki() {
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
     { label: 'Suara halus', type: 'checkbox', checked: pilihan.suara, click: (m) => { pilihan.suara = m.checked; simpanPilihan(); perbaruiTepi(); } },
+    { label: 'Jeda otomatis di layar penuh', type: 'checkbox', checked: pilihan.jedaOtomatis, click: (m) => { pilihan.jedaOtomatis = m.checked; simpanPilihan(); aturPemantau(); perbaruiTepi(); } },
     { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
     { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })) },
     { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); jendelaTepi?.setContentProtection(!m.checked); } },
@@ -322,13 +333,14 @@ app.whenReady().then(async () => {
   buatJendela();
   buatTepi();
   buatBaki();
+  aturPemantau();
   const pasang = globalShortcut.register(PINTASAN_DARURAT, () => { efekDimatikan = !efekDimatikan; perbaruiTepi(); segarkanMenu(); });
   if (!pasang) console.warn(`Pintasan ${PINTASAN_DARURAT} tidak terpasang (dipakai aplikasi lain); gunakan menu baki.`);
   screen.on('display-metrics-changed', letakkanTepi);
   screen.on('display-added', letakkanTepi);
   screen.on('display-removed', letakkanTepi);
 });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { globalShortcut.unregisterAll(); pemantauLayar?.henti(); });
 
 // Aplikasi hidup di baki sistem, bukan di jendela.
 app.on('window-all-closed', () => { /* tetap hidup */ });

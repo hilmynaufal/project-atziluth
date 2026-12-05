@@ -25,7 +25,7 @@ export function tujuanSah(t) {
  * @param {string | null} [o.modeWajib]
  * @param {typeof fetch} [o.fetchFn]
  * @param {number} [o.batasMs]
- * @returns {(kendali: { bukaUrl: (url: string) => Promise<{ ok: true, host: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean }) => AlatAgen}
+ * @returns {(kendali: { bukaUrl: (url: string) => Promise<{ ok: true, host: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean }) => AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal) => Promise<HasilAlat>, layarTerhubung: () => boolean }}
  */
 export function buatAlatTampilkanRakit({ url, token, modeWajib = null, fetchFn = globalThis.fetch, batasMs = 15_000 }) {
   const asal = new URL(url).origin;
@@ -65,8 +65,11 @@ export function buatAlatTampilkanRakit({ url, token, modeWajib = null, fetchFn =
     }
 
     const tak = { ok: false, teks: 'Alat tidak dikenal.', ringkas: 'Alat tidak dikenal' };
-    /** @type {AlatAgen} */
+    /** @type {AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal) => Promise<HasilAlat>, layarTerhubung: () => boolean }} */
     const alat = {
+      // Dipakai alat lain yang sudah mendapat persetujuan pengguna dengan cara sendiri (mis. tawaran "tampilkan di laptop" setelah dashboard jadi).
+      bukaHalaman: (tujuan, sinyal) => (tujuanSah(tujuan) ? buka(tujuan, sinyal) : Promise.resolve({ ok: false, teks: 'Tujuan tidak sah.', ringkas: 'Tujuan tidak sah' })),
+      layarTerhubung: () => kendali.layarTerhubung(),
       definisi: [DEFINISI],
       // Membuka sesuatu di layar laptop (bisa sedang dilihat orang lain) selalu lewat persetujuan, seperti presentasi Assiah.
       perluIzin: (nama) => nama === 'tampilkan_rakit',

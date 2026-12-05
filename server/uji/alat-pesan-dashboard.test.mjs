@@ -225,3 +225,56 @@ test('pesan_dashboard + Yetzirah: Yetzirah memuat data dari id impor; bila gagal
     }
   }
 });
+
+test('pesan_dashboard + Yetzirah: tawaran "Tampilkan di laptop" di HP, satu ketukan membuka halaman tanpa lewat model', async (t) => {
+  /** @param {{ jawab: any, terhubung?: boolean, tujuan?: string, bukaGagal?: boolean }} o */
+  async function jalankan({ jawab, terhubung = true, tujuan = '/menu/bank-ringkasan', bukaGagal = false }) {
+    const r = await rakitYetzirah(t);
+    const yetzirah = { tersedia: true, model: 'sonnet', async jalankan() { return { ok: true, hasil: { ringkasan: 'Dashboard jadi.', halaman: [{ nama: 'Ringkasan', tujuan }], catatan: null }, biayaUsd: 0.1, durasiMs: 1, giliran: 3 }; } };
+    const dibuka = [];
+    const layar = { terhubung: () => terhubung, buka: async (/** @type {string} */ u) => { dibuka.push(u); return bukaGagal ? { ok: false, teks: 'Layar laptop menolak', ringkas: 'x' } : { ok: true, teks: 'dibuka', ringkas: 'x' }; } };
+    const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+    const alat = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: kotak(t), klien, izin: buatIzinPesanan(), modeWajib: 'dummy', yetzirah: /** @type {any} */ (yetzirah), layar });
+    const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah' });
+    assert.equal(rc.ok, true);
+    if (!rc.ok) throw new Error('rencana');
+    const kartu = [];
+    const tanya = async (/** @type {any} */ isi, /** @type {any} */ o) => {
+      kartu.push({ isi, masaMs: o.masaMs });
+      if (jawab === 'kedaluwarsa') return 'kedaluwarsa';
+      const k = await o.kirim(jawab);
+      return jawab === null ? 'dilewati' : k.ok ? 'dijawab' : 'ditutup';
+    };
+    const h = await rc.terapkan(undefined, () => {}, /** @type {any} */ (tanya));
+    return { h, kartu, dibuka };
+  }
+
+  // Ya: halaman dibuka server, model diberi tahu supaya tidak memanggil tampilkan_rakit lagi.
+  let x = await jalankan({ jawab: { buka: 'ya' } });
+  assert.equal(x.kartu.length, 1);
+  assert.match(x.kartu[0].isi.judul, /"Bank Sampah" sudah jadi/);
+  assert.deepEqual(x.kartu[0].isi.pertanyaan[0].pilihan.map((/** @type {any} */ p) => p.nilai), ['ya', 'nanti']);
+  assert.ok(x.kartu[0].masaMs > 0 && x.kartu[0].masaMs <= 5 * 60 * 1000);
+  assert.deepEqual(x.dibuka, ['/menu/bank-ringkasan']);
+  assert.match(x.h.teks, /sudah dibuka di layar laptop/);
+  assert.match(x.h.teks, /JANGAN memanggil tampilkan_rakit/);
+
+  // Nanti saja, dilewati, atau kedaluwarsa: tidak ada yang dibuka, model menawarkan seperti biasa.
+  for (const jawab of [{ buka: 'nanti' }, null, 'kedaluwarsa']) {
+    x = await jalankan({ jawab });
+    assert.deepEqual(x.dibuka, [], `tidak dibuka untuk ${JSON.stringify(jawab)}`);
+    assert.match(x.h.teks, /tawarkan membukanya di layar laptop dengan tampilkan_rakit/);
+  }
+
+  // Tanpa layar tersambung atau tujuan tidak sah: tidak ada kartu sama sekali.
+  x = await jalankan({ jawab: { buka: 'ya' }, terhubung: false });
+  assert.equal(x.kartu.length, 0);
+  x = await jalankan({ jawab: { buka: 'ya' }, tujuan: 'https://jahat.example/x' });
+  assert.equal(x.kartu.length, 0);
+  assert.deepEqual(x.dibuka, []);
+
+  // Layar menolak membuka: kartu melapor galat (tetap menunggu di HP), model menawarkan seperti biasa.
+  x = await jalankan({ jawab: { buka: 'ya' }, bukaGagal: true });
+  assert.deepEqual(x.dibuka, ['/menu/bank-ringkasan']);
+  assert.match(x.h.teks, /tawarkan membukanya/);
+});

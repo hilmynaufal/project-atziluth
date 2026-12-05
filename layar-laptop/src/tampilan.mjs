@@ -8,14 +8,17 @@ export const INTENSITAS = /** @type {Record<string, { nama: string, nilai: numbe
 export function bacaTampilan(simpan) {
   const tampilan = typeof simpan?.tampilan === 'string' && Object.hasOwn(TAMPILAN, simpan.tampilan) ? simpan.tampilan : 'efek';
   const intensitas = typeof simpan?.intensitas === 'string' && Object.hasOwn(INTENSITAS, simpan.intensitas) ? simpan.intensitas : 'sedang';
-  return { tampilan, intensitas, suara: simpan?.suara === true };   // suara halus: mati kecuali dinyalakan
+  // suara halus: mati kecuali dinyalakan; jeda otomatis di layar penuh: nyala kecuali dimatikan
+  return { tampilan, intensitas, suara: simpan?.suara === true, jedaOtomatis: simpan?.jedaOtomatis !== false };
 }
 
 /**
  * Opsi yang dikirim ke jendela tepi, dan apakah jendela itu boleh tampil sama sekali.
- * @param {{ tampilan: string, intensitas: string, suara?: boolean }} p
+ * @param {{ tampilan: string, intensitas: string, suara?: boolean, jedaOtomatis?: boolean }} p
  * @param {boolean} dimatikanSementara  pintasan darurat
+ * @param {boolean} [layarPenuh]  ada aplikasi layar penuh (film, presentasi, permainan); efek mengalah bila jeda otomatis menyala
  */
-export function opsiTepi(p, dimatikanSementara) {
-  return { boleh: p.tampilan !== 'maskot' && !dimatikanSementara, tampilan: p.tampilan, intensitas: INTENSITAS[p.intensitas]?.nilai ?? 0.75, suara: p.suara === true };
+export function opsiTepi(p, dimatikanSementara, layarPenuh = false) {
+  const mengalah = layarPenuh && p.jedaOtomatis !== false;
+  return { boleh: p.tampilan !== 'maskot' && !dimatikanSementara && !mengalah, tampilan: p.tampilan, intensitas: INTENSITAS[p.intensitas]?.nilai ?? 0.75, suara: p.suara === true };
 }

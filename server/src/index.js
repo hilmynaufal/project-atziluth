@@ -85,9 +85,12 @@ const alatDokumen = pse && folderKotak && pse.nama.includes('pse_dokumen_cari')
 // Yetzirah: pekerja Claude Code headless untuk menyusun dashboard (hanya bila Rakit tersambung dan claude.exe ada).
 const jalurClaude = YETZIRAH_AKTIF && rakit ? cariClaude() : null;
 const yetzirah = jalurClaude ? buatYetzirah({ perintah: [jalurClaude], model: YETZIRAH_MODEL, anggaranUsd: YETZIRAH_ANGGARAN_USD, batasMs: YETZIRAH_BATAS_MENIT * 60_000, berkasLog: join(dirname(BERKAS_DB), 'yetzirah.log') }) : null;
+// Penghubung ke layar laptop untuk tawaran "Tampilkan di laptop" setelah dashboard jadi; diisi alatPresentasiAtz begitu aplikasi dibuat.
+/** @type {{ buka: ((tujuan: string, sinyal?: AbortSignal) => Promise<import('./agen.js').HasilAlat>) | null, terhubung: () => boolean }} */
+const layarRakit = { buka: null, terhubung: () => false };
 // Pesan dashboard: berkas dari Kotak ke Rakit lewat server. Dengan Yetzirah tidak perlu alat bangun di daftar putih Atziluth.
 const alatPesan = rakit && folderKotak && (yetzirah || rakit.nama.includes('rakit_impor_terapkan'))
-  ? buatAlatPesanDashboard({ yetzirah, url: RAKIT_URL, token: RAKIT_TOKEN, folderKotak, izin: izinPesanan, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, klien: buatKlienMcp({ url: `${RAKIT_URL}/api/rakit/saya/mcp`, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, batasMs: 30_000 }) })
+  ? buatAlatPesanDashboard({ yetzirah, url: RAKIT_URL, token: RAKIT_TOKEN, folderKotak, izin: izinPesanan, layar: layarRakit, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, klien: buatKlienMcp({ url: `${RAKIT_URL}/api/rakit/saya/mcp`, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null, batasMs: 30_000 }) })
   : null;
 // Yetzirah diajak bicara langsung (Y3): alat baca Rakit yang sama dengan Atziluth plus ubah_proyek_rakit.
 const asistenYet = yetzirah && rakit
@@ -98,7 +101,12 @@ const CATATAN_YETZIRAH = '\n\nPenyusunan dashboard dikerjakan Yetzirah (asisten 
 const catatanAtz = (alat ? CATATAN_ALAT : '') + (pse ? CATATAN_PSE : '') + (rakit ? CATATAN_RAKIT : '') + (yetzirah && alatPesan ? CATATAN_YETZIRAH : '');
 // Rakit: satu-satunya asal lokal yang boleh dipresentasikan, dan alat tampilkan_rakit (butuh kendali presentasi dari aplikasi).
 const asalInternalPresentasi = rakit ? normalkanAsal([RAKIT_URL]) : [];
-const alatPresentasiAtz = rakit ? buatAlatTampilkanRakit({ url: RAKIT_URL, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null }) : null;
+const buatTampilkanRakit = rakit ? buatAlatTampilkanRakit({ url: RAKIT_URL, token: RAKIT_TOKEN, modeWajib: MODE_DATA === 'dummy' ? 'dummy' : null }) : null;
+const alatPresentasiAtz = buatTampilkanRakit ? (/** @type {Parameters<typeof buatTampilkanRakit>[0]} */ kendali) => {
+  const a = buatTampilkanRakit(kendali);
+  layarRakit.buka = a.bukaHalaman; layarRakit.terhubung = a.layarTerhubung;
+  return a;
+} : null;
 // Membangun dashboard butuh lebih banyak putaran alat daripada tanya jawab biasa.
 const server = await buatAplikasi({ asalInternalPresentasi, alatPresentasiAtz, batasLangkahAtz: alatPesan ? 14 : undefined, berkasDb: BERKAS_DB, asalDiizinkan: ASAL_DIIZINKAN, llm, ambilPersona: buatPemuatPersona(BERKAS_PERSONA), direktoriApp: adaApp ? DIREKTORI_APP : undefined, alat: alatAtz, catatanAlat: catatanAtz || undefined, beriah, yetzirah: asistenYet, assiah, folderTangkapan: FOLDER_TANGKAPAN, folderPresentasi, folderKotak, kontakPush: PUSH_KONTAK });
 await server.app.listen({ host: HOST, port: PORT });
