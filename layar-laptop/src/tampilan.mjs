@@ -8,14 +8,14 @@ export const INTENSITAS = /** @type {Record<string, { nama: string, nilai: numbe
 export function bacaTampilan(simpan) {
   const tampilan = typeof simpan?.tampilan === 'string' && Object.hasOwn(TAMPILAN, simpan.tampilan) ? simpan.tampilan : 'efek';
   const intensitas = typeof simpan?.intensitas === 'string' && Object.hasOwn(INTENSITAS, simpan.intensitas) ? simpan.intensitas : 'sedang';
-  return { tampilan, intensitas };
+  return { tampilan, intensitas, suara: simpan?.suara === true };   // suara halus: mati kecuali dinyalakan
 }
 
 /**
  * Opsi yang dikirim ke jendela tepi, dan apakah jendela itu boleh tampil sama sekali.
- * @param {{ tampilan: string, intensitas: string }} p
+ * @param {{ tampilan: string, intensitas: string, suara?: boolean }} p
  * @param {boolean} dimatikanSementara  pintasan darurat
  */
 export function opsiTepi(p, dimatikanSementara) {
-  return { boleh: p.tampilan !== 'maskot' && !dimatikanSementara, tampilan: p.tampilan, intensitas: INTENSITAS[p.intensitas]?.nilai ?? 0.75 };
+  return { boleh: p.tampilan !== 'maskot' && !dimatikanSementara, tampilan: p.tampilan, intensitas: INTENSITAS[p.intensitas]?.nilai ?? 0.75, suara: p.suara === true };
 }

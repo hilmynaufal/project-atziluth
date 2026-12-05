@@ -22,7 +22,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const berkasToken = () => join(app.getPath('userData'), 'token.json');
 const berkasPilihan = () => join(app.getPath('userData'), 'pilihan.json');
-const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang' };
+const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false };
 // Pintasan darurat: layar tembus klik tidak bisa diklik untuk ditutup, jadi efek bisa dimatikan sementara dari keyboard.
 const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendela = null;
@@ -69,7 +69,10 @@ function perbaruiTepi() {
   // Ruang kerja (tanpa bilah tugas) relatif terhadap jendela tepi, supaya panel kerja sejajar dengan maskot di pojoknya.
   const b = screen.getPrimaryDisplay().bounds, wa = screen.getPrimaryDisplay().workArea;
   const ruang = { kiri: wa.x - b.x, atas: wa.y - b.y, kanan: b.x + b.width - (wa.x + wa.width), bawah: b.y + b.height - (wa.y + wa.height) };
-  w.webContents.send('atz:tepi-opsi', { tampilan: o.tampilan, intensitas: o.intensitas, sudut: pilihan.sudut, ruang });
+  // Opsi juga ke jendela maskot: saat pil status di tepi atas tampil, gelembung teks di maskot disembunyikan.
+  const isi = { tampilan: o.tampilan, intensitas: o.intensitas, sudut: pilihan.sudut, ruang, suara: o.suara };
+  w.webContents.send('atz:tepi-opsi', isi);
+  if (jendela && !jendela.isDestroyed()) jendela.webContents.send('atz:tepi-opsi', isi);
   if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
 }
 
@@ -83,7 +86,8 @@ function buatTepi() {
   const b = screen.getPrimaryDisplay().bounds;
   const w = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
-    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+    // Suara halus dimainkan halaman ini tanpa gestur pengguna (layar tembus klik tidak pernah diklik).
+    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   jendelaTepi = w;
   w.setAlwaysOnTop(true, 'screen-saver');
@@ -251,6 +255,7 @@ function buatBaki() {
       { type: 'separator' },
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
+    { label: 'Suara halus', type: 'checkbox', checked: pilihan.suara, click: (m) => { pilihan.suara = m.checked; simpanPilihan(); perbaruiTepi(); } },
     { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
     { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })) },
     { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); jendelaTepi?.setContentProtection(!m.checked); } },
@@ -313,7 +318,7 @@ app.whenReady().then(async () => {
   ipcMain.on('atz:tutup-presentasi', (e) => { if (e.sender === jendelaPresentasi?.webContents) tutupPresentasi(); });
   // Jendela tepi hanya boleh memberi tahu apakah efek sedang aktif dan meminta opsi; tidak ada kuasa lain.
   ipcMain.on('atz:tepi-aktif', (e, aktif) => { if (e.sender !== jendelaTepi?.webContents) return; tepiAktif = aktif === true; perbaruiTepi(); });
-  ipcMain.on('atz:tepi-minta', (e) => { if (e.sender === jendelaTepi?.webContents) perbaruiTepi(); });
+  ipcMain.on('atz:tepi-minta', (e) => { if (e.sender === jendelaTepi?.webContents || e.sender === jendela?.webContents) perbaruiTepi(); });
   buatJendela();
   buatTepi();
   buatBaki();

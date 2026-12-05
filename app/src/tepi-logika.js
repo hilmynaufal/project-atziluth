@@ -27,3 +27,45 @@ export function keadaanTepi(keadaan, sekarang, terhubung) {
   if (pose === 'berpikir') return { kead: 'berpikir', warna: aksen, asisten };
   return { kead: 'siaga', warna: aksen, asisten };
 }
+
+const LABEL = /** @type {Record<string, string>} */ ({ berpikir: 'berpikir…', alat: 'bekerja…', izin: 'menunggu izin di HP', selesai: 'selesai', galat: 'ada kendala', siaga: '' });
+
+/** Judul langkah yang sedang berjalan (di mode privat server sudah menyamarkannya menjadi "Langkah n"). @param {import('@atziluth/bersama/reducer').Keadaan} k */
+const langkahKini = (k) => (k.tugas && k.tugas.idx >= 0 ? k.tugas.langkah[k.tugas.idx]?.judul : undefined);
+
+/**
+ * Isi pil status di tepi atas: siapa dan sedang apa.
+ * @param {import('@atziluth/bersama/reducer').Keadaan} keadaan
+ * @param {number} sekarang
+ * @param {boolean} terhubung
+ * @returns {{ kead: KeadaanTepi, asisten: string, nama: string, teks: string }}
+ */
+export function isiPil(keadaan, sekarang, terhubung) {
+  const t = keadaanTepi(keadaan, sekarang, terhubung);
+  const langkah = t.kead === 'alat' || t.kead === 'berpikir' ? langkahKini(keadaan) : undefined;
+  return { kead: t.kead, asisten: t.asisten, nama: TOKOH[/** @type {keyof typeof TOKOH} */ (t.asisten)].nama, teks: langkah ?? LABEL[t.kead] ?? '' };
+}
+
+/**
+ * Narasi takeover: tiga langkah terakhir (yang terbaru paling bawah), seperti teks berjalan di wizard Rakit.
+ * @param {import('@atziluth/bersama/reducer').Keadaan} k
+ * @returns {string[]}
+ */
+export function barisNarasi(k) {
+  if (!k.tugas) return [];
+  return k.tugas.langkah.slice(0, Math.max(0, k.tugas.idx + 1)).map((l) => l?.judul).filter(Boolean).slice(-3);
+}
+
+/**
+ * Nada halus untuk perpindahan keadaan: mulai bekerja, butuh izin, selesai, galat. Berpikir ↔ alat tidak berbunyi.
+ * @param {KeadaanTepi} sebelum @param {KeadaanTepi} sesudah
+ * @returns {'mulai' | 'izin' | 'selesai' | 'galat' | null}
+ */
+export function nadaUntuk(sebelum, sesudah) {
+  if (sebelum === sesudah) return null;
+  if (sesudah === 'izin') return 'izin';
+  if (sesudah === 'selesai') return 'selesai';
+  if (sesudah === 'galat') return 'galat';
+  if (sebelum === 'siaga' && (sesudah === 'berpikir' || sesudah === 'alat')) return 'mulai';
+  return null;
+}

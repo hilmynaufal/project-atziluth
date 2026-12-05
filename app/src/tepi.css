@@ -48,3 +48,23 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .panel .rk-duo .gelembung { background: #20233a; }
 .panel .rk-duo .bayangan { background: rgba(0, 0, 0, .35); }
 .panel .rk-duo .kertas { background: #20233a; border-color: #5b6190; }
+
+/* ---- Pil status di tepi atas ---- */
+.pil { position: absolute; top: calc(var(--r-atas, 0px) + 14px); left: 50%; transform: translate(-50%, -90px); display: flex; align-items: center; gap: 9px; max-width: min(640px, 70vw); padding: 6px 16px 6px 8px; border-radius: 999px; background: rgba(14, 15, 24, .92); color: #eceefa; border: 1px solid color-mix(in srgb, var(--warna) 50%, #2c2f44); font: 13px system-ui, "Segoe UI", sans-serif; transition: transform .5s cubic-bezier(.2, 1.2, .3, 1); white-space: nowrap; box-shadow: 0 8px 28px -10px rgba(0, 0, 0, .7); }
+#akar.bekerja:not([data-tampilan="maskot"]) .pil { transform: translate(-50%, 0); }
+.pil canvas { width: 28px; height: 28px; image-rendering: pixelated; flex: none; }
+.pil .titik { width: 7px; height: 7px; border-radius: 50%; background: var(--warna); flex: none; animation: denyut 1.2s ease-in-out infinite; }
+.pil b { font-weight: 600; flex: none; }
+#pilTeks { overflow: hidden; text-overflow: ellipsis; }
+.pil .waktu { color: #9a9db5; font-variant-numeric: tabular-nums; flex: none; }
+#akar[data-tampilan="takeover"] .pil { padding: 8px 20px 8px 10px; font-size: 15px; }
+#akar[data-tampilan="takeover"] .pil canvas { width: 34px; height: 34px; }
+
+/* ---- Narasi takeover: baris besar yang naik, seperti teks berjalan di wizard Rakit ---- */
+.narasi { position: absolute; left: 50%; bottom: calc(var(--r-bawah, 0px) + 96px); width: min(900px, 84vw); height: 150px; margin-left: calc(min(900px, 84vw) / -2); text-align: center; overflow: hidden; display: none; font-family: system-ui, "Segoe UI", sans-serif; }
+#akar[data-tampilan="takeover"] .narasi { display: block; }
+.narasi p { position: absolute; inset: auto 0 0 0; margin: 0; color: #f0f1fa; font-size: clamp(22px, 2.6vw, 32px); font-weight: 300; letter-spacing: -.01em; line-height: 1.2; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); transition: transform .7s cubic-bezier(.2, .7, .2, 1), opacity .7s; animation: masuk .7s cubic-bezier(.2, .7, .2, 1) both; }
+.narasi p[data-u="1"] { transform: translateY(-62px) scale(.92); opacity: .32; }
+.narasi p[data-u="2"] { transform: translateY(-104px) scale(.86); opacity: 0; }
+@keyframes masuk { from { transform: translateY(28px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .narasi p { animation: none; transition: opacity .2s; } .narasi p[data-u] { transform: none; } }

@@ -31,3 +31,35 @@ test('keadaanTepi: izin, selesai, galat berwarna sendiri; siaga dan putus tanpa 
   assert.equal(keadaanTepi(keadaanAwal(), T, true).kead, 'siaga');
   assert.equal(keadaanTepi(jalan('menulis'), T, false).kead, 'siaga', 'putus dari server: tidak ada efek');
 });
+
+import { barisNarasi, isiPil, nadaUntuk } from '../src/tepi-logika.js';
+
+test('isiPil: nama asisten dan langkah berjalan; izin, selesai, galat memakai label', () => {
+  const k = { ...jalan('menulis', 'ber'), tugas: { id: 't', asisten: 'ber', judul: 'x', langkahTotal: 2, idx: 1, langkah: [{ judul: 'Membaca', fase: 'membaca' }, { judul: 'Menyusun ringkasan', fase: 'menulis' }] } };
+  assert.deepEqual(isiPil(k, T, true), { kead: 'alat', asisten: 'ber', nama: 'Beriah', teks: 'Menyusun ringkasan' });
+  assert.equal(isiPil({ ...k, tugas: { ...k.tugas, idx: -1 } }, T, true).kead, 'siaga', 'tugas baru tanpa langkah: belum ada efek');
+  assert.equal(isiPil({ ...k, izin: [{ izinId: 'i', risiko: 'sedang', judul: 'x' }] }, T, true).teks, 'menunggu izin di HP');
+  assert.equal(isiPil({ ...keadaanAwal(), mode: 'selesai', selesaiT: T - 500 }, T, true).teks, 'selesai');
+  assert.equal(isiPil(keadaanAwal(), T, true).teks, '');
+});
+
+test('barisNarasi: tiga langkah terakhir sampai langkah berjalan, yang terbaru paling bawah', () => {
+  const langkah = ['a', 'b', 'c', 'd', 'e'].map((judul) => ({ judul, fase: 'membaca' }));
+  const k = { ...keadaanAwal(), tugas: { id: 't', judul: 'x', langkahTotal: 5, idx: 3, langkah } };
+  assert.deepEqual(barisNarasi(k), ['b', 'c', 'd'], 'langkah e belum dimulai');
+  assert.deepEqual(barisNarasi({ ...k, tugas: { ...k.tugas, idx: 0 } }), ['a']);
+  assert.deepEqual(barisNarasi(keadaanAwal()), []);
+});
+
+test('nadaUntuk: hanya perpindahan penting yang berbunyi', () => {
+  assert.equal(nadaUntuk('siaga', 'berpikir'), 'mulai');
+  assert.equal(nadaUntuk('siaga', 'alat'), 'mulai');
+  assert.equal(nadaUntuk('berpikir', 'alat'), null);
+  assert.equal(nadaUntuk('alat', 'berpikir'), null);
+  assert.equal(nadaUntuk('alat', 'izin'), 'izin');
+  assert.equal(nadaUntuk('izin', 'alat'), null);
+  assert.equal(nadaUntuk('alat', 'selesai'), 'selesai');
+  assert.equal(nadaUntuk('alat', 'galat'), 'galat');
+  assert.equal(nadaUntuk('selesai', 'siaga'), null);
+  assert.equal(nadaUntuk('alat', 'alat'), null);
+});

@@ -15,6 +15,10 @@ const TEKS = { siaga: '', jalan: 'bekerja…', izin: 'menunggu izin di HP', sele
 const klien = buatKlien({ simpan: buatSimpanan(), basis: new URLSearchParams(location.search).get('server') ?? '' });
 klien.mulai();
 
+// Selain mode "maskot saja", pil status di tepi atas sudah menampilkan nama dan langkah, jadi gelembung teks di maskot disembunyikan.
+/** @type {boolean} */ let tanpaGelembung = false;
+(/** @type {any} */ (globalThis).atzOverlay)?.onOpsi?.((/** @type {{ tampilan?: string }} */ o) => { tanpaGelembung = o.tampilan === 'efek' || o.tampilan === 'takeover'; document.getElementById('akar')?.classList.toggle('tanpa-gelembung', tanpaGelembung); });
+
 // Memberi tahu cangkang Electron kapan jendela presentasi dibuka atau ditutup (hanya saat berubah).
 // Untuk alamat web, tombol navigasi dari HP diteruskan ke jendela web; hanya yang lebih baru dari yang sudah ditangani
 // dan masih segar (di bawah 5 detik), supaya replay setelah sambung ulang tidak menekan tombol lama.

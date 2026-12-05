@@ -5,3 +5,4 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 .gel { max-width: 200px; padding: 6px 10px; border-radius: 12px; background: rgba(20,28,24,.88); color: #eef3ee; font-size: 13px; line-height: 1.3; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (prefers-reduced-motion: no-preference) { .maskot { animation: bob 1.8s ease-in-out infinite; } }
 @keyframes bob { 50% { transform: translateY(-4px); } }
+#akar.tanpa-gelembung .gel { display: none; }
