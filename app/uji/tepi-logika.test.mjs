@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keadaanAwal } from '@atziluth/bersama/reducer';
 import { TOKOH } from '@atziluth/bersama/maskot';
-import { keadaanTepi, WARNA_GALAT, WARNA_IZIN, WARNA_SELESAI } from '../src/tepi-logika.js';
+import { aksiKerja, jenisPanel, keadaanTepi, WARNA_GALAT, WARNA_IZIN, WARNA_SELESAI } from '../src/tepi-logika.js';
 
 const jalan = (fase, asisten = 'yet') => ({ ...keadaanAwal(), mode: 'jalan', tugas: { id: 't', asisten, judul: 'x', langkahTotal: 1, idx: 0, langkah: [{ judul: 'l', fase }] } });
 const T = Date.now();
@@ -62,4 +62,26 @@ test('nadaUntuk: hanya perpindahan penting yang berbunyi', () => {
   assert.equal(nadaUntuk('alat', 'galat'), 'galat');
   assert.equal(nadaUntuk('selesai', 'siaga'), null);
   assert.equal(nadaUntuk('alat', 'alat'), null);
+});
+
+const sinyal = (alat = 'cari_web') => [{ seq: 5, alat, sifat: 'baca', status: 'ok' }];
+
+test('jenisPanel: Beriah dan Assiah punya panelnya sendiri, selain itu Yetzirah; tanpa sinyal tidak ada panel', () => {
+  assert.equal(jenisPanel(jalan('membaca', 'ber')), null);
+  assert.equal(jenisPanel({ ...jalan('membaca', 'ber'), kerja: sinyal() }), 'ber');
+  assert.equal(jenisPanel({ ...jalan('membaca', 'ass'), kerja: sinyal('klik') }), 'ass');
+  assert.equal(jenisPanel({ ...jalan('membaca', 'atz'), kerja: sinyal('rakit_skema') }), 'yet');
+  assert.equal(jenisPanel({ ...jalan('membaca', 'yet'), kerja: sinyal('rakit_skema') }), 'yet');
+});
+
+test('keadaanTepi: tugas Beriah dan Assiah tetap berwarna mereka walau ada sinyal kerja', () => {
+  assert.equal(keadaanTepi({ ...jalan('membaca', 'ber'), kerja: sinyal() }, T, true).warna, TOKOH.ber.aksen);
+  assert.equal(keadaanTepi({ ...jalan('membaca', 'ass'), kerja: sinyal('klik') }, T, true).asisten, 'ass');
+});
+
+test('aksiKerja: alat Beriah/Assiah dikenal dengan kalimat pendek; alat lain atau nama aneh tidak', () => {
+  assert.deepEqual(aksiKerja('cari_web'), { aksi: 'cari', kata: 'Mencari di web' });
+  assert.equal(aksiKerja('klik_layar')?.aksi, 'klik');
+  assert.equal(aksiKerja('screenshot_halaman')?.aksi, 'foto');
+  for (const x of ['rakit_skema', 'toString', '__proto__', '', 'constructor']) assert.equal(aksiKerja(x), null, x);
 });

@@ -249,3 +249,11 @@ Balasan asisten di tab Perintah ditampilkan berformat: judul, **tebal**, *miring
 4. **Clipboard:** "Salin ke laptop" mengisi clipboard laptop dengan teks yang kamu ketik. "Ambil dari laptop" membaca teks clipboard laptop (hanya saat tombol ditekan), lalu "Salin ke HP". Butuh aplikasi layar laptop berjalan; tanpa itu muncul "Aplikasi layar laptop tidak tersambung."
 5. Lewat chat: folder `kotak` ada di dalam folder kerja, jadi asisten bisa `daftar_folder`/`baca_berkas` di `kotak` (teks saja) dan menulis ke sana dengan izin, misalnya "baca catatan hp.txt di kotak dan rangkum".
 6. Belum diuji dengan HP dan Electron sungguhan; diuji lewat server, uji otomatis, dan panel peramban.
+
+## P. Layar laptop dari HP: mode tampilan dan lihat layar
+
+1. Jalankan aplikasi layar laptop (Electron), buka tab **Rumah** di HP. Bagian "Layar laptop" menampilkan keadaan layar dan pilihan **Maskot / Efek tepi / Takeover**, intensitas, suara halus, dan jeda otomatis. Mengetuknya mengubah laptop langsung (tersimpan di laptop). Tanpa aplikasi layar laptop yang tersambung, bagian ini memberi tahu bahwa belum bisa diatur.
+2. **Lihat layar sekarang** mati bawaan. Di laptop, klik kanan ikon baki Atziluth lalu centang **Izinkan HP melihat layar (screenshot sekali ambil)**. Sesudahnya tombol di HP aktif: satu gambar layar utama muncul di HP, laptop memunculkan notifikasi "Layar kamu baru saja dilihat dari HP", dan menu baki mencatat jamnya. Ketuk "Tutup gambar" untuk menghapusnya dari HP; gambar tidak disimpan di server maupun laptop.
+3. Hal yang tidak bisa diubah dari HP: izin lihat layar, "Tampak di rekaman", dan pintasan darurat Ctrl+Alt+E.
+4. Assiah: `youtube.com` yang dialihkan ke `www.youtube.com` kini diikuti tanpa izin kedua (hanya pasangan dengan atau tanpa `www.`; subdomain lain seperti `m.` atau `consent.` tetap minta izin).
+5. Belum diuji dengan Electron dan HP sungguhan; diuji lewat uji otomatis dan panel peramban dengan layar laptop palsu.

@@ -233,3 +233,33 @@ canvas.bicara-kanvas { width: 160px; height: 160px; position: relative; z-index:
 .tombol-k.kecil { min-width: 44px; padding: 0 10px; }
 .klip-hasil { display: flex; flex-direction: column; gap: 8px; } .klip-hasil pre { margin: 0; padding: 10px 12px; max-height: 30dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 14px; background: var(--lembut); font-size: 13px; }
 .info-kotak { margin: 0; padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 600; } .info-kotak.ok { background: color-mix(in srgb, var(--ok) 20%, var(--kartu)); } .info-kotak.galat { background: color-mix(in srgb, var(--gagal) 22%, var(--kartu)); }
+
+/* Rekap kerja (Rumah): barisnya bisa dibuka menjadi linimasa */
+.rekap-tugas { background: var(--kartu); border: 1px solid var(--gar); border-radius: 18px; overflow: hidden; }
+.rekap-tugas > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; min-height: 52px; }
+.rekap-tugas > summary::-webkit-details-marker { display: none; }
+.rekap-ava { flex: none; }
+.rekap-isi { min-width: 0; flex: 1; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+.rekap-isi small { font-size: 11px; font-weight: 600; color: var(--mut); }
+.rekap-tanda { display: inline-block; width: 14px; text-align: center; font-weight: 800; }
+.rekap-tugas.selesai .rekap-tanda { color: var(--ok); } .rekap-tugas.gagal .rekap-tanda { color: var(--gagal); } .rekap-tugas.berjalan .rekap-tanda { color: var(--tunggu); }
+.rekap-tugas[open] > summary { border-bottom: 1px solid var(--gar); }
+.rekap-garis { list-style: none; margin: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.rekap-garis li { display: flex; gap: 10px; align-items: baseline; }
+.rekap-garis time { flex: none; width: 38px; font-variant-numeric: tabular-nums; color: var(--mut); font-size: 11px; }
+.rekap-garis li.langkah { font-weight: 700; }
+.rekap-garis li.alat { color: var(--mut); padding-left: 12px; }
+.rekap-garis i { font-style: normal; font-weight: 800; } .rekap-garis i.ok-true { color: var(--ok); } .rekap-garis i.ok-false { color: var(--gagal); }
+.rekap-garis .galat-rekap { color: var(--gagal); }
+
+/* Layar laptop dari HP: mode tampilan, status kasar, dan screenshot sekali ambil */
+.layar-laptop { display: flex; flex-direction: column; gap: 10px; } .layar-laptop p { margin: 0; }
+.segmen { display: flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--lembut); }
+.segmen button { flex: 1; min-height: 40px; border-radius: 99px; font-weight: 800; font-size: 13px; } .segmen button:disabled { opacity: .5; }
+.segmen button[aria-checked="true"] { background: var(--aksen); color: var(--aksen-tx); }
+.segmen.kecil button { min-height: 34px; font-size: 12px; }
+.sakelar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-weight: 700; font-size: 14px; }
+.sakelar input { width: 22px; height: 22px; accent-color: var(--aksen); }
+.foto-layar { margin: 0; display: flex; flex-direction: column; gap: 6px; } .foto-layar img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--gar); }
+.foto-layar figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--mut); }
+.galat-layar { color: var(--gagal); font-size: 13px; font-weight: 700; }

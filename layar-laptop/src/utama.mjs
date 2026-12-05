@@ -1,17 +1,16 @@
 // Klien desktop Atziluth (Electron): overlay maskot transparan, selalu di atas, tembus klik.
 // Hanya menampilkan. Tidak ada input, izin, atau perintah dari layar ini (lingkup `lihat`).
-import { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, session } from 'electron';
+import { app, BrowserWindow, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, screen, session } from 'electron';
 import { adalahPerintahKlip, jalankanKlip } from './klip.mjs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
 import { jalankanAlat } from './alat.mjs';
-import { INTENSITAS, TAMPILAN, bacaTampilan, opsiTepi } from './tampilan.mjs';
-import { pantauLayarPenuh } from './layar-penuh.mjs';
+import { INTENSITAS, SUDUT, TAMPILAN, bacaTampilan, opsiTepi, terapkanAtur } from './tampilan.mjs';
+import { keadaanLayar, pantauLayarPenuh } from './layar-penuh.mjs';
 import { KODE_TOMBOL, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
-const SUDUT = /** @type {Record<string, string>} */ ({ 'kanan-bawah': 'Kanan bawah', 'kiri-bawah': 'Kiri bawah', 'kanan-atas': 'Kanan atas', 'kiri-atas': 'Kiri atas' });
 
 const arg = (/** @type {string} */ nama) => process.argv.find((a) => a.startsWith(`--${nama}=`))?.slice(nama.length + 3);
 const SERVER = (arg('server') ?? process.env.ATZILUTH_SERVER ?? 'http://127.0.0.1:4747').replace(/\/+$/, '');
@@ -23,7 +22,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const berkasToken = () => join(app.getPath('userData'), 'token.json');
 const berkasPilihan = () => join(app.getPath('userData'), 'pilihan.json');
-const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true };
+const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true, izinLihatLayar: false };
 // Pintasan darurat: layar tembus klik tidak bisa diklik untuk ditutup, jadi efek bisa dimatikan sementara dari keyboard.
 const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendela = null;
@@ -34,6 +33,11 @@ let tepiAktif = false;
 let efekDimatikan = false;
 /** Ada aplikasi layar penuh (film, presentasi, permainan): efek tepi mengalah selama pilihan jeda otomatis menyala. */
 let layarPenuh = false;
+/** Nilai terakhir SHQueryUserNotificationState (null = tidak dipantau); dipakai untuk status di HP. */
+/** @type {number | null} */ let kodeLayar = null;
+/** Screenshot untuk HP: batas jarak antar permintaan, dan kapan terakhir diambil (hanya di memori; gambar tidak pernah disimpan). */
+let terakhirTangkap = 0;
+/** @type {string | null} */ let terakhirDilihat = null;
 /** @type {ReturnType<typeof pantauLayarPenuh> | null} */ let pemantauLayar = null;
 let segarkanMenu = () => {};
 /** @type {Tray | null} */ let baki = null;
@@ -80,10 +84,57 @@ function perbaruiTepi() {
   if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
 }
 
-/** Pemantau layar penuh hanya jalan selama jeda otomatis menyala. */
+/** Pemantau layar selalu jalan (status di HP memakainya); pilihan jeda otomatis hanya menentukan apakah efek mengalah (lihat opsiTepi). */
 function aturPemantau() {
-  if (pilihan.jedaOtomatis && !pemantauLayar) pemantauLayar = pantauLayarPenuh({ padaUbah: (p) => { layarPenuh = p; perbaruiTepi(); } });
-  else if (!pilihan.jedaOtomatis && pemantauLayar) { pemantauLayar.henti(); pemantauLayar = null; layarPenuh = false; perbaruiTepi(); }
+  if (!pemantauLayar) pemantauLayar = pantauLayarPenuh({ padaUbah: (p) => { layarPenuh = p; perbaruiTepi(); }, padaKode: (k) => { kodeLayar = k; } });
+}
+
+/** Keadaan layar untuk HP: pilihan tampilan dan fakta kasar (tanpa isi layar). */
+function statusLayar() {
+  return {
+    tampilan: pilihan.tampilan, intensitas: pilihan.intensitas, suara: pilihan.suara, jedaOtomatis: pilihan.jedaOtomatis, sudut: pilihan.sudut,
+    efekDimatikan, keadaanLayar: keadaanLayar(kodeLayar), presentasi: Boolean(jendelaPresentasi),
+    izinLihatLayar: pilihan.izinLihatLayar, jumlahLayar: screen.getAllDisplays().length, terakhirDilihat,
+  };
+}
+
+/**
+ * Screenshot layar utama untuk HP, sekali ambil. Hanya bila pemilik laptop mengizinkannya di menu baki; gambar dikirim ke server
+ * lewat jawaban perintah (tidak disimpan di laptop maupun di log peristiwa) dan setiap pengambilan diumumkan lewat notifikasi.
+ */
+async function tangkapLayar() {
+  if (!pilihan.izinLihatLayar) return { ok: false, galat: 'Belum diizinkan di laptop. Centang "Izinkan HP melihat layar" di menu baki Atziluth.' };
+  const sekarang = Date.now();
+  if (sekarang - terakhirTangkap < 3000) return { ok: false, galat: 'Terlalu sering. Tunggu beberapa detik.' };
+  terakhirTangkap = sekarang;
+  const d = screen.getPrimaryDisplay();
+  const lebar = Math.min(1600, d.size.width), tinggi = Math.max(1, Math.round(lebar * d.size.height / d.size.width));
+  const sumber = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: lebar, height: tinggi } }).catch(() => []);
+  const s = sumber.find((x) => x.display_id === String(d.id)) ?? sumber[0];
+  if (!s || s.thumbnail.isEmpty()) return { ok: false, galat: 'Layar tidak bisa ditangkap.' };
+  const ukuran = s.thumbnail.getSize();
+  const jpg = s.thumbnail.toJPEG(65);
+  // Diumumkan SETELAH diambil supaya notifikasinya sendiri tidak ikut tertangkap.
+  terakhirDilihat = new Date().toISOString();
+  segarkanMenu();
+  try { if (Notification.isSupported()) new Notification({ title: 'Atziluth', body: 'Layar kamu baru saja dilihat dari HP.', silent: true }).show(); } catch { /* notifikasi tidak tersedia */ }
+  return { ok: true, data: { gambar: jpg.toString('base64'), lebar: ukuran.width, tinggi: ukuran.height } };
+}
+
+/** Perintah layar dari HP (lewat server): status, atur tampilan, dan screenshot. @param {any} perintah */
+async function jalankanLayar(perintah) {
+  if (perintah?.aksi === 'layar_status') return { ok: true, data: statusLayar() };
+  if (perintah?.aksi === 'layar_atur') {
+    const h = terapkanAtur(perintah);
+    if (!h.ok) return h;
+    Object.assign(pilihan, h.perubahan);
+    tulisJson(berkasPilihan(), pilihan);
+    if (h.perubahan.sudut) letakkan();
+    perbaruiTepi(); segarkanMenu();
+    return { ok: true, data: statusLayar() };
+  }
+  if (perintah?.aksi === 'layar_tangkap') return tangkapLayar();
+  return { ok: false, galat: 'Perintah layar tidak dikenal.' };
 }
 
 function letakkanTepi() {
@@ -266,10 +317,12 @@ function buatBaki() {
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
     { label: 'Suara halus', type: 'checkbox', checked: pilihan.suara, click: (m) => { pilihan.suara = m.checked; simpanPilihan(); perbaruiTepi(); } },
-    { label: 'Jeda otomatis di layar penuh', type: 'checkbox', checked: pilihan.jedaOtomatis, click: (m) => { pilihan.jedaOtomatis = m.checked; simpanPilihan(); aturPemantau(); perbaruiTepi(); } },
+    { label: 'Jeda otomatis di layar penuh', type: 'checkbox', checked: pilihan.jedaOtomatis, click: (m) => { pilihan.jedaOtomatis = m.checked; simpanPilihan(); perbaruiTepi(); } },
     { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
     { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })) },
     { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); jendelaTepi?.setContentProtection(!m.checked); } },
+    { label: 'Izinkan HP melihat layar (screenshot sekali ambil)', type: 'checkbox', checked: pilihan.izinLihatLayar, click: (m) => { pilihan.izinLihatLayar = m.checked; simpanPilihan(); segarkanMenu(); } },
+    ...(terakhirDilihat ? [{ label: `Terakhir dilihat dari HP: ${new Date(terakhirDilihat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`, enabled: false }] : []),
     { label: 'Layar presentasi', submenu: [
       { label: 'Otomatis (layar tambahan bila ada)', type: /** @type {const} */ ('radio'), checked: pilihan.layarPresentasi === 'otomatis', click: () => { pilihan.layarPresentasi = 'otomatis'; simpanPilihan(); } },
       ...screen.getAllDisplays().map((d, i) => ({ label: `Layar ${i + 1} (${d.bounds.width}x${d.bounds.height})${d.id === screen.getPrimaryDisplay().id ? ', utama' : ''}`, type: /** @type {const} */ ('radio'), checked: pilihan.layarPresentasi === String(d.id), click: () => { pilihan.layarPresentasi = String(d.id); simpanPilihan(); } })),
@@ -286,6 +339,7 @@ app.whenReady().then(async () => {
   if (typeof simpan.sudut === 'string' && simpan.sudut in SUDUT) pilihan.sudut = simpan.sudut;
   if (typeof simpan.layarPresentasi === 'string') pilihan.layarPresentasi = simpan.layarPresentasi;
   if (typeof simpan.tampakDiRekaman === 'boolean') pilihan.tampakDiRekaman = simpan.tampakDiRekaman;
+  pilihan.izinLihatLayar = simpan.izinLihatLayar === true;   // mati kecuali pemilik laptop menyalakannya di menu baki
 
   Object.assign(pilihan, bacaTampilan(simpan));
   const hasil = await pastikanToken({ berkas: berkasToken(), server: SERVER, ...(KODE ? { kode: KODE } : {}) });
@@ -324,6 +378,11 @@ app.whenReady().then(async () => {
       delete h.data.titik;
     }
     return h;
+  });
+  // Perintah layar dari HP: hanya dari overlay (yang menerimanya dari server), dan isinya diperiksa ulang di sini.
+  ipcMain.handle('atz:layar', async (e, perintah) => {
+    if (e.sender !== jendela?.webContents) return { ok: false, galat: 'Pengirim tidak dikenal.' };
+    try { return await jalankanLayar(perintah); } catch { return { ok: false, galat: 'Gagal melaksanakan di layar laptop.' }; }
   });
   ipcMain.on('atz:penunjuk', (e, d) => { if (e.sender === jendela?.webContents) terapkanPenunjuk(d); });
   ipcMain.on('atz:tutup-presentasi', (e) => { if (e.sender === jendelaPresentasi?.webContents) tutupPresentasi(); });

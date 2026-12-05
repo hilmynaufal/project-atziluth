@@ -20,6 +20,7 @@ import { buatDorong } from './dorong.js';
 import { daftarPdf, hostPublikDns, periksaPdf, periksaUrl, TOMBOL_PRESENTASI } from './presentasi.js';
 import { buatAlatPresentasi, gabungAlat } from './alat/presentasi.js';
 import { buatAlatLayar } from './alat/layar.js';
+import { SkemaAturLayar, bersihkanStatusLayar, periksaGambarLayar } from './kendali-layar.js';
 import { PERSONA_CADANGAN } from './persona.js';
 
 const MASA_TIKET_MS = 30_000;
@@ -410,7 +411,7 @@ export async function buatAplikasi(opsi = {}) {
 
   // Hasil satu langkah dari klien desktop (layar lihat atau kendali). Hanya id yang sedang ditunggu yang diterima; sisanya 404.
   const SkemaHasilLayar = z.object({ id: z.string().regex(/^ly_[0-9a-f]{12}$/), ok: z.boolean(), galat: z.string().max(300).optional(), data: z.unknown().optional() });
-  app.post('/presentasi/hasil', { preHandler: wajib() }, async (req, reply) => {
+  app.post('/presentasi/hasil', { preHandler: wajib(), bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
     const b = SkemaHasilLayar.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'hasil tidak sah' });
     const tunggu = layarMenunggu.get(b.data.id);
@@ -478,6 +479,35 @@ export async function buatAplikasi(opsi = {}) {
     if (!h.ok) return reply.code(502).send({ galat: h.galat });
     const teks = typeof (/** @type {any} */ (h.data))?.teks === 'string' ? /** @type {any} */ (h.data).teks.slice(0, MAKS_KLIP) : '';
     return { ok: true, teks };
+  });
+
+  // ---- Layar laptop dari HP (hanya perangkat kendali): atur tampilan, lihat keadaan, screenshot sekali ambil ----
+  // Isi layar tidak pernah masuk log peristiwa atau database: gambar hanya lewat jawaban satu permintaan ini, dan izinnya ada di laptop.
+  const lewatLaptop = async (/** @type {any} */ reply, /** @type {Record<string, unknown>} */ perintah) => {
+    const h = await kendaliPresentasi.perintahLaptop(perintah);
+    return h.ok ? h : reply.code(502).send({ galat: h.galat });
+  };
+  app.get('/layar/status', { preHandler: wajib('kendali') }, async (_req, reply) => {
+    const p = keadaan.presentasi;
+    const umum = { privat, presentasi: p ? { jenis: p.jenis } : null };
+    if (!kendaliPresentasi.layarTerhubung()) return { terhubung: false, ...umum, laptop: null };
+    const h = await lewatLaptop(reply, { aksi: 'layar_status' });
+    if (reply.sent) return;
+    return { terhubung: true, ...umum, laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) };
+  });
+  app.post('/layar/atur', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const b = SkemaAturLayar.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'pilihan tampilan tidak sah' });
+    const h = await lewatLaptop(reply, { aksi: 'layar_atur', ...b.data });
+    if (reply.sent) return;
+    return { ok: true, laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) };
+  });
+  app.get('/layar/tangkap', { preHandler: wajib('kendali') }, async (_req, reply) => {
+    const h = await lewatLaptop(reply, { aksi: 'layar_tangkap' });
+    if (reply.sent) return;
+    const gambar = periksaGambarLayar(/** @type {any} */ (h).data);
+    if (!gambar) return reply.code(502).send({ galat: 'Layar laptop mengirim gambar yang tidak sah.' });
+    return reply.header('content-type', 'image/jpeg').header('cache-control', 'private, no-store').header('x-content-type-options', 'nosniff').send(gambar);
   });
 
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));

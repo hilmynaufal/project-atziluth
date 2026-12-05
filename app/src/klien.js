@@ -2,17 +2,19 @@
 // riwayat obrolan, dan perintah. Semua ketergantungan peramban (fetch, WebSocket, penyimpanan,
 // pewaktu) bisa diganti, sehingga seluruh logika diuji terhadap server asli di Node.
 import { keadaanAwal, terapkan } from '@atziluth/bersama/reducer';
+import { JENIS_REKAP, susunRekap } from './rekap-logika.js';
 
 /** Jeda sambung ulang (ms): 1, 2, 4, 8, 16, lalu 30 detik. */
 export const JEDA_SAMBUNG = [1000, 2000, 4000, 8000, 16000, 30000];
 /** Server mengirim sistem.status tiap 2 detik; peramban tidak melihat ping, jadi itu detak jantungnya. */
 export const BATAS_SENYAP_MS = 7000;
 const RIWAYAT_PERISTIWA = 300;
+const BATAS_REKAP = 1500;
 
 /**
  * @typedef {'pairing' | 'menyambung' | 'terhubung' | 'terputus'} Fase
  * @typedef {{ seq: number, a: string, d: 'pengguna' | 'asisten' | 'galat' | 'info' | 'alat' | 'gambar', teks: string, t: string, gambar?: string }} Pesan
- * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
+ * @typedef {{ fase: Fase, keadaan: import('@atziluth/bersama/reducer').Keadaan, pesan: Pesan[], rekap: import('./rekap-logika.js').Rekap[], perangkat: { id: string, nama: string, lingkup: string } | null, galat: string | null }} StatusKlien
  * @typedef {{ get: (k: string) => string | null, set: (k: string, v: string) => void, remove: (k: string) => void }} Simpanan
  */
 
@@ -29,7 +31,9 @@ const RIWAYAT_PERISTIWA = 300;
 export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(globalThis), SocketKelas = globalThis.WebSocket, jeda = JEDA_SAMBUNG, batasSenyapMs = BATAS_SENYAP_MS, asalHalaman = () => globalThis.location.origin }) {
   const KUNCI = 'atz.token';
   /** @type {StatusKlien} */
-  let s = { fase: simpan.get(KUNCI) ? 'menyambung' : 'pairing', keadaan: keadaanAwal(), pesan: [], perangkat: null, galat: null };
+  let s = { fase: simpan.get(KUNCI) ? 'menyambung' : 'pairing', keadaan: keadaanAwal(), pesan: [], rekap: [], perangkat: null, galat: null };
+  /** Peristiwa untuk rekap kerja (per seq, supaya riwayat yang datang belakangan tidak tertimpa peristiwa langsung). @type {Map<number, any>} */
+  const peristiwaRekap = new Map();
   /** @type {Set<(s: StatusKlien) => void>} */
   const pendengar = new Set();
   /** Peristiwa sementara (tidak disimpan, tanpa seq) seperti penunjuk; tidak mengubah keadaan. @type {Set<(m: any) => void>} */
@@ -74,6 +78,15 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       default: return null;
     }
   }
+  /** @param {any[]} baru @returns {import('./rekap-logika.js').Rekap[] | null} rekap baru bila ada yang berubah */
+  function gabungRekap(baru) {
+    let ubahan = false;
+    for (const p of baru) if (typeof p?.seq === 'number' && JENIS_REKAP.has(p.jenis) && !peristiwaRekap.has(p.seq)) { peristiwaRekap.set(p.seq, p); ubahan = true; }
+    if (!ubahan) return null;
+    if (peristiwaRekap.size > BATAS_REKAP) for (const k of [...peristiwaRekap.keys()].sort((a, b) => a - b).slice(0, peristiwaRekap.size - BATAS_REKAP)) peristiwaRekap.delete(k);
+    return susunRekap([...peristiwaRekap.values()].sort((a, b) => a.seq - b.seq));
+  }
+
   /** @param {Pesan[]} baru */
   function gabungPesan(baru) {
     if (!baru.length) return;
@@ -89,6 +102,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       if (!r.ok) return;
       const { peristiwa } = /** @type {{ peristiwa: any[] }} */ (await r.json());
       gabungPesan(peristiwa.map(jadiPesan).filter((m) => m !== null));
+      const rekap = gabungRekap(peristiwa);
+      if (rekap) ubah({ rekap });
       punyaRiwayat = true;
     } catch { /* dicoba lagi pada sambungan berikutnya */ }
   }
@@ -103,13 +118,15 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       // (seq server lebih kecil dari pesan yang kita punya, mis. DB diganti).
       const ulang = terpotong || seq < (s.pesan.at(-1)?.seq ?? 0);
       percobaan = 0;
-      ubah({ keadaan, fase: 'terhubung', galat: null, ...(ulang ? { pesan: [] } : {}) });
+      if (ulang) peristiwaRekap.clear();
+      ubah({ keadaan, fase: 'terhubung', galat: null, ...(ulang ? { pesan: [], rekap: [] } : {}) });
       if (ulang || !punyaRiwayat) { punyaRiwayat = false; muatRiwayat(); }
       return;
     }
     const pesan = jadiPesan(m);
     if (pesan) gabungPesan([pesan]);
-    ubah({ keadaan: terapkan(s.keadaan, m) });
+    const rekap = gabungRekap([m]);
+    ubah({ keadaan: terapkan(s.keadaan, m), ...(rekap ? { rekap } : {}) });
   }
 
   function hentikanPantauan() { if (pewaktuSenyap) { clearInterval(pewaktuSenyap); pewaktuSenyap = null; } }
@@ -127,7 +144,8 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     ws = null; hentikanPantauan();
     if (pewaktuUlang) { clearTimeout(pewaktuUlang); pewaktuUlang = null; }
     punyaRiwayat = false; percobaan = 0;
-    ubah({ fase: 'pairing', keadaan: keadaanAwal(), pesan: [], perangkat: null, galat });
+    peristiwaRekap.clear();
+    ubah({ fase: 'pairing', keadaan: keadaanAwal(), pesan: [], rekap: [], perangkat: null, galat });
   }
 
   async function sambungkan() {
@@ -282,6 +300,31 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
         const j = /** @type {any} */ (await r.json().catch(() => ({})));
         return r.ok ? { ok: true, teks: String(j.teks ?? ''), galat: null } : { ok: false, teks: '', galat: String(j.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, teks: '', galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Keadaan layar laptop: tersambung atau tidak, pilihan tampilan, dan keadaan kasar (tanpa isi layar). */
+    async layarStatus() {
+      try {
+        const r = await fetchFn(`${awal()}/layar/status`, { headers: auth() });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, terhubung: j.terhubung === true, laptop: j.laptop ?? null, presentasi: j.presentasi ?? null, galat: null } : { ok: false, terhubung: false, laptop: null, presentasi: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, terhubung: false, laptop: null, presentasi: null, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Mengubah tampilan di layar laptop: { tampilan, intensitas, suara, jedaOtomatis, sudut } (sebagian saja boleh). @param {Record<string, string | boolean>} p */
+    async layarAtur(p) {
+      try {
+        const r = await fetchFn(`${awal()}/layar/atur`, { method: 'POST', headers: { ...auth(), 'content-type': 'application/json' }, body: JSON.stringify(p) });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, laptop: j.laptop ?? null, galat: null } : { ok: false, laptop: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, laptop: null, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Satu screenshot layar utama laptop (hanya bila diizinkan di laptop). Gambar tidak disimpan di mana pun selain halaman ini. */
+    async layarTangkap() {
+      try {
+        const r = await fetchFn(`${awal()}/layar/tangkap`, { headers: auth() });
+        if (r.ok) return { ok: true, blob: await r.blob(), galat: null };
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return { ok: false, blob: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, blob: null, galat: 'Laptop tidak terjangkau.' }; }
     },
     /** Kunci publik VAPID untuk berlangganan push. */
     async ambilKunciPush() {

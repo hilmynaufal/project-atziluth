@@ -53,7 +53,7 @@ klien.sementara(async (m) => {
     const { id, ...perintah } = m.data;
     /** @type {{ ok: boolean, galat?: string, data?: unknown }} */
     let hasil = { ok: false, galat: 'Aplikasi layar laptop tidak mendukung alat ini.' };
-    try { if (api?.alat) hasil = await api.alat(perintah); } catch { hasil = { ok: false, galat: 'Gagal melaksanakan di layar laptop.' }; }
+    try { if (typeof perintah.aksi === 'string' && perintah.aksi.startsWith('layar_')) { if (api?.layar) hasil = await api.layar(perintah); } else if (api?.alat) hasil = await api.alat(perintah); } catch { hasil = { ok: false, galat: 'Gagal melaksanakan di layar laptop.' }; }
     await klien.laporAlat({ id, ok: hasil.ok === true, ...(hasil.galat ? { galat: String(hasil.galat).slice(0, 300) } : {}), ...(hasil.ok ? { data: hasil.data } : {}) });
   }
 });

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('atzOverlay', {
   tombol: (nama) => ipcRenderer.send('atz:tombol', String(nama)),
   penunjuk: (d) => { if (d && typeof d === 'object') ipcRenderer.send('atz:penunjuk', { aksi: String(d.aksi), dx: Number(d.dx), dy: Number(d.dy), ganda: d.ganda === true }); },
   alat: (d) => ipcRenderer.invoke('atz:alat', d && typeof d === 'object' ? { aksi: String(d.aksi), ref: typeof d.ref === 'string' ? d.ref : '', teks: typeof d.teks === 'string' ? d.teks : '', arah: typeof d.arah === 'string' ? d.arah : '', jumlah: Number(d.jumlah) } : null),
+  // Perintah layar dari HP (status, atur tampilan, screenshot): hanya bentuk yang dikenal diteruskan; cangkang memeriksa ulang isinya.
+  layar: (d) => ipcRenderer.invoke('atz:layar', d && typeof d === 'object' ? { aksi: String(d.aksi), tampilan: typeof d.tampilan === 'string' ? d.tampilan : undefined, intensitas: typeof d.intensitas === 'string' ? d.intensitas : undefined, sudut: typeof d.sudut === 'string' ? d.sudut : undefined, suara: typeof d.suara === 'boolean' ? d.suara : undefined, jedaOtomatis: typeof d.jedaOtomatis === 'boolean' ? d.jedaOtomatis : undefined } : null),
   tutupPresentasi: () => ipcRenderer.send('atz:tutup-presentasi'),
   // Halaman efek tepi layar: memberi tahu apakah efek aktif, dan menerima opsi (mode + intensitas) dari cangkang.
   tepiAktif: (b) => ipcRenderer.send('atz:tepi-aktif', b === true),

@@ -10,6 +10,7 @@ import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
+import { formatLama, lamaDetik, offsetItem } from './rekap-logika.js';
 
 const html = htm.bind(h);
 
@@ -124,6 +125,89 @@ function Notifikasi({ klien }) {
   </div>`;
 }
 
+const HASIL_REKAP = /** @type {Record<string, [string, string]>} */ ({ berjalan: ['●', 'sedang bekerja'], selesai: ['✓', 'selesai'], gagal: ['✕', 'gagal'], dihentikan: ['■', 'dihentikan'] });
+
+/** Rekap kerja: tugas terakhir dengan lama kerja, jumlah alat, dan linimasa langkah (dibuka dengan mengetuk barisnya). */
+function RekapKerja({ rekap }) {
+  const [semua, setSemua] = useState(false);
+  if (!rekap.length) return html`<p class="redup kosong">Belum ada pekerjaan. Rekap muncul setelah asisten mengerjakan sesuatu.</p>`;
+  const sekarang = Date.now();
+  const tampil = semua ? rekap.slice(0, 15) : rekap.slice(0, 4);
+  return html`<div class="daftar rekap">
+    ${tampil.map((r) => {
+      const [tanda, kata] = HASIL_REKAP[r.hasil] ?? ['•', r.hasil];
+      return html`<details key=${r.id} class=${'rekap-tugas ' + r.hasil}>
+        <summary>
+          <span class="rekap-ava"><${Maskot} id=${r.asisten} pose="diam" bingkai=${0} kelas="kecil" /></span>
+          <span class="rekap-isi"><span class="potong">${r.perintah || 'Tugas ' + namaDari(r.asisten)}</span>
+            <small><span class="rekap-tanda" aria-label=${kata}>${tanda}</span> ${namaDari(r.asisten)} · ${kata} · ${formatLama(lamaDetik(r, sekarang))}${r.alat ? ` · ${r.alat} alat` : ''}${r.izin ? ` · ${r.izin} izin${r.ditolak ? ` (${r.ditolak} ditolak)` : ''}` : ''}</small></span>
+        </summary>
+        <ol class="rekap-garis">
+          ${r.linimasa.length ? r.linimasa.map((x, i) => html`<li key=${i} class=${x.jenis}><time>${offsetItem(r, x)}</time><span>${x.jenis === 'alat' ? html`<i class=${'ok-' + String(x.ok)} aria-hidden="true">${x.ok === null ? '…' : x.ok ? '✓' : '✕'}</i> ` : null}${x.teks}</span></li>`) : html`<li class="redup">Tidak ada langkah tercatat.</li>`}
+          ${r.galat ? html`<li class="galat-rekap"><time>${r.akhirT ? offsetItem(r, { t: r.akhirT, jenis: 'langkah', teks: '' }) : ''}</time><span>${r.galat}</span></li>` : null}
+        </ol>
+      </details>`;
+    })}
+    ${rekap.length > 4 ? html`<button class="tautan" onClick=${() => setSemua(!semua)}>${semua ? 'Tampilkan lebih sedikit' : `Tampilkan lebih banyak (${Math.min(rekap.length, 15)})`}</button>` : null}
+  </div>`;
+}
+
+const MODE_LAYAR = /** @type {[string, string, string][]} */ ([['maskot', 'Maskot', 'Hanya maskot di pojok layar.'], ['efek', 'Efek tepi', 'Cahaya di tepi layar dan pil status saat agen bekerja.'], ['takeover', 'Takeover', 'Layar diredupkan dan narasi besar saat agen bekerja.']]);
+const INTENSITAS_LAYAR = /** @type {[string, string][]} */ ([['rendah', 'Rendah'], ['sedang', 'Sedang'], ['tinggi', 'Tinggi']]);
+const KEADAAN_LAYAR = /** @type {Record<string, string>} */ ({ normal: 'layar biasa', penuh: 'aplikasi layar penuh', presentasi: 'mode presentasi', terkunci: 'terkunci', 'tak-diketahui': 'belum diketahui' });
+
+/**
+ * Layar laptop dari HP: mengatur mode tampilan, melihat keadaan kasarnya, dan (bila pemilik laptop mengizinkan) satu screenshot
+ * sekali ambil. Gambar hanya hidup di halaman ini: tidak disimpan di server, laptop, atau riwayat, dan hilang saat ditutup.
+ */
+function LayarLaptop({ klien }) {
+  const [st, setSt] = useState(/** @type {{ terhubung: boolean, laptop: any } | null} */ (null));
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const [sibuk, setSibuk] = useState(false);
+  const [mengambil, setMengambil] = useState(false);
+  const [foto, setFoto] = useState(/** @type {{ url: string, waktu: string } | null} */ (null));
+  const muat = async () => { const r = await klien.layarStatus(); if (r.ok) { setSt({ terhubung: r.terhubung, laptop: r.laptop }); setGalat(null); } else setGalat(r.galat); };
+  useEffect(() => {
+    void muat();
+    const w = setInterval(() => { if (document.visibilityState === 'visible') void muat(); }, 15_000);
+    return () => clearInterval(w);
+  }, []);
+  useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
+
+  async function atur(/** @type {Record<string, string | boolean>} */ p) {
+    setSibuk(true); setGalat(null);
+    const r = await klien.layarAtur(p);
+    setSibuk(false);
+    if (r.ok && r.laptop) setSt({ terhubung: true, laptop: r.laptop }); else setGalat(r.galat ?? 'Gagal mengubah.');
+  }
+  async function lihat() {
+    setMengambil(true); setGalat(null);
+    const r = await klien.layarTangkap();
+    setMengambil(false);
+    if (r.ok && r.blob) { setFoto({ url: URL.createObjectURL(r.blob), waktu: new Date().toISOString() }); void muat(); } else setGalat(r.galat ?? 'Gagal mengambil layar.');
+  }
+
+  const lap = st?.laptop;
+  const bisa = Boolean(st?.terhubung && lap) && !sibuk;
+  return html`<section class="kartu layar-laptop">
+    ${!st ? html`<p class="redup kecil">${galat ?? 'Memeriksa layar laptop…'}</p>`
+      : !st.terhubung || !lap ? html`<p class="redup kecil">Aplikasi layar laptop belum tersambung, jadi tampilannya belum bisa diatur dari sini.</p>`
+      : html`
+      <p class="redup kecil">Layar: ${KEADAAN_LAYAR[lap.keadaanLayar] ?? 'belum diketahui'} · ${lap.presentasi ? 'ada presentasi' : 'tanpa presentasi'} · ${lap.jumlahLayar} layar${lap.efekDimatikan ? ' · efek dimatikan sementara di laptop' : ''}</p>
+      <div class="segmen" role="radiogroup" aria-label="Mode tampilan saat bekerja">${MODE_LAYAR.map(([id, nama]) => html`<button key=${id} role="radio" aria-checked=${lap.tampilan === id} disabled=${!bisa} onClick=${() => lap.tampilan !== id && atur({ tampilan: id })}>${nama}</button>`)}</div>
+      <p class="redup kecil">${MODE_LAYAR.find(([id]) => id === lap.tampilan)?.[2]}</p>
+      ${lap.tampilan === 'maskot' ? null : html`<div class="segmen kecil" role="radiogroup" aria-label="Intensitas cahaya">${INTENSITAS_LAYAR.map(([id, nama]) => html`<button key=${id} role="radio" aria-checked=${lap.intensitas === id} disabled=${!bisa} onClick=${() => lap.intensitas !== id && atur({ intensitas: id })}>${nama}</button>`)}</div>`}
+      <label class="sakelar"><span>Suara halus</span><input type="checkbox" checked=${lap.suara} disabled=${!bisa} onChange=${(/** @type {any} */ e) => atur({ suara: e.target.checked })} /></label>
+      <label class="sakelar"><span>Jeda otomatis di layar penuh</span><input type="checkbox" checked=${lap.jedaOtomatis} disabled=${!bisa} onChange=${(/** @type {any} */ e) => atur({ jedaOtomatis: e.target.checked })} /></label>
+      <button class="tombol-k" disabled=${mengambil || !lap.izinLihatLayar} onClick=${lihat}>${mengambil ? 'Mengambil…' : '👁 Lihat layar sekarang'}</button>
+      ${lap.izinLihatLayar
+        ? html`<p class="redup kecil">Satu gambar layar utama, tidak disimpan, dan laptop menampilkan notifikasi saat dilihat.${lap.terakhirDilihat ? ` Terakhir dilihat ${jam(lap.terakhirDilihat)}.` : ''}</p>`
+        : html`<p class="redup kecil">Melihat layar dimatikan di laptop. Untuk memakainya, centang "Izinkan HP melihat layar" di menu baki Atziluth.</p>`}
+      ${foto ? html`<figure class="foto-layar"><img src=${foto.url} alt="Screenshot layar laptop" /><figcaption><span>Diambil ${jam(foto.waktu)}</span><button class="tautan" onClick=${() => setFoto(null)}>Tutup gambar</button></figcaption></figure>` : null}`}
+    ${galat && st ? html`<p class="galat-layar" role="alert">${galat}</p>` : null}
+  </section>`;
+}
+
 export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
   const bingkai = useDetak();
   const sekarang = Date.now();
@@ -157,10 +241,13 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
       <${Meter} nama="CPU" nilai=${sistem?.cpu} /><${Meter} nama="Memori" nilai=${sistem?.ram} /><${Meter} nama="Disk" nilai=${sistem?.disk} />
       <p class="redup kecil">Baterai: ${typeof sistem?.baterai === 'number' ? Math.round(sistem.baterai) + '%' : 'belum terbaca'}</p>
     </section>
+    ${status.perangkat?.lingkup === 'lihat' || fase !== 'terhubung' ? null : html`<h3 class="sub">Layar laptop</h3><${LayarLaptop} klien=${klien} />`}
     <h3 class="sub">Terakhir <button class="tautan" onClick=${() => pindah('perintah')}>buka obrolan ›</button></h3>
     ${terakhir.length ? html`<div class="daftar">${terakhir.map((m) => html`<button key=${m.seq} class="baris" onClick=${() => pindah('perintah')}>
       <span class="kecil-tag">${m.d === 'pengguna' ? `Kamu → ${namaDari(m.a)}` : namaDari(m.a)} · ${jam(m.t)}</span><span class="potong">${ringkasPesan(m)}</span></button>`)}</div>`
       : html`<p class="redup kosong">Belum ada percakapan. Mulai dari tab Perintah.</p>`}
+    <h3 class="sub">Rekap kerja <span>${(status.rekap ?? []).length ? (status.rekap ?? []).length + ' tugas' : ''}</span></h3>
+    <${RekapKerja} rekap=${status.rekap ?? []} />
     <h3 class="sub">Perangkat ini</h3>
     <section class="kartu perangkat">
       <p><b>${status.perangkat?.nama ?? 'Perangkat ini'}</b><small>${status.perangkat?.lingkup === 'lihat' ? 'hanya melihat' : 'kendali penuh'}</small></p>

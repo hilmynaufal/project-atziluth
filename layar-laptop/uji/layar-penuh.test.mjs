@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { layarDipakaiPenuh, pantauLayarPenuh } from '../src/layar-penuh.mjs';
+import { keadaanLayar, layarDipakaiPenuh, pantauLayarPenuh } from '../src/layar-penuh.mjs';
 
 /** Proses tiruan: stdout yang bisa ditulisi, exit/error yang bisa dipicu, kill tercatat. */
 function prosesPalsu() {
@@ -56,4 +56,25 @@ test('pantauLayarPenuh: proses mati atau gagal jalan tidak menahan efek; sistem 
   assert.equal(m.aktif, false);
   m.henti();
   assert.equal(dipanggil, false);
+});
+
+test('keadaanLayar: nama keadaan untuk status di HP', () => {
+  assert.equal(keadaanLayar(1), 'terkunci');
+  assert.equal(keadaanLayar(2), 'penuh');
+  assert.equal(keadaanLayar(3), 'penuh');
+  assert.equal(keadaanLayar(4), 'presentasi');
+  for (const k of [5, 6, 7]) assert.equal(keadaanLayar(k), 'normal', String(k));
+  assert.equal(keadaanLayar(null), 'tak-diketahui');
+  assert.equal(keadaanLayar(99), 'tak-diketahui');
+});
+
+test('pantauLayarPenuh: padaKode melaporkan tiap kode berubah dan null saat berhenti', async () => {
+  const p = prosesPalsu();
+  const kode = [];
+  const m = pantauLayarPenuh({ platform: 'win32', padaUbah: () => {}, padaKode: (k) => kode.push(k), mulaiProses: /** @type {any} */ (() => p) });
+  for (const b of ['5', 'sampah', '1', '2']) p.stdout.write(b + '\n');
+  await tunggu();
+  assert.deepEqual(kode, [5, 1, 2]);
+  m.henti();
+  assert.deepEqual(kode, [5, 1, 2, null]);
 });

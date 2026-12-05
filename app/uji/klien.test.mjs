@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buatKlien } from '../src/klien.js';
-import { nyalakan, kirimJson, daftar, llmPalsu, tunda, tungguSampai } from '../../server/uji/bantu.mjs';
+import { nyalakan, kirimJson, daftar, llmPalsu, tunda, tungguSampai, sambung } from '../../server/uji/bantu.mjs';
 
 const simpananMemori = () => { const m = new Map(); return { get: (k) => m.get(k) ?? null, set: (k, v) => m.set(k, v), remove: (k) => m.delete(k), isi: m }; };
 
@@ -243,4 +243,86 @@ test('izin: perangkat lihat tidak menerima pratinjau dan ditolak saat memutuskan
   assert.equal(r.ok, false);
   await kendali.putuskanIzin(kendali.ambil().keadaan.izin[0].izinId, 'tidak');
   await tunggu(kendali, (st) => st.keadaan.mode === 'selesai', 'tugas tidak selesai');
+});
+
+test('rekap kerja: tugas selesai muncul langsung dengan langkah dan alatnya, dan juga saat dimuat dari riwayat', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { buatAlatBerkas } = await import('../../server/src/alat/berkas.js');
+  const dasar = mkdtempSync(join(tmpdir(), 'atz-rekap-')); const akar = join(dasar, 'r'); mkdirSync(akar);
+  writeFileSync(join(akar, 'halo.txt'), 'isi');
+  t.after(() => rmSync(dasar, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const llm = llmPalsu((_a, n) => (n === 1
+    ? { teks: '', pemakaian: null, panggilan: [{ id: 'c1', nama: 'baca_berkas', argumenMentah: '{"jalur":"halo.txt"}' }] }
+    : { teks: 'Isinya pendek.', pemakaian: null, panggilan: [] }));
+  const s = await nyalakan(t, { llm, alat: buatAlatBerkas({ akar }) });
+  const { k } = klienUji(t, s);
+  await k.pasangkan(kodeBaru(s), 'HP');
+  await tunggu(k, (st) => st.fase === 'terhubung');
+  assert.deepEqual(k.ambil().rekap, []);
+  await k.kirim('baca halo.txt');
+  await tunggu(k, (st) => st.rekap[0]?.hasil === 'selesai', 'rekap tidak selesai');
+  const r = k.ambil().rekap;
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].perintah, r[0].asisten, r[0].alat], ['baca halo.txt', 'atz', 1]);
+  assert.ok(r[0].linimasa.some((i) => i.jenis === 'alat' && i.teks === 'Membaca halo.txt' && i.ok === true), 'alat dengan hasilnya');
+  assert.ok(r[0].linimasa.some((i) => i.jenis === 'langkah'), 'langkah kerja ikut');
+
+  // Klien baru: seluruhnya dari riwayat.
+  const simpan = simpananMemori(); simpan.set('atz.token', daftar(s).token);
+  const { k: k2 } = klienUji(t, s, { simpan });
+  k2.mulai();
+  await tunggu(k2, (st) => st.rekap.length === 1 && st.rekap[0].hasil === 'selesai', 'rekap dari riwayat tidak termuat');
+  assert.deepEqual(k2.ambil().rekap.map((x) => [x.id, x.perintah, x.alat]), r.map((x) => [x.id, x.perintah, x.alat]));
+
+  // Perangkat lihat tidak memuat isi obrolan, jadi tidak ada perintah; rekap tetap tidak melempar.
+  const { k: k3 } = klienUji(t, s);
+  await k3.pasangkan(kodeBaru(s, 'lihat'), 'Layar');
+  await tunggu(k3, (st) => st.fase === 'terhubung');
+});
+
+test('layar laptop dari HP: status, atur tampilan, dan screenshot lewat klien', async (t) => {
+  const s = await nyalakan(t, { waktuLayarMs: 500 });
+  const { k } = klienUji(t, s);
+  await k.pasangkan(kodeBaru(s), 'HP uji');
+  await tunggu(k, (st) => st.fase === 'terhubung', 'tidak tersambung');
+  assert.deepEqual(await k.layarStatus(), { ok: true, terhubung: false, laptop: null, presentasi: null, galat: null });
+  const tokenLayar = daftar(s, 'lihat', 'layar').token;
+  const layar = sambung(t, s, tokenLayar); await layar.tunggu(1);
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+  let tampilan = 'efek';
+  const diproses = new Set();
+  const pewaktu = setInterval(async () => {
+    for (const m of layar.pesan.filter((p) => p.jenis === 'presentasi.alat' && !diproses.has(p.data.id))) {
+      diproses.add(m.data.id);
+      const { id, ...p } = m.data;
+      if (p.aksi === 'layar_atur') tampilan = p.tampilan ?? tampilan;
+      const h = p.aksi === 'layar_tangkap' ? { ok: true, data: { gambar: JPEG.toString('base64') } } : { ok: true, data: { tampilan, izinLihatLayar: true, keadaanLayar: 'normal', jumlahLayar: 1 } };
+      await kirimJson(s, '/presentasi/hasil', tokenLayar, { id, ...h });
+    }
+  }, 10);
+  t.after(() => clearInterval(pewaktu));
+  const st = await k.layarStatus();
+  assert.equal(st.ok, true); assert.equal(st.terhubung, true); assert.equal(st.laptop.tampilan, 'efek'); assert.equal(st.laptop.izinLihatLayar, true);
+  const a = await k.layarAtur({ tampilan: 'takeover' });
+  assert.equal(a.ok, true); assert.equal(a.laptop.tampilan, 'takeover');
+  const buruk = await k.layarAtur({ tampilan: 'rahasia' });
+  assert.equal(buruk.ok, false); assert.match(buruk.galat, /tidak sah/);
+  const f = await k.layarTangkap();
+  assert.equal(f.ok, true); assert.equal(f.blob.type, 'image/jpeg'); assert.equal(f.blob.size, JPEG.length);
+});
+
+test('layar laptop dari HP: tanpa server atau tanpa layar, galatnya jelas', async (t) => {
+  const k = buatKlien({ simpan: simpananMemori(), basis: 'http://127.0.0.1:1' });
+  t.after(() => k.tutup());
+  assert.equal((await k.layarStatus()).galat, 'Laptop tidak terjangkau.');
+  assert.equal((await k.layarAtur({ suara: true })).ok, false);
+  assert.equal((await k.layarTangkap()).blob, null);
+  const s = await nyalakan(t, { waktuLayarMs: 300 });
+  const { k: k2 } = klienUji(t, s);
+  await k2.pasangkan(kodeBaru(s), 'HP');
+  await tunggu(k2, (st) => st.fase === 'terhubung', 'tidak tersambung');
+  const f = await k2.layarTangkap();
+  assert.equal(f.ok, false); assert.match(f.galat, /tidak tersambung/);
 });

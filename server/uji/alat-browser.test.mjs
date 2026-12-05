@@ -92,6 +92,26 @@ test('pengalihan ke host yang belum disetujui diblokir; setelah disetujui host i
   assert.equal((await bukaIzin(alat, 'https://b.org/masuk')).ok, true);
 });
 
+test('apex dan www satu situs: pengalihan di antaranya diikuti dan tidak minta izin lagi; subdomain lain tetap diblokir', async (t) => {
+  const { alat } = siapkan(t, {
+    'https://youtube.com/': { alihKe: 'https://www.youtube.com/' }, 'https://www.youtube.com/': { teks: 'beranda', judul: 'YouTube' },
+    'https://contoh.org/': { alihKe: 'https://www.contoh.org/', lolosAlih: true }, 'https://www.contoh.org/': { teks: 'www', judul: 'Contoh' },
+    'https://a.org/': { alihKe: 'https://login.a.org/' }, 'https://login.a.org/': { teks: 'login' },
+  });
+  const h = await bukaIzin(alat, 'https://youtube.com/');
+  assert.equal(h.ok, true, h.teks);
+  assert.match(h.teks, /Alamat: https:\/\/www\.youtube\.com\//);
+  assert.equal(alat.perluIzin('buka_halaman', { url: 'https://www.youtube.com/watch?v=1' }), false, 'kembarannya sudah disetujui');
+  assert.equal(alat.perluIzin('buka_halaman', { url: 'https://youtube.com/x' }), false);
+  assert.equal(alat.perluIzin('buka_halaman', { url: 'https://m.youtube.com/' }), true, 'subdomain lain bukan kembaran');
+  // Edge nyata: pengalihan tidak melewati penjaga; pemeriksaan URL akhir juga memakai aturan yang sama.
+  assert.equal((await bukaIzin(alat, 'https://contoh.org/')).ok, true);
+  // Kebalikannya: yang disetujui www, yang dibuka apex.
+  assert.equal(alat.perluIzin('buka_halaman', { url: 'https://www.contoh.org/' }), false);
+  const x = await bukaIzin(alat, 'https://a.org/');
+  assert.equal(x.ok, false); assert.equal(x.ringkas, 'Pengalihan diblokir'); assert.match(x.teks, /login\.a\.org/);
+});
+
 test('pengalihan yang lolos dari penjaga permintaan (perilaku Edge nyata) tetap ditolak lewat pemeriksaan URL akhir', async (t) => {
   const { alat } = siapkan(t, { 'https://a.org/': { alihKe: 'https://b.org/', lolosAlih: true } });
   const h = await bukaIzin(alat, 'https://a.org/');

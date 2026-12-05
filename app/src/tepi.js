@@ -2,13 +2,15 @@
 // - Cahaya lembut di pinggir layar selama agen bekerja (tepi-logika.js menurunkan keadaannya).
 // - Pil status di tepi atas (siapa dan sedang apa), dan narasi besar di mode takeover.
 // - Suara halus opsional pada perpindahan penting.
-// - Panel kerja: saat Yetzirah bekerja di Rakit, panggung duo Rakit (mesin.ts) digerakkan sinyal kerja.sinyal yang nyata.
+// - Panel kerja: saat Yetzirah bekerja di Rakit, panggung duo Rakit (mesin.ts) digerakkan sinyal kerja.sinyal yang nyata; saat
+//   Beriah atau Assiah bekerja, meja riset atau jendela browser sederhana (panel-kerja.js) digerakkan sinyal yang sama.
 // Mode (maskot / efek / takeover), intensitas, pojok, dan ruang kerja datang dari cangkang lewat window.atzOverlay; di
 // peramban biasa dari alamat: ?tampilan=takeover&inten=0.75&sudut=kanan-bawah, dan ?paksa=alat|berpikir|izin|selesai|galat
 // &asisten=yet untuk mencoba cahaya saja.
 import { buatKlien } from './klien.js';
 import { buatSimpanan } from './simpanan.js';
-import { keadaanTepi, isiPil, barisNarasi, nadaUntuk, WARNA_IZIN, WARNA_SELESAI, WARNA_GALAT } from './tepi-logika.js';
+import { keadaanTepi, isiPil, barisNarasi, nadaUntuk, jenisPanel, WARNA_IZIN, WARNA_SELESAI, WARNA_GALAT } from './tepi-logika.js';
+import { buatPanelKerja } from './panel-kerja.js';
 import { buatSuara } from './tepi-suara.js';
 import { TOKOH, gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { turunkanPose } from '@atziluth/bersama/reducer';
@@ -24,8 +26,8 @@ akar.innerHTML = `<div class="redup"></div>
 <div class="narasi" id="narasi" aria-hidden="true"></div>
 <div class="panel" id="panel" aria-hidden="true">
   <div class="kepala"><canvas id="kepalaYet" width="32" height="32"></canvas>
-    <div class="teks"><div class="atas"><b>YETZIRAH</b> MENGAWASI</div><div class="kata" id="kata">Menunggu agen</div><div class="sub" id="sub"></div></div></div>
-  <div id="panggung"></div>
+    <div class="teks"><div class="atas"><b id="atasNama">YETZIRAH</b> <span id="atasKata">MENGAWASI</span></div><div class="kata" id="kata">Menunggu agen</div><div class="sub" id="sub"></div></div></div>
+  <div id="panggung"></div><div id="panggungKerja"></div>
 </div>`;
 
 // Palet panggung gelap: warna Rakit yang dinaikkan supaya terbaca di latar gelap (huruf peta tetap sama).
@@ -71,55 +73,85 @@ function tampil(t) {
 }
 
 /* ---- Panel kerja ---- */
+const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const panel = /** @type {HTMLElement} */ (document.getElementById('panel'));
 const kepalaYet = /** @type {HTMLCanvasElement} */ (document.getElementById('kepalaYet'));
 /** @type {ReturnType<typeof buatDuo> | null} */ let duo = null;
+/** Panel Beriah atau Assiah yang sedang tampil, dan jenis panel (siapa) yang sedang dipasang. */
+/** @type {ReturnType<typeof buatPanelKerja> | null} */ let kecil = null;
+/** @type {'ber' | 'ass' | 'yet'} */ let jenisKini = 'yet';
+const NAMA_PANEL = /** @type {const} */ ({ yet: ['YETZIRAH', 'MENGAWASI'], ber: ['BERIAH', 'MENELITI'], ass: ['ASSIAH', 'MELAKUKAN'] });
 /** @type {ReturnType<typeof setTimeout> | null} */ let lepasDuo = null;
 let seqDiputar = 0;
 /** @type {string} */ let faseDuo = '';
 let tick = 0;
 
+/** Membuang panel yang terpasang (panggung duo Yetzirah atau panel kecil Beriah/Assiah). */
+function buangPanel() {
+  duo?.hapus(); duo = null;
+  kecil?.hapus(); kecil = null;
+}
+
+/** Memasang panel untuk satu jenis: kepala (nama, warna) dan isinya. @param {'ber' | 'ass' | 'yet'} jenis @param {import('@atziluth/bersama/reducer').Keadaan} k */
+function pasangPanel(jenis, k) {
+  jenisKini = jenis;
+  const [nama, kata] = NAMA_PANEL[jenis];
+  el('atasNama').textContent = nama; el('atasNama').style.color = TOKOH[jenis].fur;
+  el('atasKata').textContent = kata;
+  el('kata').textContent = 'Menunggu agen'; el('sub').textContent = '';
+  if (jenis === 'yet') {
+    duo = buatDuo(el('panggung'), {
+      bertanya: 'pikir',
+      padaStatus: ({ siapa, kata, alat }) => {
+        const [, ...rinci] = alat.split(' · ');
+        el('kata').textContent = kata;
+        el('sub').textContent = `${siapa === 'k2' ? 'Koding' : siapa === 'k1' ? 'Panel' : 'Panel dan Koding'} · ${rinci.join(' · ') || alat.replace(/^rakit_/, '')}`;
+      },
+    });
+    seqDiputar = (k.kerja.at(-5)?.seq ?? 0);   // bergabung di tengah pekerjaan: hanya beberapa sinyal terakhir
+    faseDuo = 'membangun';
+    duo.fase('membangun');
+  } else {
+    kecil = buatPanelKerja(el('panggungKerja'), jenis, { padaStatus: ({ kata, sub }) => { el('kata').textContent = kata; el('sub').textContent = sub; } });
+    seqDiputar = 0;   // semua sinyal tugas ini (maks 20): hitungannya ikut benar bila layar menyala di tengah tugas
+  }
+  el('panggung').style.display = jenis === 'yet' ? '' : 'none';
+  el('panggungKerja').style.display = jenis === 'yet' ? 'none' : '';
+}
+
 /** @param {import('@atziluth/bersama/reducer').Keadaan} k */
 function sinkronPanel(k, /** @type {boolean} */ boleh, /** @type {number} */ sekarang) {
   if (boleh) {
     if (lepasDuo) { clearTimeout(lepasDuo); lepasDuo = null; }
-    if (!duo) {
-      duo = buatDuo(/** @type {HTMLElement} */ (document.getElementById('panggung')), {
-        bertanya: 'pikir',
-        padaStatus: ({ siapa, kata, alat }) => {
-          const [, ...rinci] = alat.split(' · ');
-          /** @type {HTMLElement} */ (document.getElementById('kata')).textContent = kata;
-          /** @type {HTMLElement} */ (document.getElementById('sub')).textContent = `${siapa === 'k2' ? 'Koding' : siapa === 'k1' ? 'Panel' : 'Panel dan Koding'} · ${rinci.join(' · ') || alat.replace(/^rakit_/, '')}`;
-        },
-      });
-      seqDiputar = (k.kerja.at(-5)?.seq ?? 0);   // bergabung di tengah pekerjaan: hanya beberapa sinyal terakhir
-      faseDuo = 'membangun';
-      duo.fase('membangun');
-    }
+    const jenis = jenisPanel(k) ?? 'yet';
+    if ((duo || kecil) && jenis !== jenisKini) buangPanel();
+    if (!duo && !kecil) pasangPanel(jenis, k);
     for (const s of k.kerja) {
       if (s.seq <= seqDiputar) continue;
       seqDiputar = s.seq;
-      duo.sinyal({ alat: s.alat, sifat: s.sifat, status: s.status, ringkasan: null, langkah: null });
+      if (kecil) kecil.sinyal({ alat: s.alat, status: s.status });
+      else duo?.sinyal({ alat: s.alat, sifat: s.sifat, status: s.status, ringkasan: null, langkah: null });
     }
-    const f = k.izin.length ? 'bertanya' : k.mode === 'selesai' ? 'selesai' : 'membangun';
-    if (f !== faseDuo) { faseDuo = f; duo.fase(/** @type {any} */ (f)); }
+    if (duo) {
+      const f = k.izin.length ? 'bertanya' : k.mode === 'selesai' ? 'selesai' : 'membangun';
+      if (f !== faseDuo) { faseDuo = f; duo.fase(/** @type {any} */ (f)); }
+    } else if (k.izin.length) el('kata').textContent = 'Menunggu izin di HP';
     panel.classList.add('tampil');
     lukisKepala(k, sekarang);
   } else {
     panel.classList.remove('tampil');
-    if (duo && !lepasDuo) lepasDuo = setTimeout(() => { lepasDuo = null; duo?.hapus(); duo = null; }, 1000);
+    if ((duo || kecil) && !lepasDuo) lepasDuo = setTimeout(() => { lepasDuo = null; buangPanel(); }, 1000);
   }
 }
 /** @param {import('@atziluth/bersama/reducer').Keadaan} k */
 function lukisKepala(k, /** @type {number} */ sekarang) {
   const pose = turunkanPose(k, sekarang);
-  lukisKeCanvas(/** @type {CanvasRenderingContext2D} */ (kepalaYet.getContext('2d')), gambarMaskot('yet', pose === 'diam' ? 'membaca' : pose, tick % 2, tick % 7 === 6));
+  lukisKeCanvas(/** @type {CanvasRenderingContext2D} */ (kepalaYet.getContext('2d')), gambarMaskot(jenisKini, pose === 'diam' ? 'membaca' : pose, tick % 2, tick % 7 === 6));
 }
 setInterval(() => { tick++; if (pilPose) lukisPil(); }, 380);
 
 /* ---- Pil status dan narasi ---- */
 const pilIkon = /** @type {HTMLCanvasElement} */ (document.getElementById('pilIkon'));
-const el = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** @type {{ asisten: string, pose: string } | null} */ let pilPose = null;
 let tugasPil = '', mulaiPil = 0, narasiKini = '';
 function lukisPil() { if (pilPose) lukisKeCanvas(/** @type {CanvasRenderingContext2D} */ (pilIkon.getContext('2d')), gambarMaskot(/** @type {any} */ (pilPose.asisten), /** @type {any} */ (pilPose.pose), tick % 2, tick % 7 === 6)); }

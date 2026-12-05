@@ -33,6 +33,18 @@ const MASA_TANYA_MS = 10 * 60_000;
 const JEJAK_TUGAS = 10;
 const JEJAK_LANGKAH = 30;
 const POTONG_ARGUMEN = 300;
+/**
+ * Alat Beriah (peneliti) dan Assiah (pelaksana) yang digambarkan di panel kerja layar laptop sebagai kerja.sinyal: hanya nama
+ * alat, sifatnya, dan hasilnya (tanpa alamat, kata kunci, atau isi). Atziluth sendiri tidak mengirimnya (alat berkasnya
+ * biasa saja), supaya cahaya layar tidak berubah menjadi warna Yetzirah.
+ * @type {Record<string, 'baca' | 'tulis'>}
+ */
+export const SIFAT_ALAT_KERJA = {
+  cari_web: 'baca', baca_halaman: 'baca', daftar_folder: 'baca', baca_berkas: 'baca', tulis_berkas: 'tulis', hapus_berkas: 'tulis',
+  buka_halaman: 'baca', baca_elemen: 'baca', gulir: 'baca', screenshot_halaman: 'baca', klik: 'tulis', ketik: 'tulis', tekan_tombol: 'tulis',
+  baca_layar: 'baca', gulir_layar: 'baca', klik_layar: 'tulis', ketik_layar: 'tulis',
+};
+const ASISTEN_PANEL_KERJA = new Set(['ber', 'ass']);
 const POTONG_HASIL = 600;
 
 /** Berapa tugas berhasil terakhir yang hasil alatnya ikut ke riwayat (id, alamat, dan sejenisnya untuk giliran berikutnya). */
@@ -344,6 +356,7 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
           } else h = await perkakas.jalankan(p.nama, argumen, sinyal, kabar);
           if (sinyal.aborted) return;
           catatBila('alat.hasil', { panggilId, ok: h.ok, ringkas: h.ringkas });
+          if (ASISTEN_PANEL_KERJA.has(asisten) && Object.hasOwn(SIFAT_ALAT_KERJA, p.nama)) catatBila('kerja.sinyal', { alat: p.nama, sifat: SIFAT_ALAT_KERJA[p.nama], status: h.ok ? 'ok' : 'galat' });
           catatJejak(id, { alat: p.nama, argumen: sah ? p.argumenMentah.slice(0, POTONG_ARGUMEN) : '', ok: h.ok, hasil: String(h.teks ?? '').replace(/\s+/g, ' ').slice(0, POTONG_HASIL) });
           if (h.tangkapan) catatBila('screenshot.baru', { id: h.tangkapan.id, judul: h.tangkapan.judul, url: `/tangkapan/${h.tangkapan.id}.png` });
           pesan.push({ role: 'tool', tool_call_id: p.id, content: h.teks });

@@ -65,3 +65,30 @@ test('agen: kabar dengan sinyal kerja mencatat kerja.sinyal; judul kosong tidak 
   assert.equal(semua.filter((p) => p.jenis === 'langkah.mulai' && p.data.judul === '').length, 0);
   assert.equal(s.keadaan().kerja.length, 2);
 });
+
+test('agen Beriah dan Assiah: alat webnya mengirim kerja.sinyal (nama, sifat, hasil); Atziluth tidak', async (t) => {
+  const alat = (nama, ok) => ({
+    definisi: [{ type: 'function', function: { name: nama, description: 'x', parameters: { type: 'object', properties: {} } } }],
+    perluIzin: () => false,
+    rencana: () => ({ ok: false, hasil: { ok: false, teks: '', ringkas: '' } }),
+    ringkasPanggilan: () => 'RAHASIA-ALAMAT https://x.example/rahasia',
+    jalankan: async () => ({ ok, teks: 'isi RAHASIA', ringkas: 'hasil' }),
+  });
+  const llm = (nama) => llmPalsu((_a, n) => (n === 1 ? { teks: '', pemakaian: null, panggilan: [{ id: 'c1', nama, argumenMentah: '{}' }, { id: 'c2', nama: 'alat_asing', argumenMentah: '{}' }] } : { teks: 'Selesai.', pemakaian: null, panggilan: [] }));
+  for (const [asisten, nama, ok, harap] of [
+    ['ber', 'cari_web', true, { alat: 'cari_web', sifat: 'baca', status: 'ok' }],
+    ['ass', 'klik', false, { alat: 'klik', sifat: 'tulis', status: 'galat' }],
+    ['atz', 'daftar_folder', true, null],
+  ]) {
+    const a = alat(nama, ok);
+    const opsi = asisten === 'atz' ? { alat: a } : { [asisten === 'ber' ? 'beriah' : 'assiah']: { ambilPersona: () => 'p', alat: a, catatanAlat: '' } };
+    const s = await nyalakan(t, { llm: llm(nama), ...opsi });
+    const { token } = daftar(s);
+    const r = await kirimJson(s, '/perintah', token, { teks: 'tugas', asisten });
+    assert.equal(r.status, 202, asisten);
+    await tungguSampai(() => s.keadaan().mode === 'selesai', 3000, `tugas ${asisten} tidak selesai`);
+    const sinyal = s.penyimpanan.sejak(0).filter((p) => p.jenis === 'kerja.sinyal');
+    assert.deepEqual(sinyal.map((p) => p.data), harap ? [harap] : [], `sinyal untuk ${asisten}`);
+    for (const p of sinyal) { assert.equal(p.asisten, asisten); assert.doesNotMatch(JSON.stringify(p), /RAHASIA/); }
+  }
+});

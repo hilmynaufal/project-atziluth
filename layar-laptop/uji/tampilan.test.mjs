@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaTampilan, opsiTepi } from '../src/tampilan.mjs';
+import { bacaTampilan, opsiTepi, terapkanAtur } from '../src/tampilan.mjs';
 
 test('bacaTampilan: bawaan efek + sedang; nilai rusak atau asing diabaikan', () => {
   assert.deepEqual(bacaTampilan({}), { tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true });
@@ -30,4 +30,20 @@ test('opsiTepi: aplikasi layar penuh membuat efek mengalah, kecuali jeda otomati
   assert.equal(opsiTepi(p, false, false).boleh, true);
   assert.equal(opsiTepi({ ...p, jedaOtomatis: false }, false, true).boleh, true);
   assert.equal(opsiTepi({ tampilan: 'efek', intensitas: 'sedang' }, false, true).boleh, false, 'tanpa pilihan tersimpan: jeda menyala');
+});
+
+test('terapkanAtur: hanya pilihan tampilan yang boleh diubah dari HP, dengan nilai yang sah', () => {
+  assert.deepEqual(terapkanAtur({ tampilan: 'takeover' }), { ok: true, perubahan: { tampilan: 'takeover' } });
+  assert.deepEqual(terapkanAtur({ tampilan: 'maskot', intensitas: 'tinggi', suara: true, jedaOtomatis: false, sudut: 'kiri-atas' }),
+    { ok: true, perubahan: { tampilan: 'maskot', intensitas: 'tinggi', suara: true, jedaOtomatis: false, sudut: 'kiri-atas' } });
+  assert.deepEqual(terapkanAtur({ suara: false }), { ok: true, perubahan: { suara: false } }, 'false adalah perubahan yang sah');
+  for (const buruk of [{ tampilan: 'toString' }, { tampilan: 5 }, { intensitas: 'maks' }, { sudut: 'tengah' }, { suara: 'ya' }, { jedaOtomatis: 1 }]) {
+    assert.equal(terapkanAtur(buruk).ok, false, JSON.stringify(buruk));
+  }
+  assert.equal(terapkanAtur({}).ok, false, 'tanpa perubahan');
+  assert.equal(terapkanAtur(null).ok, false);
+  // Hal yang hanya boleh diubah di laptop diabaikan, bukan diterapkan.
+  const h = /** @type {any} */ (terapkanAtur({ tampilan: 'efek', izinLihatLayar: true, tampakDiRekaman: true, efekDimatikan: false }));
+  assert.deepEqual(h.perubahan, { tampilan: 'efek' });
+  assert.equal(terapkanAtur({ izinLihatLayar: true }).ok, false, 'izin lihat layar tidak bisa dinyalakan dari jauh');
 });

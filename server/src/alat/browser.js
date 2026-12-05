@@ -5,7 +5,8 @@
 //
 // Pertahanan, dari yang terpenting:
 //  1. Setiap navigasi tingkat atas ke host baru WAJIB disetujui pengguna (URL lengkap terlihat). Host yang
-//     sudah disetujui diingat selama sesi browser. Pengalihan ke host lain diblokir sampai disetujui.
+//     sudah disetujui diingat selama sesi browser. Pengalihan ke host lain diblokir sampai disetujui; satu-satunya kelonggaran
+//     adalah kembaran dengan atau tanpa "www." (youtube.com <-> www.youtube.com), karena itu situs yang sama.
 //  2. Semua permintaan browser (halaman, gambar, skrip) lewat satu penjaga: hanya https port 443 tanpa
 //     kredensial, tujuan bukan alamat lokal/pribadi (dicek lewat DNS), selain itu dibatalkan.
 //  3. Popup ditutup, unduhan dibatalkan, dialog ditolak, izin perangkat (kamera, lokasi, notifikasi) tidak
@@ -174,6 +175,8 @@ export function buatAlatBrowser({ jalurBrowser, folderTangkapan, tampak = false,
   /** @type {any} */ let halaman = null;
   /** @type {Promise<void> | null} */ let menyalakan = null;
   /** @type {Set<string>} */ const hostSetuju = new Set();
+  /** Host disetujui bila ia sendiri, atau kembarannya dengan/tanpa awalan "www." (youtube.com dan www.youtube.com satu situs yang saling mengalihkan). */
+  const disetujui = (/** @type {string} */ host) => hostSetuju.has(host) || hostSetuju.has(host.replace(/^www\./, '')) || hostSetuju.has(`www.${host.replace(/^www\./, '')}`);
   let hostDiblokir = '';
   /** Hasil pemindaian terakhir: referensi -> keterangan elemen. */
   /** @type {Map<string, any>} */ const petaElemen = new Map();
@@ -200,7 +203,7 @@ export function buatAlatBrowser({ jalurBrowser, folderTangkapan, tampak = false,
     if (!aman) return route.abort('blockedbyclient');
     if (!(await hostPublik(aman.hostname))) return route.abort('blockedbyclient');
     // Pindah halaman tingkat atas hanya ke host yang sudah disetujui; pengalihan ke host lain berhenti di sini.
-    if (req.isNavigationRequest() && req.frame() === halaman?.mainFrame() && !hostSetuju.has(aman.hostname)) {
+    if (req.isNavigationRequest() && req.frame() === halaman?.mainFrame() && !disetujui(aman.hostname)) {
       hostDiblokir = aman.hostname;
       return route.abort('blockedbyclient');
     }
@@ -226,7 +229,7 @@ export function buatAlatBrowser({ jalurBrowser, folderTangkapan, tampak = false,
   /** Sabuk pengaman: bila pengalihan atau klik lolos dari penjaga permintaan, host akhir tetap diperiksa. @returns {Promise<HasilAlat | null>} */
   async function tolakBilaAsing() {
     const tiba = (() => { try { return new URL(halaman.url()); } catch { return null; } })();
-    if (tiba && tiba.protocol !== 'about:' && !hostSetuju.has(tiba.hostname)) {
+    if (tiba && tiba.protocol !== 'about:' && !disetujui(tiba.hostname)) {
       await halaman.goto('about:blank').catch(() => {});
       petaElemen.clear();
       return { ok: false, teks: `Halaman mengalihkan ke ${tiba.hostname}, yang belum disetujui. Panggil buka_halaman untuk host itu bila memang perlu (butuh persetujuan pengguna).`, ringkas: 'Pengalihan diblokir' };
@@ -238,7 +241,7 @@ export function buatAlatBrowser({ jalurBrowser, folderTangkapan, tampak = false,
   async function buka(argumen, sinyal) {
     const u = urlAman(/** @type {any} */ (argumen)?.url);
     if (!u) return { ok: false, teks: 'URL tidak diizinkan. Hanya https ke situs publik.', ringkas: 'URL tidak diizinkan' };
-    if (!hostSetuju.has(u.hostname)) return { ok: false, teks: 'Host ini butuh persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
+    if (!disetujui(u.hostname)) return { ok: false, teks: 'Host ini butuh persetujuan pengguna.', ringkas: 'Butuh persetujuan' };
     const batal = () => { void halaman?.close().catch(() => {}); };
     try {
       await nyalakan();
@@ -423,7 +426,7 @@ export function buatAlatBrowser({ jalurBrowser, folderTangkapan, tampak = false,
     perluIzin(/** @type {string} */ nama, /** @type {unknown} */ argumen) {
       if (nama !== 'buka_halaman') return tentukanIzin(nama, argumen) !== null;
       const u = urlAman(/** @type {any} */ (argumen)?.url);
-      return !u || !hostSetuju.has(u.hostname);
+      return !u || !disetujui(u.hostname);
     },
     /** @param {string} nama @param {unknown} argumen @returns {import('../agen.js').RencanaAlat} */
     rencana(nama, argumen) {
