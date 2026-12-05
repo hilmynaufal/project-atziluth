@@ -13,6 +13,14 @@ import { createInterface } from 'node:readline';
 export const layarDipakaiPenuh = (kode) => kode === 2 || kode === 3 || kode === 4;
 
 /**
+ * Layar penuh yang membuat efek tepi mengalah: hanya yang disebabkan aplikasi LAIN. Jendela presentasi kita sendiri juga layar
+ * penuh dan terbaca sama oleh Windows, tetapi justru saat itulah agen bekerja di depan mata (mis. Assiah mengklik halamannya).
+ * @param {boolean} penuh  pemantau melaporkan layar penuh
+ * @param {boolean} presentasiSendiri  jendela presentasi Atziluth sedang tampil
+ */
+export const layarPenuhAsing = (penuh, presentasiSendiri) => penuh && !presentasiSendiri;
+
+/**
  * Keadaan layar untuk status di HP (tanpa isi layar): normal, penuh (film, permainan), presentasi, terkunci (kunci layar atau screensaver).
  * @param {number | null} kode
  * @returns {'normal' | 'penuh' | 'presentasi' | 'terkunci' | 'tak-diketahui'}

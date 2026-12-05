@@ -31,6 +31,24 @@ export function hostLokal(host) {
 }
 
 /**
+ * Cadangan bila `--asal-internal` dan ATZILUTH_ASAL_INTERNAL tidak diberi: isi berkas `.env` proyek di laptop yang sama (berkas lokal
+ * milik pemilik, setingkat dengan argumen). Memakai ATZILUTH_ASAL_INTERNAL bila ada, kalau tidak RAKIT_URL (satu-satunya asal lokal
+ * yang juga diizinkan server untuk dipresentasikan). Tanpa ini, memulai ulang Electron dengan `npm start` polos diam-diam membuat
+ * dashboard Rakit tidak bisa tampil.
+ * @param {string} isiEnv  isi berkas .env
+ * @returns {string}  dipisah koma, untuk bacaAsalInternal
+ */
+export function asalInternalDariEnv(isiEnv) {
+  /** @type {Record<string, string>} */
+  const nilai = {};
+  for (const baris of String(isiEnv ?? '').split(/\r?\n/)) {
+    const m = baris.match(/^\s*(ATZILUTH_ASAL_INTERNAL|RAKIT_URL)\s*=\s*"?([^"#]*?)"?\s*(?:#.*)?$/);
+    if (m && m[2]) nilai[m[1]] = m[2];
+  }
+  return nilai.ATZILUTH_ASAL_INTERNAL ?? nilai.RAKIT_URL ?? '';
+}
+
+/**
  * Asal internal dari konfigurasi pemilik laptop (mis. Rakit di http://localhost:3200), dinormalkan menjadi origin.
  * Hanya asal ini yang boleh lokal; localhost dan jaringan lokal lainnya tetap diblokir.
  * @param {string | undefined} teks  dipisah koma

@@ -45,7 +45,7 @@ Aturan:
 - JS halaman dijalankan sebagai skrip biasa (bukan modul): bungkus kode yang memakai await dalam (async function () { ... })(), dan tangkap galat dengan rakit.notif(pesan, 'galat'). Nilai angka dari data bisa berupa teks: bungkus dengan Number().
 - Jangan menghapus halaman, tabel, atau data yang sudah ada.
 - Catat langkah penting dengan rakit_lapor.
-- Bertanya hanya bila pilihan itu benar-benar menentukan hasil dan tidak bisa disimpulkan dari tugas (mis. dua tata letak yang sama wajar). Paling banyak satu kali rakit_tanya, 1-3 butir pilihan yang konkret. Pemilik menjawab dari HP: pratinjau HTML tidak tampil di sana, jadi tulis label dan keterangan yang jelas. Bila hasilnya "menunggu", panggil rakit_tunggu_jawaban; bila dibatalkan atau tidak dijawab, pakai pilihan yang paling wajar dan sebutkan asumsinya di catatan.
+- Bertanya hanya bila pilihan itu benar-benar menentukan hasil dan tidak bisa disimpulkan dari tugas (mis. dua tata letak yang sama wajar). Paling banyak satu kali rakit_tanya, 1-3 butir pilihan yang konkret; bila tugas secara tegas menyuruh wawancara, itu menggantikan batas ini (satu panggilan, 3-4 butir) dan jangan bertanya lagi sesudahnya. Pemilik menjawab dari HP: pratinjau HTML tidak tampil di sana, jadi tulis label dan keterangan yang jelas. Bila hasilnya "menunggu", panggil rakit_tunggu_jawaban; bila dibatalkan atau tidak dijawab, pakai pilihan yang paling wajar dan sebutkan asumsinya di catatan.
 - Akhiri dengan hasil sesuai skema JSON: ringkasan singkat, daftar halaman dengan tujuan berupa jalur persis dari hasil rakit_simpan_halaman (mis. /menu/<slug>), dan catatan bila ada.`;
 
 /** Sifat alat Rakit untuk panggung di layar laptop; alat yang tidak terdaftar (mis. rakit_lapor) tidak digambarkan. */
@@ -114,11 +114,12 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
     anggaranUsd,
     /**
      * Satu pekerjaan Yetzirah.
-     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: import('./agen.js').Kabar, padaAlat?: (nama: string) => void }} p
+     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: import('./agen.js').Kabar, padaAlat?: (nama: string) => void, gambar?: { mediaType: string, base64: string }[] }} p
      *   padaAlat menerima nama pendek alat Rakit yang dipanggil (mis. rakit_tanya), untuk jembatan pertanyaan
+     *   gambar: gambar referensi (sudah divalidasi pemanggil); dikirim sebagai blok gambar lewat stdin, bukan berkas
      * @returns {Promise<{ ok: true, hasil: ReturnType<typeof rapikanHasil>, biayaUsd: number | null, durasiMs: number, giliran: number | null } | { ok: false, galat: string, biayaUsd?: number | null }>}
      */
-    async jalankan({ tugas, mcp, sinyal, padaLangkah = () => {}, padaAlat = () => {} }) {
+    async jalankan({ tugas, mcp, sinyal, padaLangkah = () => {}, padaAlat = () => {}, gambar = [] }) {
       if (!prog[0]) return { ok: false, galat: 'Claude Code tidak ditemukan. Isi YETZIRAH_CLAUDE dengan jalur claude.exe.' };
       const dir = mkdtempSync(join(folderInduk, 'yetzirah-'));
       const kerja = join(dir, 'kerja');
@@ -128,7 +129,7 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
       writeFileSync(berkasMcp, JSON.stringify({ mcpServers: { rakit: { type: 'http', url: mcp.url, headers: { Authorization: `Bearer ${mcp.token}` } } } }), { mode: 0o600 });
       const args = [
         ...prog.slice(1),
-        '-p', tugas.slice(0, 20_000),
+        ...(gambar.length ? ['-p', '--input-format', 'stream-json'] : ['-p', tugas.slice(0, 20_000)]),
         '--output-format', 'stream-json', '--verbose',
         '--json-schema', JSON.stringify(SKEMA_HASIL),
         '--tools', '',
@@ -143,7 +144,13 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
         '--setting-sources', '',
       ];
       const mulai = Date.now();
-      const anak = spawn(prog[0], args, { cwd: kerja, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: process.env });
+      const anak = spawn(prog[0], args, { cwd: kerja, stdio: [gambar.length ? 'pipe' : 'ignore', 'pipe', 'pipe'], windowsHide: true, env: process.env });
+      if (gambar.length && anak.stdin) {
+        // Gambar referensi lewat stdin sebagai blok gambar (pesan pengguna tunggal), lalu ditutup agar Claude Code mulai bekerja.
+        anak.stdin.on('error', () => { /* proses mati lebih dulu: hasilnya dilaporkan lewat penutupan proses */ });
+        const isi = [...gambar.map((g) => ({ type: 'image', source: { type: 'base64', media_type: g.mediaType, data: g.base64 } })), { type: 'text', text: tugas.slice(0, 20_000) }];
+        anak.stdin.end(JSON.stringify({ type: 'user', message: { role: 'user', content: isi } }) + '\n');
+      }
       /** @type {{ ok: false, galat: string } | null} */
       let gagal = /** @type {any} */ (null);
       /** @type {any} */

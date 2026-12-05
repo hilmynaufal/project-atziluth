@@ -84,10 +84,10 @@ export function buatPekerjaYetzirah({ yetzirah, url, token, modeWajib = null, fe
 
   return {
     /**
-     * @param {{ proyek: number, tugas: string, sinyal?: AbortSignal, kabar?: import('../agen.js').Kabar, tanya?: import('../agen.js').TanyaPengguna }} p
+     * @param {{ proyek: number, tugas: string, sinyal?: AbortSignal, kabar?: import('../agen.js').Kabar, tanya?: import('../agen.js').TanyaPengguna, gambar?: { mediaType: string, base64: string }[] }} p
      * @returns {Promise<{ ok: true, hasil: { ringkasan: string, halaman: { nama: string, tujuan: string }[], catatan?: string | null }, biayaUsd: number | null } | { ok: false, galat: string, tahap: 'token' | 'yetzirah' }>}
      */
-    async kerjakan({ proyek, tugas, sinyal, kabar = () => {}, tanya }) {
+    async kerjakan({ proyek, tugas, sinyal, kabar = () => {}, tanya, gambar }) {
       /** @type {any} */ let pekerja;
       try {
         const r = await fetchFn(`${asal}/api/rakit/saya/proyek/${proyek}/pekerja`, { method: 'POST', headers: kepala, signal: sinyal });
@@ -103,7 +103,7 @@ export function buatPekerjaYetzirah({ yetzirah, url, token, modeWajib = null, fe
       kabar('Menyerahkan ke Yetzirah');
       try {
         const h = await yetzirah.jalankan({
-          tugas, mcp: { url: pekerja.mcp, token: pekerja.token }, sinyal, padaLangkah: kabar,
+          tugas, gambar, mcp: { url: pekerja.mcp, token: pekerja.token }, sinyal, padaLangkah: kabar,
           padaAlat: (nama) => { if (nama === 'rakit_tanya' || nama === 'rakit_tunggu_jawaban') pemantau?.mulai(); },
         });
         // Biaya dan durasi hanya ke log server (tidak ke model atau layar lihat).

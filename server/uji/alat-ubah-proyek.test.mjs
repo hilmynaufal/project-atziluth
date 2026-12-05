@@ -132,3 +132,50 @@ test('asisten Yetzirah: alat baca Rakit digabung dengan ubah_proyek_rakit, perso
   assert.match(a.ambilPersona(), /Yetzirah/);
   assert.match(a.catatanAlat, /ubah_proyek_rakit/);
 });
+
+test('ubah_proyek_rakit: gambar referensi dari Kotak ikut ke Yetzirah sebagai gambar dan disebut di kartu izin', async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const folder = mkdtempSync(join(tmpdir(), 'atz-ubah-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('contoh')]);
+  writeFileSync(join(folder, 'contoh.png'), png);
+  writeFileSync(join(folder, 'palsu.png'), 'bukan gambar');
+  const r = await rakitPalsu(t);
+  const y = yetziraTiruan(SUKSES);
+  const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+  const alat = buatAlatUbahProyek({ yetzirah: /** @type {any} */ (y), url: r.url, token: 'rkt_prb_x', klien, modeWajib: 'dummy', folderKotak: folder });
+
+  // Tidak sah ditolak sebelum izin.
+  for (const gambar_referensi of ['tidak-ada.png', 'palsu.txt', '../x.png']) {
+    const salah = alat.rencana('ubah_proyek_rakit', { proyek: 9, perintah: 'ikuti desain ini', gambar_referensi });
+    assert.equal(salah.ok, false, gambar_referensi);
+  }
+  const rc = alat.rencana('ubah_proyek_rakit', { proyek: 9, perintah: 'ikuti desain ini', gambar_referensi: 'contoh.png' });
+  assert.equal(rc.ok, true);
+  if (!rc.ok) return;
+  assert.match(rc.izin.rinci, /Gambar referensi "contoh\.png"/);
+  const h = await rc.terapkan();
+  assert.equal(h.ok, true);
+  assert.deepEqual(y.panggilan[0].gambar, [{ mediaType: 'image/png', base64: png.toString('base64') }]);
+  assert.match(y.panggilan[0].tugas, /referensi desain dari pengguna/);
+  assert.match(y.panggilan[0].tugas, /rakit_simpan_gaya/);
+
+  // Isi bukan gambar (ekstensi lolos): tidak ada yang dikerjakan dan token pekerja tidak diterbitkan.
+  const log0 = r.log.length;
+  const rc2 = alat.rencana('ubah_proyek_rakit', { proyek: 9, perintah: 'ikuti desain ini', gambar_referensi: 'palsu.png' });
+  if (!rc2.ok) return assert.fail('rencana');
+  const h2 = await rc2.terapkan();
+  assert.equal(h2.ok, false);
+  assert.match(h2.teks, /Tidak ada yang diubah/);
+  assert.ok(!r.log.slice(log0).some((b) => b.startsWith('POST pekerja')));
+
+  // Tanpa gambar: gambar kosong; tanpa Kotak: ditolak.
+  const rc3 = alat.rencana('ubah_proyek_rakit', { proyek: 9, perintah: 'ganti judul' });
+  if (!rc3.ok) return assert.fail('rencana');
+  await rc3.terapkan();
+  assert.deepEqual(y.panggilan.at(-1).gambar, []);
+  const tanpaKotak = buatAlatUbahProyek({ yetzirah: /** @type {any} */ (y), url: r.url, token: 'rkt_prb_x', klien, modeWajib: 'dummy' });
+  assert.equal(tanpaKotak.rencana('ubah_proyek_rakit', { proyek: 9, perintah: 'ikuti desain ini', gambar_referensi: 'contoh.png' }).ok, false);
+});

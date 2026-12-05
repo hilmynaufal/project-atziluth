@@ -334,3 +334,11 @@ Uji baru: `agen-tanya.test.mjs` (3), `yetzirah-tanya.test.mjs` (3), `app/uji/tan
 
 **Catatan:** model Atziluth (pengantar) cenderung bertanya sendiri di obrolan bila perintah pengguna menyuruh bertanya; itu
 wajar. Pertanyaan lewat kartu muncul saat Yetzirah sendiri memutuskan bertanya di tengah pekerjaan.
+
+## Gambar referensi desain
+
+`pesan_dashboard` dan `ubah_proyek_rakit` menerima `gambar_referensi` (nama berkas PNG/JPG/WebP di Kotak, maks. 3 MB; `server/src/alat/gambar-referensi.js`). Nama dan ukuran diperiksa saat rencana (sebelum izin), isi dibaca dan dicocokkan dengan tanda berkasnya saat dikerjakan. `buatYetzirah().jalankan({ gambar })` lalu memakai `-p --input-format stream-json` dan mengirim satu pesan pengguna berisi blok gambar base64 plus teks tugas lewat stdin; tanpa gambar jalurnya tidak berubah (`-p <tugas>`, stdin ditutup). Gambar tidak pernah lewat argumen atau model Atziluth, kartu izin menyebut nama gambarnya, dan tugas menyatakan isi gambar sebagai data (bukan perintah) serta melarang menyalin logo/merek. `ubah_proyek_rakit` butuh `folderKotak` (disambungkan di `index.js`). Tanpa Yetzirah, `pesan_dashboard` menolak gambar referensi.
+
+## Wawancara dulu
+
+`pesan_dashboard` menanyakan pemilik sebelum membangun bila permintaannya samar (`perluWawancara` di `server/src/alat/pesan-dashboard.js`): ada jalur kartu ke HP, `permintaan` kurang dari 80 karakter, tidak ada gambar referensi, dan model tidak mengisi `tanpa_wawancara: true` (pengguna menyuruh "langsung saja"). Urutan tugas Yetzirah: muat data, baca statistik, **satu** `rakit_tanya` (3-4 butir: pembaca dan keputusan, angka terpenting, tampilan halaman utama; label dan keterangan yang jelas karena pratinjau HTML tidak tampil di HP), lalu bangun dan pasang menu. Data dimuat sebelum bertanya supaya pertanyaan memakai kolom sebenarnya dan proyek tidak kosong bila kartu tak dijawab. Kartu yang dilewati atau kedaluwarsa (10 menit) membuat Yetzirah memakai pilihan paling wajar dan mencatat asumsinya. Persona Yetzirah mengizinkan pengecualian ini dari batas "satu kali, 1-3 butir". `ubah_proyek_rakit` tidak mewawancarai.

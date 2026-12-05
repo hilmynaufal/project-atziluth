@@ -5,7 +5,15 @@ const args = process.argv.slice(2);
 const ambil = (nama) => { const i = args.indexOf(nama); return i >= 0 ? args[i + 1] : undefined; };
 const berkasMcp = ambil('--mcp-config');
 const mcp = berkasMcp ? JSON.parse(readFileSync(berkasMcp, 'utf8')) : null;
-if (process.env.YT_LOG) writeFileSync(process.env.YT_LOG, JSON.stringify({ args, cwd: process.cwd(), mcp, berkasMcp }));
+// Mode stream-json: pesan pengguna datang lewat stdin (dipakai bila ada gambar referensi); isinya dicatat tanpa data base64.
+let masukan = null;
+if (args.includes('--input-format')) {
+  const potong = [];
+  for await (const c of process.stdin) potong.push(c);
+  const pesan = JSON.parse(Buffer.concat(potong).toString().trim().split('\n')[0]);
+  masukan = { type: pesan.type, isi: (pesan.message?.content ?? []).map((c) => (c.type === 'image' ? { type: 'image', media_type: c.source?.media_type, panjangData: String(c.source?.data ?? '').length, sumber: c.source?.type } : c)) };
+}
+if (process.env.YT_LOG) writeFileSync(process.env.YT_LOG, JSON.stringify({ args, cwd: process.cwd(), mcp, berkasMcp, masukan }));
 
 const tulis = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const perilaku = process.env.YT_PERILAKU ?? 'sukses';

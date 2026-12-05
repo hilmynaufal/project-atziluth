@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ALAT_BANGUN, buatAlatPesanDashboard, buatIzinPesanan } from '../src/alat/pesan-dashboard.js';
+import { ALAT_BANGUN, BATAS_PERMINTAAN_SAMAR, buatAlatPesanDashboard, buatIzinPesanan, perluWawancara } from '../src/alat/pesan-dashboard.js';
 import { buatKlienMcp, pasangAlatMcp } from '../src/alat/mcp.js';
 
 const ISI = 'Tanggal,Desa,Berat\n2026-11-01,Sukamaju,12\n2026-11-02,RAHASIA-BARIS-PENUH,7\n';
@@ -277,4 +277,71 @@ test('pesan_dashboard + Yetzirah: tawaran "Tampilkan di laptop" di HP, satu ketu
   x = await jalankan({ jawab: { buka: 'ya' }, bukaGagal: true });
   assert.deepEqual(x.dibuka, ['/menu/bank-ringkasan']);
   assert.match(x.h.teks, /tawarkan membukanya/);
+});
+
+test('pesan_dashboard + Yetzirah: gambar referensi ikut ke Yetzirah; tanpa Yetzirah atau gambar tidak sah ditolak sebelum izin', async (t) => {
+  const folder = kotak(t);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('contoh')]);
+  writeFileSync(join(folder, 'contoh.png'), png);
+  const r = await rakitYetzirah(t);
+  const panggilan = [];
+  const yetzirah = { tersedia: true, model: 'sonnet', async jalankan(/** @type {any} */ p) { panggilan.push(p); return { ok: true, hasil: { ringkasan: 'Dashboard jadi.', halaman: [], catatan: null }, biayaUsd: 0.1, durasiMs: 1, giliran: 3 }; } };
+  const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+  const alat = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: folder, klien, izin: buatIzinPesanan(), modeWajib: 'dummy', yetzirah: /** @type {any} */ (yetzirah) });
+
+  assert.equal(alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', gambar_referensi: 'catatan.txt' }).ok, false);
+  assert.equal(alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', gambar_referensi: 'hilang.png' }).ok, false);
+  const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', gambar_referensi: 'contoh.png' });
+  assert.equal(rc.ok, true);
+  if (!rc.ok) return;
+  assert.match(rc.izin.rinci, /Gambar referensi "contoh\.png"/);
+  const h = await rc.terapkan();
+  assert.equal(h.ok, true);
+  assert.deepEqual(panggilan[0].gambar, [{ mediaType: 'image/png', base64: png.toString('base64') }]);
+  assert.match(panggilan[0].tugas, /rakit_simpan_gaya/);
+  assert.doesNotMatch(h.teks, new RegExp(png.toString('base64')), 'isi gambar tidak sampai ke model Atziluth');
+
+  // Tanpa Yetzirah, model Atziluth tidak bisa melihat gambar: ditolak dengan alasan jelas.
+  const tanpa = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: folder, klien, izin: buatIzinPesanan(), modeWajib: 'dummy' });
+  const tolak = tanpa.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah Dua', baru: true, gambar_referensi: 'contoh.png' });
+  assert.equal(tolak.ok, false);
+});
+
+test('perluWawancara: hanya untuk permintaan samar tanpa gambar referensi, tanpa "langsung saja", dan dengan jalur kartu', () => {
+  assert.equal(perluWawancara({}, true), true, 'permintaan kosong = samar');
+  assert.equal(perluWawancara({ permintaan: 'tonjolkan per desa' }, true), true);
+  assert.equal(perluWawancara({ permintaan: 'x'.repeat(BATAS_PERMINTAAN_SAMAR) }, true), false, 'permintaan rinci tidak perlu ditanya');
+  assert.equal(perluWawancara({ tanpaWawancara: true }, true), false);
+  assert.equal(perluWawancara({ referensi: { nama: 'a.png' } }, true), false);
+  assert.equal(perluWawancara({}, false), false, 'tanpa jalur kartu ke HP tidak ada yang menjawab');
+});
+
+test('pesan_dashboard + Yetzirah: permintaan samar memicu wawancara di tugas dan kartu izin; rinci, "langsung saja", atau tanpa HP tidak', async (t) => {
+  const folder = kotak(t);
+  /** @param {any} argumen @param {boolean} denganTanya */
+  async function kerjakan(argumen, denganTanya) {
+    const r = await rakitYetzirah(t);
+    const panggilan = [];
+    const yetzirah = { tersedia: true, model: 'sonnet', async jalankan(/** @type {any} */ p) { panggilan.push(p); return { ok: true, hasil: { ringkasan: 'Dashboard jadi.', halaman: [], catatan: null }, biayaUsd: 0.1, durasiMs: 1, giliran: 3 }; } };
+    const klien = buatKlienMcp({ url: `${r.url}/api/rakit/saya/mcp`, token: 'rkt_prb_x', modeWajib: 'dummy' });
+    const alat = buatAlatPesanDashboard({ url: r.url, token: 'rkt_prb_x', folderKotak: folder, klien, izin: buatIzinPesanan(), modeWajib: 'dummy', yetzirah: /** @type {any} */ (yetzirah) });
+    const rc = alat.rencana('pesan_dashboard', { berkas: 'sampah.csv', nama: 'Bank Sampah', baru: true, ...argumen });
+    if (!rc.ok) throw new Error('rencana');
+    await rc.terapkan(undefined, undefined, denganTanya ? async () => 'dijawab' : undefined);
+    return { tugas: String(panggilan[0].tugas), rinci: rc.izin.rinci };
+  }
+  const samar = await kerjakan({}, true);
+  assert.match(samar.tugas, /Wawancarai pemilik dulu lewat SATU panggilan rakit_tanya/);
+  assert.match(samar.tugas, /3\. Wawancarai[\s\S]*4\. Buat halaman[\s\S]*5\. Pasang halaman/, 'wawancara sesudah data dan statistik, sebelum halaman');
+  assert.match(samar.tugas, /asumsi bila ada pertanyaan yang tidak dijawab/);
+  assert.match(samar.rinci, /menanyakan 3-4 hal ke HP/);
+
+  const rinci = await kerjakan({ permintaan: 'Tonjolkan setoran per desa per bulan, total berat sampah, dan desa yang paling rajin menyetor' }, true);
+  const langsung = await kerjakan({ tanpa_wawancara: true }, true);
+  const tanpaHp = await kerjakan({}, false);
+  for (const x of [rinci, langsung, tanpaHp]) {
+    assert.doesNotMatch(x.tugas, /Wawancarai/);
+    assert.match(x.tugas, /3\. Buat halaman dashboard kustom[\s\S]*4\. Pasang halaman/);
+  }
+  assert.doesNotMatch(rinci.rinci, /menanyakan 3-4 hal/, 'permintaan rinci tidak menjanjikan wawancara di kartu izin');
 });

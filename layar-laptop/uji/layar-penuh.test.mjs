@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { keadaanLayar, layarDipakaiPenuh, pantauLayarPenuh } from '../src/layar-penuh.mjs';
+import { keadaanLayar, layarDipakaiPenuh, layarPenuhAsing, pantauLayarPenuh } from '../src/layar-penuh.mjs';
 
 /** Proses tiruan: stdout yang bisa ditulisi, exit/error yang bisa dipicu, kill tercatat. */
 function prosesPalsu() {
@@ -77,4 +77,11 @@ test('pantauLayarPenuh: padaKode melaporkan tiap kode berubah dan null saat berh
   assert.deepEqual(kode, [5, 1, 2]);
   m.henti();
   assert.deepEqual(kode, [5, 1, 2, null]);
+});
+
+test('layarPenuhAsing: presentasi Atziluth sendiri tidak membuat efek tepi mengalah, aplikasi lain tetap', () => {
+  assert.equal(layarPenuhAsing(true, false), true, 'film atau game: mengalah');
+  assert.equal(layarPenuhAsing(true, true), false, 'presentasi kita sendiri: efek tetap tampil');
+  assert.equal(layarPenuhAsing(false, true), false);
+  assert.equal(layarPenuhAsing(false, false), false);
 });

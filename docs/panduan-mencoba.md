@@ -257,3 +257,16 @@ Balasan asisten di tab Perintah ditampilkan berformat: judul, **tebal**, *miring
 3. Hal yang tidak bisa diubah dari HP: izin lihat layar, "Tampak di rekaman", dan pintasan darurat Ctrl+Alt+E.
 4. Assiah: `youtube.com` yang dialihkan ke `www.youtube.com` kini diikuti tanpa izin kedua (hanya pasangan dengan atau tanpa `www.`; subdomain lain seperti `m.` atau `consent.` tetap minta izin).
 5. Belum diuji dengan Electron dan HP sungguhan; diuji lewat uji otomatis dan panel peramban dengan layar laptop palsu.
+
+## Q. Dashboard mengikuti desain contoh (gambar referensi)
+
+1. Di tab **Kotak**, unggah screenshot halaman web yang ingin ditiru gayanya (PNG, JPG, atau WebP, maksimal 3 MB), lalu sematkan di chat dengan Atziluth atau Yetzirah, mis. "buat dashboard dari bank-sampah.xlsx, desainnya mirip screenshot ini".
+2. Kartu izin menyebut **Gambar referensi "nama.png" ikut dikirim ke Yetzirah sebagai contoh desain**. Gambar dikirim langsung ke Yetzirah (Claude Code); model Atziluth hanya tahu namanya. Yetzirah menerapkan palet, tipografi, kepadatan, dan tata letak lewat `rakit_simpan_gaya` dan halaman kustom; logo, merek, dan teks di gambar tidak disalin.
+3. Bisa dipakai untuk dashboard baru (`pesan_dashboard`) maupun mengubah proyek yang ada (`ubah_proyek_rakit`). Berkas yang bukan gambar asli, di atas 3 MB, atau tidak ada di Kotak ditolak sebelum izin diminta.
+4. Belum dicoba dengan Yetzirah sungguhan dan data nyata; diuji lewat uji otomatis (gambar sampai lewat stdin, tidak lewat argumen) dan satu uji `claude -p` terpisah yang membaca gambar dengan benar (0,018 USD).
+
+### Wawancara dulu (dashboard baru)
+
+1. Pesan dashboard dengan permintaan pendek, mis. "buat dashboard dari bank-sampah.xlsx". Kartu izin menyebut Yetzirah akan menanyakan 3-4 hal dulu. Setelah disetujui dan data dimuat, kartu pertanyaan muncul di HP (pembaca, angka terpenting, tampilan); jawabanmu dipakai membangun halaman dan dicatat di hasil.
+2. Tidak ditanya bila permintaanmu rinci (80 karakter atau lebih), ada gambar referensi, atau kamu bilang "langsung saja". Kartu bisa dilewati; Yetzirah lalu memakai pilihan paling wajar dan menyebut asumsinya.
+3. Belum dicoba dengan Yetzirah sungguhan; diuji otomatis (kapan tugas memuat wawancara dan kapan tidak).

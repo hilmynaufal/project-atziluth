@@ -2,20 +2,24 @@
 // Hanya menampilkan. Tidak ada input, izin, atau perintah dari layar ini (lingkup `lihat`).
 import { app, BrowserWindow, Menu, Notification, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, screen, session } from 'electron';
 import { adalahPerintahKlip, jalankanKlip } from './klip.mjs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
 import { jalankanAlat } from './alat.mjs';
 import { INTENSITAS, SUDUT, TAMPILAN, bacaTampilan, opsiTepi, terapkanAtur } from './tampilan.mjs';
-import { keadaanLayar, pantauLayarPenuh } from './layar-penuh.mjs';
-import { KODE_TOMBOL, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
+import { keadaanLayar, layarPenuhAsing, pantauLayarPenuh } from './layar-penuh.mjs';
+import { KODE_TOMBOL, asalInternalDariEnv, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
 
 const arg = (/** @type {string} */ nama) => process.argv.find((a) => a.startsWith(`--${nama}=`))?.slice(nama.length + 3);
 const SERVER = (arg('server') ?? process.env.ATZILUTH_SERVER ?? 'http://127.0.0.1:4747').replace(/\/+$/, '');
 // Asal lokal yang boleh dipresentasikan (mis. Rakit: http://localhost:3200), dipisah koma. Kosong = hanya https publik.
-const ASAL_INTERNAL = bacaAsalInternal(arg('asal-internal') ?? process.env.ATZILUTH_ASAL_INTERNAL);
+const bacaEnvProyek = () => { try { return readFileSync(fileURLToPath(new URL('../../.env', import.meta.url)), 'utf8'); } catch { return ''; } };
+// Urutan: --asal-internal, ATZILUTH_ASAL_INTERNAL, lalu .env proyek (RAKIT_URL). Nilai kosong yang diberi tegas berarti "tidak ada".
+const ASAL_INTERNAL = bacaAsalInternal(arg('asal-internal') ?? process.env.ATZILUTH_ASAL_INTERNAL ?? asalInternalDariEnv(bacaEnvProyek()));
+console.log(`Asal lokal yang boleh dipresentasikan: ${ASAL_INTERNAL.join(', ') || '(tidak ada; hanya https publik)'}`);
 const KODE = arg('kode') ?? process.env.ATZILUTH_KODE;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -73,7 +77,7 @@ function buatJendela() {
 function perbaruiTepi() {
   const w = jendelaTepi;
   if (!w || w.isDestroyed()) return;
-  const o = opsiTepi(pilihan, efekDimatikan, layarPenuh);
+  const o = opsiTepi(pilihan, efekDimatikan, layarPenuhAsing(layarPenuh, Boolean(jendelaPresentasi)));
   // Ruang kerja (tanpa bilah tugas) relatif terhadap jendela tepi, supaya panel kerja sejajar dengan maskot di pojoknya.
   const b = screen.getPrimaryDisplay().bounds, wa = screen.getPrimaryDisplay().workArea;
   const ruang = { kiri: wa.x - b.x, atas: wa.y - b.y, kanan: b.x + b.width - (wa.x + wa.width), bawah: b.y + b.height - (wa.y + wa.height) };
@@ -195,6 +199,7 @@ function bukaPresentasiUrl(u) {
     webPreferences: { session: ses, contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false, allowRunningInsecureContent: false },
   });
   jendelaPresentasi = w;
+  perbaruiTepi();   // presentasi kita sendiri tidak membuat efek tepi mengalah
   const host = u.hostname;
   const jaga = (/** @type {Electron.Event} */ e, /** @type {string} */ url) => { let t; try { t = new URL(url); } catch { e.preventDefault(); return; } if (internal.length ? t.origin !== u.origin : t.protocol !== 'https:' || !sekeluarga(host, t.hostname)) e.preventDefault(); };
   w.webContents.on('will-navigate', jaga);
@@ -203,7 +208,7 @@ function bukaPresentasiUrl(u) {
   // Escape menutup presentasi (halaman web tidak diberi kesempatan menangkapnya).
   w.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'Escape') { e.preventDefault(); tutupPresentasi(); } });
   w.once('ready-to-show', () => { w.show(); w.focus(); });
-  w.on('closed', () => { if (jendelaPresentasi === w) { jendelaPresentasi = null; tutupTitik(); } });
+  w.on('closed', () => { if (jendelaPresentasi === w) { jendelaPresentasi = null; tutupTitik(); perbaruiTepi(); } });
   void w.loadURL(u.href).catch(() => { /* gagal memuat: jendela hitam; Esc atau tombol Tutup di HP menutupnya */ });
 }
 
@@ -290,11 +295,12 @@ function bukaPresentasi() {
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
   jendelaPresentasi = w;
+  perbaruiTepi();
   const asal = new URL(SERVER).origin;
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e, url) => { if (new URL(url).origin !== asal) e.preventDefault(); });
   w.once('ready-to-show', () => w.show());
-  w.on('closed', () => { if (jendelaPresentasi === w) jendelaPresentasi = null; });
+  w.on('closed', () => { if (jendelaPresentasi === w) { jendelaPresentasi = null; perbaruiTepi(); } });
   void w.loadURL(`${SERVER}/layar-presentasi.html`);
 }
 
@@ -302,6 +308,7 @@ function tutupPresentasi() {
   tutupTitik(); posisi = { x: 0.5, y: 0.5 };
   const w = jendelaPresentasi; jendelaPresentasi = null; presentasiAktif = null;
   if (w && !w.isDestroyed()) w.close();
+  perbaruiTepi();
 }
 
 function buatBaki() {
@@ -357,7 +364,7 @@ app.whenReady().then(async () => {
     if (jendelaPresentasi) tutupPresentasi();
     if (jenis === 'url') {
       const u = urlPresentasiSah(info.url, ASAL_INTERNAL); // dicek ulang di sini: alamat berasal dari halaman, bukan dipercaya begitu saja
-      if (!u) return;
+      if (!u) { console.warn(`Presentasi ditolak: ${String(info.url).slice(0, 60).split('?')[0]} tidak sah atau asalnya belum diizinkan (--asal-internal / ATZILUTH_ASAL_INTERNAL / RAKIT_URL di .env).`); return; }
       presentasiAktif = { jenis, kunci };
       bukaPresentasiUrl(u);
     } else { presentasiAktif = { jenis, kunci }; bukaPresentasi(); }

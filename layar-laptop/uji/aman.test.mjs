@@ -1,7 +1,7 @@
 // Aturan keamanan jendela presentasi alamat web di klien desktop.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KODE_TOMBOL, blokirPermintaan, hostLokal, sekeluarga, urlPresentasiSah } from '../src/aman.mjs';
+import { KODE_TOMBOL, asalInternalDariEnv, bacaAsalInternal, blokirPermintaan, hostLokal, sekeluarga, urlPresentasiSah } from '../src/aman.mjs';
 
 test('hostLokal: localhost, jaringan pribadi, IPv6 lokal, dan nama tanpa titik', () => {
   for (const h of ['localhost', 'a.localhost', 'nas.local', 'x.internal', 'router.lan', 'laptop.tailnet.ts.net', '127.0.0.1', '10.0.0.5', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '[::1]', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', 'intranet', ''])
@@ -47,4 +47,18 @@ test('periksaPenunjuk: hanya bentuk dan batas yang sah; geserPenunjuk menjaga po
     assert.equal(periksaPenunjuk(x), null, JSON.stringify(x));
   assert.deepEqual(geserPenunjuk({ x: 0.5, y: 0.5 }, 0.25, -0.25), { x: 0.75, y: 0.25 });
   assert.deepEqual(geserPenunjuk({ x: 0.9, y: 0.1 }, 0.5, -0.5), { x: 1, y: 0 });
+});
+
+test('asalInternalDariEnv: ATZILUTH_ASAL_INTERNAL didahulukan, lalu RAKIT_URL; komentar, kutip, dan baris lain diabaikan', () => {
+  assert.equal(asalInternalDariEnv('PORT=4747\nRAKIT_URL=http://localhost:3300\nRAKIT_TOKEN=rahasia\n'), 'http://localhost:3300');
+  assert.equal(asalInternalDariEnv('RAKIT_URL="http://localhost:3300"  # dummy\r\nATZILUTH_ASAL_INTERNAL=http://localhost:3200,http://localhost:3201\r\n'), 'http://localhost:3200,http://localhost:3201');
+  assert.equal(asalInternalDariEnv('# RAKIT_URL=http://localhost:3300\nRAKIT_URL=\nXRAKIT_URL=http://x.test'), '', 'komentar, kosong, dan nama mirip tidak dihitung');
+  assert.equal(asalInternalDariEnv(''), '');
+  assert.deepEqual(bacaAsalInternal(asalInternalDariEnv('RAKIT_URL=http://localhost:3300/')), ['http://localhost:3300']);
+  assert.deepEqual(bacaAsalInternal(asalInternalDariEnv('RAKIT_URL=http://user:pw@localhost:3300')), [], 'kredensial ditolak seperti biasa');
+  // Hanya asal yang terdaftar yang lolos; alamat lokal lain tetap tertolak.
+  const asal = bacaAsalInternal(asalInternalDariEnv('RAKIT_URL=http://localhost:3300'));
+  assert.ok(urlPresentasiSah('http://localhost:3300/masuk-pse?tiket=x', asal));
+  assert.equal(urlPresentasiSah('http://localhost:9999/', asal), null);
+  assert.equal(urlPresentasiSah('http://localhost:3300/', []), null, 'tanpa asal internal: ditolak (penyebab dashboard tak tampil)');
 });
