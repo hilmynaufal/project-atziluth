@@ -1,4 +1,4 @@
-// Preload: memberi halaman token perangkat lewat IPC (bukan argumen proses) dan tiga sinyal kecil ke cangkang.
+// Preload: memberi halaman token perangkat lewat IPC (bukan argumen proses) dan beberapa sinyal kecil ke cangkang.
 // Tidak ada API lain; main memeriksa pengirim dan isi tiap sinyal. Hanya dipakai oleh halaman milik server Atziluth
 // (overlay dan layar presentasi PDF), tidak pernah oleh halaman web orang lain.
 const { contextBridge, ipcRenderer } = require('electron');
@@ -10,4 +10,7 @@ contextBridge.exposeInMainWorld('atzOverlay', {
   penunjuk: (d) => { if (d && typeof d === 'object') ipcRenderer.send('atz:penunjuk', { aksi: String(d.aksi), dx: Number(d.dx), dy: Number(d.dy), ganda: d.ganda === true }); },
   alat: (d) => ipcRenderer.invoke('atz:alat', d && typeof d === 'object' ? { aksi: String(d.aksi), ref: typeof d.ref === 'string' ? d.ref : '', teks: typeof d.teks === 'string' ? d.teks : '', arah: typeof d.arah === 'string' ? d.arah : '', jumlah: Number(d.jumlah) } : null),
   tutupPresentasi: () => ipcRenderer.send('atz:tutup-presentasi'),
+  // Halaman efek tepi layar: memberi tahu apakah efek aktif, dan menerima opsi (mode + intensitas) dari cangkang.
+  tepiAktif: (b) => ipcRenderer.send('atz:tepi-aktif', b === true),
+  onOpsi: (fn) => { if (typeof fn !== 'function') return; ipcRenderer.on('atz:tepi-opsi', (_e, o) => fn({ tampilan: String(o?.tampilan ?? 'efek'), intensitas: Number(o?.intensitas) })); ipcRenderer.send('atz:tepi-minta'); },
 });

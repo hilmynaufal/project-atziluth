@@ -1,11 +1,12 @@
 // Klien desktop Atziluth (Electron): overlay maskot transparan, selalu di atas, tembus klik.
 // Hanya menampilkan. Tidak ada input, izin, atau perintah dari layar ini (lingkup `lihat`).
-import { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, screen, session } from 'electron';
+import { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, session } from 'electron';
 import { adalahPerintahKlip, jalankanKlip } from './klip.mjs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { bacaJson, pastikanToken, tulisJson } from './pairing.mjs';
 import { jalankanAlat } from './alat.mjs';
+import { INTENSITAS, TAMPILAN, bacaTampilan, opsiTepi } from './tampilan.mjs';
 import { KODE_TOMBOL, bacaAsalInternal, blokirPermintaan, geserPenunjuk, periksaPenunjuk, sekeluarga, urlPresentasiSah } from './aman.mjs';
 
 const UKURAN = { lebar: 240, tinggi: 240 };
@@ -21,9 +22,16 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const berkasToken = () => join(app.getPath('userData'), 'token.json');
 const berkasPilihan = () => join(app.getPath('userData'), 'pilihan.json');
-const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis' };
+const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang' };
+// Pintasan darurat: layar tembus klik tidak bisa diklik untuk ditutup, jadi efek bisa dimatikan sementara dari keyboard.
+const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendela = null;
 /** @type {BrowserWindow | null} */ let jendelaPresentasi = null;
+/** Jendela efek tepi layar: seukuran layar utama, tampil hanya selama agen bekerja. */
+/** @type {BrowserWindow | null} */ let jendelaTepi = null;
+let tepiAktif = false;
+let efekDimatikan = false;
+let segarkanMenu = () => {};
 /** @type {Tray | null} */ let baki = null;
 let token = '';
 
@@ -51,6 +59,38 @@ function buatJendela() {
   jendela.once('ready-to-show', () => { letakkan(); jendela?.showInactive(); });
   jendela.on('closed', () => { jendela = null; });
   void jendela.loadURL(`${SERVER}/overlay.html`);
+}
+
+/** Tampilkan atau sembunyikan jendela tepi sesuai pilihan, pintasan darurat, dan sinyal dari halamannya; kirim opsi terbaru. */
+function perbaruiTepi() {
+  const w = jendelaTepi;
+  if (!w || w.isDestroyed()) return;
+  const o = opsiTepi(pilihan, efekDimatikan);
+  w.webContents.send('atz:tepi-opsi', { tampilan: o.tampilan, intensitas: o.intensitas });
+  if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
+}
+
+function letakkanTepi() {
+  if (!jendelaTepi || jendelaTepi.isDestroyed()) return;
+  jendelaTepi.setBounds(screen.getPrimaryDisplay().bounds);
+}
+
+function buatTepi() {
+  const b = screen.getPrimaryDisplay().bounds;
+  const w = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width, height: b.height, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
+    webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  jendelaTepi = w;
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  w.setIgnoreMouseEvents(true); // tidak pernah menangkap klik atau fokus
+  w.setContentProtection(!pilihan.tampakDiRekaman);
+  const asal = new URL(SERVER).origin;
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (e, url) => { if (new URL(url).origin !== asal) e.preventDefault(); });
+  w.on('closed', () => { if (jendelaTepi === w) jendelaTepi = null; });
+  void w.loadURL(`${SERVER}/tepi.html`);
 }
 
 /** Layar untuk presentasi: pilihan pengguna, atau layar tambahan bila ada, atau layar utama. */
@@ -202,8 +242,14 @@ function buatBaki() {
   const simpanPilihan = () => tulisJson(berkasPilihan(), pilihan);
   const susun = () => Menu.buildFromTemplate([
     { label: jendela?.isVisible() ? 'Sembunyikan maskot' : 'Tampilkan maskot', click: () => { if (jendela?.isVisible()) jendela.hide(); else jendela?.showInactive(); baki?.setContextMenu(susun()); } },
+    { label: 'Tampilan saat bekerja', submenu: [
+      ...Object.entries(TAMPILAN).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.tampilan === id, click: () => { pilihan.tampilan = id; simpanPilihan(); perbaruiTepi(); } })),
+      { type: 'separator' },
+      ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
+    ] },
+    { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
     { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); } })) },
-    { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); } },
+    { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); jendelaTepi?.setContentProtection(!m.checked); } },
     { label: 'Layar presentasi', submenu: [
       { label: 'Otomatis (layar tambahan bila ada)', type: /** @type {const} */ ('radio'), checked: pilihan.layarPresentasi === 'otomatis', click: () => { pilihan.layarPresentasi = 'otomatis'; simpanPilihan(); } },
       ...screen.getAllDisplays().map((d, i) => ({ label: `Layar ${i + 1} (${d.bounds.width}x${d.bounds.height})${d.id === screen.getPrimaryDisplay().id ? ', utama' : ''}`, type: /** @type {const} */ ('radio'), checked: pilihan.layarPresentasi === String(d.id), click: () => { pilihan.layarPresentasi = String(d.id); simpanPilihan(); } })),
@@ -212,6 +258,7 @@ function buatBaki() {
     { label: 'Keluar', click: () => app.quit() },
   ]);
   baki.setContextMenu(susun());
+  segarkanMenu = () => baki?.setContextMenu(susun());
 }
 
 app.whenReady().then(async () => {
@@ -220,10 +267,11 @@ app.whenReady().then(async () => {
   if (typeof simpan.layarPresentasi === 'string') pilihan.layarPresentasi = simpan.layarPresentasi;
   if (typeof simpan.tampakDiRekaman === 'boolean') pilihan.tampakDiRekaman = simpan.tampakDiRekaman;
 
+  Object.assign(pilihan, bacaTampilan(simpan));
   const hasil = await pastikanToken({ berkas: berkasToken(), server: SERVER, ...(KODE ? { kode: KODE } : {}) });
   if (!hasil.ok) { dialog.showErrorBox('Atziluth overlay', hasil.galat); app.quit(); return; }
   token = hasil.token;
-  const dikenal = (/** @type {any} */ e) => e.sender === jendela?.webContents || e.sender === jendelaPresentasi?.webContents;
+  const dikenal = (/** @type {any} */ e) => e.sender === jendela?.webContents || e.sender === jendelaPresentasi?.webContents || e.sender === jendelaTepi?.webContents;
   ipcMain.on('atz:token', (e) => { e.returnValue = dikenal(e) ? token : ''; });
   // Hanya overlay yang boleh membuka atau menutup presentasi; jendela presentasi hanya boleh menutup dirinya (Esc).
   ipcMain.on('atz:presentasi', (e, info) => {
@@ -259,9 +307,19 @@ app.whenReady().then(async () => {
   });
   ipcMain.on('atz:penunjuk', (e, d) => { if (e.sender === jendela?.webContents) terapkanPenunjuk(d); });
   ipcMain.on('atz:tutup-presentasi', (e) => { if (e.sender === jendelaPresentasi?.webContents) tutupPresentasi(); });
+  // Jendela tepi hanya boleh memberi tahu apakah efek sedang aktif dan meminta opsi; tidak ada kuasa lain.
+  ipcMain.on('atz:tepi-aktif', (e, aktif) => { if (e.sender !== jendelaTepi?.webContents) return; tepiAktif = aktif === true; perbaruiTepi(); });
+  ipcMain.on('atz:tepi-minta', (e) => { if (e.sender === jendelaTepi?.webContents) perbaruiTepi(); });
   buatJendela();
+  buatTepi();
   buatBaki();
+  const pasang = globalShortcut.register(PINTASAN_DARURAT, () => { efekDimatikan = !efekDimatikan; perbaruiTepi(); segarkanMenu(); });
+  if (!pasang) console.warn(`Pintasan ${PINTASAN_DARURAT} tidak terpasang (dipakai aplikasi lain); gunakan menu baki.`);
+  screen.on('display-metrics-changed', letakkanTepi);
+  screen.on('display-added', letakkanTepi);
+  screen.on('display-removed', letakkanTepi);
 });
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 // Aplikasi hidup di baki sistem, bukan di jendela.
 app.on('window-all-closed', () => { /* tetap hidup */ });

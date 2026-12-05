@@ -1,6 +1,6 @@
 // Mode pengembangan: Vite di :5173 meneruskan REST dan WebSocket ke server lokal di :4747,
 // sehingga PWA dan API satu asal (tanpa CORS). Mode produksi: server menyajikan app/dist sendiri.
-// Dua halaman: PWA (index.html) dan overlay maskot untuk klien Electron (overlay.html).
+// Halaman: PWA (index.html), overlay maskot (overlay.html), efek tepi layar (tepi.html), dan presentasi, untuk klien Electron.
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
@@ -19,6 +19,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    rollupOptions: { input: { index: resolve(import.meta.dirname, 'index.html'), overlay: resolve(import.meta.dirname, 'overlay.html'), presentasi: resolve(import.meta.dirname, 'layar-presentasi.html') } },
+    rollupOptions: { input: { index: resolve(import.meta.dirname, 'index.html'), overlay: resolve(import.meta.dirname, 'overlay.html'), tepi: resolve(import.meta.dirname, 'tepi.html'), presentasi: resolve(import.meta.dirname, 'layar-presentasi.html') } },
   },
 });
