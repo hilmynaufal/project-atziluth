@@ -84,7 +84,7 @@ export function buatPekerjaYetzirah({ yetzirah, url, token, modeWajib = null, fe
 
   return {
     /**
-     * @param {{ proyek: number, tugas: string, sinyal?: AbortSignal, kabar?: (judul: string) => void, tanya?: import('../agen.js').TanyaPengguna }} p
+     * @param {{ proyek: number, tugas: string, sinyal?: AbortSignal, kabar?: import('../agen.js').Kabar, tanya?: import('../agen.js').TanyaPengguna }} p
      * @returns {Promise<{ ok: true, hasil: { ringkasan: string, halaman: { nama: string, tujuan: string }[], catatan?: string | null }, biayaUsd: number | null } | { ok: false, galat: string, tahap: 'token' | 'yetzirah' }>}
      */
     async kerjakan({ proyek, tugas, sinyal, kabar = () => {}, tanya }) {

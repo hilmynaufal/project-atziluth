@@ -122,3 +122,17 @@ test('Yetzirah: setiap pekerjaan dicatat ke berkas log tanpa token; galat Claude
   assert.ok(baris[1].alatInit.includes('mcp__rakit__rakit_skema'));
   assert.ok(!readFileSync(log, 'utf8').includes(TOKEN), 'token tidak pernah masuk log');
 });
+
+test('Yetzirah: sinyal kerja untuk panggung (nama alat, sifat, status galat) tanpa isi galat; rakit_lapor tidak digambarkan', async (t) => {
+  const { y: yet } = siapkan(t, 'alat_galat');
+  const kejadian = [];
+  const h = await yet.jalankan({ tugas: 'x', mcp: { url: 'http://localhost:3300/api/rakit/mcp', token: TOKEN }, padaLangkah: (judul, kerja) => kejadian.push([judul, kerja]) });
+  assert.equal(h.ok, true);
+  assert.deepEqual(kejadian, [
+    ['Yetzirah membaca skema proyek', { alat: 'rakit_skema', sifat: 'baca', status: 'ok' }],
+    ['Yetzirah menyusun halaman', { alat: 'rakit_simpan_halaman', sifat: 'tulis', status: 'ok' }],
+    ['', { alat: 'rakit_simpan_halaman', sifat: 'tulis', status: 'galat' }],
+    ['Yetzirah memasang menu', { alat: 'rakit_pasang_menu', sifat: 'tulis', status: 'ok' }],
+  ]);
+  assert.ok(!JSON.stringify(kejadian).includes('rahasia'), 'isi galat tidak ikut');
+});

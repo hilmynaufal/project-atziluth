@@ -14,6 +14,12 @@ test('keadaanTepi: fase kerja menjadi berpikir atau alat, warna mengikuti asiste
   assert.equal(keadaanTepi(jalan('menulis', 'tidak-ada'), T, true).asisten, 'atz');
 });
 
+test('keadaanTepi: selama Yetzirah bekerja di Rakit (ada sinyal kerja) cahaya berwarna Yetzirah walau tugas milik asisten lain', () => {
+  const k = { ...jalan('menjalankan', 'atz'), kerja: [{ seq: 5, alat: 'rakit_skema', sifat: 'baca', status: 'ok' }] };
+  assert.deepEqual(keadaanTepi(k, T, true), { kead: 'alat', warna: TOKOH.yet.aksen, asisten: 'yet' });
+  assert.equal(keadaanTepi(jalan('menjalankan', 'atz'), T, true).warna, TOKOH.atz.aksen);
+});
+
 test('keadaanTepi: izin, selesai, galat berwarna sendiri; siaga dan putus tanpa efek', () => {
   const izin = { ...jalan('menulis'), izin: [{ izinId: 'i', risiko: 'sedang', judul: 'x' }] };
   assert.deepEqual([keadaanTepi(izin, T, true).kead, keadaanTepi(izin, T, true).warna], ['izin', WARNA_IZIN]);

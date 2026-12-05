@@ -45,6 +45,7 @@ function yetzirahBertanya(r, { tungguMs = 3000 } = {}) {
       p.padaAlat('rakit_tanya');
       const akhir = Date.now() + tungguMs;
       while (r.keadaan.pertanyaan.length && Date.now() < akhir) await tidur(20);
+      await tidur(120);   // pekerjaan tidak selesai seketika: pemantau (jeda 30 ms) sempat melihat pertanyaan sudah dijawab
       return { ok: true, hasil: { ringkasan: 'ok', halaman: [], catatan: null }, biayaUsd: 0.1, durasiMs: 1, giliran: 2 };
     },
   };

@@ -17,8 +17,11 @@ import { GalatLlm } from './llm.js';
  * menerima pesan galatnya. `sinyal` menutup kartu dari sisi alat (alasan 'dijawab' bila sudah dijawab di tempat lain).
  * @typedef {(isi: { judul: string, rinci?: string, pertanyaan: ButirTanya[] }, o: { kirim: (jawaban: JawabanTanya | null) => Promise<{ ok: true } | { ok: false, galat: string }>, sinyal?: AbortSignal, masaMs?: number }) => Promise<'dijawab' | 'dilewati' | 'kedaluwarsa' | 'ditutup'>} TanyaPengguna
  */
-/** @typedef {{ ok: false, hasil: HasilAlat } | { ok: true, izin: { risiko: 'rendah' | 'sedang' | 'tinggi', judul: string, rinci: string, pratinjau: string }, terapkan: (sinyal?: AbortSignal, kabar?: (judul: string) => void, tanya?: TanyaPengguna) => HasilAlat | Promise<HasilAlat> }} RencanaAlat */
-/** @typedef {{ definisi: object[], perluIzin: (nama: string, argumen?: unknown) => boolean, rencana: (nama: string, argumen: unknown) => RencanaAlat, ringkasPanggilan: (nama: string, argumen: unknown) => string, jalankan: (nama: string, argumen: unknown, sinyal?: AbortSignal, kabar?: (judul: string) => void) => HasilAlat | Promise<HasilAlat> }} AlatAgen */
+/** @typedef {import('@atziluth/bersama/reducer').SinyalKerja} SinyalKerjaPenuh */
+/** Sinyal kerja alat yang bekerja lama (mis. Yetzirah): nama alat Rakit, sifatnya, dan hasilnya; tanpa isi. @typedef {{ alat: string, sifat: 'baca' | 'tulis' | 'tanya', status: 'ok' | 'galat' }} SinyalKerja */
+/** Pelapor langkah alat: judul memulai langkah baru (kosong = tidak); `kerja` menggerakkan panggung di layar laptop. @typedef {(judul: string, kerja?: SinyalKerja) => void} Kabar */
+/** @typedef {{ ok: false, hasil: HasilAlat } | { ok: true, izin: { risiko: 'rendah' | 'sedang' | 'tinggi', judul: string, rinci: string, pratinjau: string }, terapkan: (sinyal?: AbortSignal, kabar?: Kabar, tanya?: TanyaPengguna) => HasilAlat | Promise<HasilAlat> }} RencanaAlat */
+/** @typedef {{ definisi: object[], perluIzin: (nama: string, argumen?: unknown) => boolean, rencana: (nama: string, argumen: unknown) => RencanaAlat, ringkasPanggilan: (nama: string, argumen: unknown) => string, jalankan: (nama: string, argumen: unknown, sinyal?: AbortSignal, kabar?: Kabar) => HasilAlat | Promise<HasilAlat> }} AlatAgen */
 /** @typedef {{ id: string, kendali: AbortController, selesai?: Promise<void> }} TugasJalan */
 
 const MAKS_PANGGILAN_PER_PUTARAN = 4;
@@ -280,7 +283,11 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
       let pesan = susunRiwayat(id);
       let idx = 0;      // langkah 0 ("Menyusun jawaban") sudah dicatat oleh mulai()
       /** Alat yang bekerja lama (mis. Yetzirah) melaporkan langkahnya sendiri; judulnya generik dan dipotong. @param {string} judul */
-      const kabar = (judul) => { idx++; catatBila('langkah.mulai', { idx, judul: String(judul).slice(0, 80), fase: 'membaca' }); };
+      /** @type {Kabar} */
+      const kabar = (judul, kerja) => {
+        if (judul) { idx++; catatBila('langkah.mulai', { idx, judul: String(judul).slice(0, 80), fase: 'membaca' }); }
+        if (kerja) catatBila('kerja.sinyal', { alat: String(kerja.alat).slice(0, 60), sifat: kerja.sifat, status: kerja.status });
+      };
       /** @type {TanyaPengguna} */
       const tanya = (isi, o) => {
         idx++;

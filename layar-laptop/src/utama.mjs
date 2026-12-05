@@ -66,13 +66,17 @@ function perbaruiTepi() {
   const w = jendelaTepi;
   if (!w || w.isDestroyed()) return;
   const o = opsiTepi(pilihan, efekDimatikan);
-  w.webContents.send('atz:tepi-opsi', { tampilan: o.tampilan, intensitas: o.intensitas });
+  // Ruang kerja (tanpa bilah tugas) relatif terhadap jendela tepi, supaya panel kerja sejajar dengan maskot di pojoknya.
+  const b = screen.getPrimaryDisplay().bounds, wa = screen.getPrimaryDisplay().workArea;
+  const ruang = { kiri: wa.x - b.x, atas: wa.y - b.y, kanan: b.x + b.width - (wa.x + wa.width), bawah: b.y + b.height - (wa.y + wa.height) };
+  w.webContents.send('atz:tepi-opsi', { tampilan: o.tampilan, intensitas: o.intensitas, sudut: pilihan.sudut, ruang });
   if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
 }
 
 function letakkanTepi() {
   if (!jendelaTepi || jendelaTepi.isDestroyed()) return;
   jendelaTepi.setBounds(screen.getPrimaryDisplay().bounds);
+  perbaruiTepi();
 }
 
 function buatTepi() {
@@ -248,7 +252,7 @@ function buatBaki() {
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
     { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
-    { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); } })) },
+    { label: 'Pojok layar', submenu: Object.entries(SUDUT).map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.sudut === id, click: () => { pilihan.sudut = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })) },
     { label: 'Tampak di rekaman dan screenshot', type: 'checkbox', checked: pilihan.tampakDiRekaman, click: (m) => { pilihan.tampakDiRekaman = m.checked; simpanPilihan(); jendela?.setContentProtection(!m.checked); jendelaTepi?.setContentProtection(!m.checked); } },
     { label: 'Layar presentasi', submenu: [
       { label: 'Otomatis (layar tambahan bila ada)', type: /** @type {const} */ ('radio'), checked: pilihan.layarPresentasi === 'otomatis', click: () => { pilihan.layarPresentasi = 'otomatis'; simpanPilihan(); } },

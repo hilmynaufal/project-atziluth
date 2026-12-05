@@ -15,7 +15,8 @@ export const WARNA_GALAT = '#f0605d';
  * @returns {{ kead: KeadaanTepi, warna: string, asisten: string }}
  */
 export function keadaanTepi(keadaan, sekarang, terhubung) {
-  const asisten = keadaan.tugas?.asisten && Object.hasOwn(TOKOH, keadaan.tugas.asisten) ? keadaan.tugas.asisten : 'atz';
+  // Selama Yetzirah bekerja di Rakit (ada sinyal kerja pada tugas ini), cahaya berwarna Yetzirah walau tugasnya milik asisten lain.
+  const asisten = keadaan.kerja.length ? 'yet' : keadaan.tugas?.asisten && Object.hasOwn(TOKOH, keadaan.tugas.asisten) ? keadaan.tugas.asisten : 'atz';
   const aksen = TOKOH[/** @type {keyof typeof TOKOH} */ (asisten)].aksen;
   if (!terhubung) return { kead: 'siaga', warna: aksen, asisten };
   const pose = turunkanPose(keadaan, sekarang);

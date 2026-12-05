@@ -48,6 +48,13 @@ Aturan:
 - Bertanya hanya bila pilihan itu benar-benar menentukan hasil dan tidak bisa disimpulkan dari tugas (mis. dua tata letak yang sama wajar). Paling banyak satu kali rakit_tanya, 1-3 butir pilihan yang konkret. Pemilik menjawab dari HP: pratinjau HTML tidak tampil di sana, jadi tulis label dan keterangan yang jelas. Bila hasilnya "menunggu", panggil rakit_tunggu_jawaban; bila dibatalkan atau tidak dijawab, pakai pilihan yang paling wajar dan sebutkan asumsinya di catatan.
 - Akhiri dengan hasil sesuai skema JSON: ringkasan singkat, daftar halaman dengan tujuan berupa jalur persis dari hasil rakit_simpan_halaman (mis. /menu/<slug>), dan catatan bila ada.`;
 
+/** Sifat alat Rakit untuk panggung di layar laptop; alat yang tidak terdaftar (mis. rakit_lapor) tidak digambarkan. */
+const SIFAT_ALAT = /** @type {Record<string, 'baca' | 'tulis' | 'tanya'>} */ ({
+  rakit_skema: 'baca', rakit_baca_halaman: 'baca', rakit_ringkasan_tabel: 'baca',
+  rakit_simpan_halaman: 'tulis', rakit_pasang_menu: 'tulis', rakit_simpan_gaya: 'tulis', rakit_simpan_tabel: 'tulis', rakit_impor_terapkan: 'tulis',
+  rakit_tanya: 'tanya', rakit_tunggu_jawaban: 'tanya',
+});
+
 const JUDUL_ALAT = /** @type {Record<string, string>} */ ({
   rakit_skema: 'Yetzirah membaca skema proyek',
   rakit_baca_halaman: 'Yetzirah membaca halaman',
@@ -107,7 +114,7 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
     anggaranUsd,
     /**
      * Satu pekerjaan Yetzirah.
-     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: (judul: string) => void, padaAlat?: (nama: string) => void }} p
+     * @param {{ tugas: string, mcp: { url: string, token: string }, sinyal?: AbortSignal, padaLangkah?: import('./agen.js').Kabar, padaAlat?: (nama: string) => void }} p
      *   padaAlat menerima nama pendek alat Rakit yang dipanggil (mis. rakit_tanya), untuk jembatan pertanyaan
      * @returns {Promise<{ ok: true, hasil: ReturnType<typeof rapikanHasil>, biayaUsd: number | null, durasiMs: number, giliran: number | null } | { ok: false, galat: string, biayaUsd?: number | null }>}
      */
@@ -150,6 +157,8 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
       const batal = () => henti('Dihentikan.');
       sinyal?.addEventListener('abort', batal, { once: true });
 
+      /** id panggilan alat -> nama pendek, untuk mengenali hasil yang galat */
+      const alatPerId = /** @type {Map<string, string>} */ (new Map());
       /** @param {string} baris */
       function olah(baris) {
         /** @type {any} */
@@ -166,9 +175,19 @@ export function buatYetzirah({ perintah, model = 'sonnet', anggaranUsd = 1, bata
         } else if (e.type === 'assistant') {
           for (const c of e.message?.content ?? []) {
             if (c?.type === 'tool_use' && typeof c.name === 'string' && c.name.startsWith('mcp__rakit__')) {
-              padaLangkah(JUDUL_ALAT[c.name.slice(12)] ?? 'Yetzirah bekerja di Rakit');
-              try { padaAlat(c.name.slice(12)); } catch { /* pengamat tidak boleh menggagalkan pekerjaan */ }
+              const pendek = c.name.slice(12);
+              if (typeof c.id === 'string') alatPerId.set(c.id, pendek);
+              const sifat = SIFAT_ALAT[pendek];
+              try { padaLangkah(JUDUL_ALAT[pendek] ?? 'Yetzirah bekerja di Rakit', sifat ? { alat: pendek, sifat, status: 'ok' } : undefined); } catch { /* pengamat tidak boleh menggagalkan pekerjaan */ }
+              try { padaAlat(pendek); } catch { /* pengamat tidak boleh menggagalkan pekerjaan */ }
             }
+          }
+        } else if (e.type === 'user') {
+          // Hasil alat yang galat dilaporkan ke panggung (tanpa judul langkah baru dan tanpa isi galatnya).
+          for (const c of e.message?.content ?? []) {
+            const nama = c?.type === 'tool_result' && c.is_error === true ? alatPerId.get(c.tool_use_id) : undefined;
+            const sifat = nama ? SIFAT_ALAT[nama] : undefined;
+            if (nama && sifat) { try { padaLangkah('', { alat: nama, sifat, status: 'galat' }); } catch { /* abaikan */ } }
           }
         } else if (e.type === 'result') akhir = e;
       }

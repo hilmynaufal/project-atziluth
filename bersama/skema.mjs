@@ -27,6 +27,8 @@ export const DATA = {
   'alat.hasil': z.object({ panggilId: teks, ok: z.boolean(), ringkas: z.string(), rinci: z.string().optional() }),
   'izin.minta': z.object({ izinId: teks, risiko: z.enum(RISIKO), judul: teks, rinci: z.string().optional(), pratinjau: z.string().optional(), pertanyaan: z.array(BUTIR).min(1).max(5).optional(), kedaluwarsa: waktu }),
   'izin.putus': z.object({ izinId: teks, keputusan: z.enum(['ya', 'tidak', 'kedaluwarsa']), dari: z.enum(['hp', 'desktop', 'sistem']) }),
+  // Sinyal kerja Yetzirah di Rakit (T2): hanya nama alat, sifatnya, dan hasilnya; tanpa isi data. Menggerakkan panggung di layar laptop.
+  'kerja.sinyal': z.object({ alat: teks.max(60), sifat: z.enum(['baca', 'tulis', 'tanya']), status: z.enum(['ok', 'galat']) }),
   'tugas.selesai': z.object({ ringkasan: z.string(), berkas: z.array(z.string()).optional() }),
   'tugas.gagal': z.object({ kode: z.enum(['alat_gagal', 'koneksi', 'batas_langkah', 'ditolak', 'tak_terduga']), pesan: z.string() }),
   'tugas.dihentikan': z.object({ oleh: teks }),
@@ -59,7 +61,7 @@ export function cekMasukan(masukan) {
   const dasar = z.object({ asisten: z.enum(ASISTEN), tugas: teks.optional(), jenis: z.string(), data: z.unknown() }).parse(masukan);
   const skema = /** @type {Record<string, z.ZodType>} */ (DATA)[dasar.jenis];
   if (!skema) throw new Error(`jenis peristiwa tidak dikenal: ${dasar.jenis}`);
-  const perluTugas = dasar.jenis.startsWith('tugas.') || dasar.jenis.startsWith('langkah.') || dasar.jenis.startsWith('alat.') || dasar.jenis.startsWith('izin.');
+  const perluTugas = dasar.jenis.startsWith('tugas.') || dasar.jenis.startsWith('langkah.') || dasar.jenis.startsWith('alat.') || dasar.jenis.startsWith('izin.') || dasar.jenis.startsWith('kerja.');
   if (perluTugas && !dasar.tugas) throw new Error(`peristiwa ${dasar.jenis} wajib punya ID tugas`);
   return { asisten: dasar.asisten, tugas: dasar.tugas, jenis: dasar.jenis, data: skema.parse(dasar.data) };
 }

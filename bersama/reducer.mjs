@@ -9,16 +9,17 @@
  * @typedef {{ kode: string, teks: string, jenis: 'tunggal' | 'ganda' | 'teks', pilihan?: { nilai: string, label: string, keterangan?: string }[], wajib: boolean, bolehLain: boolean }} ButirTanya
  * @typedef {{ izinId: string, risiko: string, judul: string, rinci?: string, pratinjau?: string, pertanyaan?: ButirTanya[], kedaluwarsa?: string }} Izin
  * @typedef {{ panggilId: string, alat: string, ringkas?: string, ok?: boolean, hasil?: string }} Jejak
+ * @typedef {{ seq: number, alat: string, sifat: 'baca' | 'tulis' | 'tanya', status: 'ok' | 'galat' }} SinyalKerja
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
  * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'galat' | 'selesai'} Pose
- * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: { berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } } | null }} Keadaan
+ * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], kerja: SinyalKerja[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: { berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } } | null }} Keadaan
  */
 
 export const JENDELA_MS = 5000;
 
 /** @returns {Keadaan} */
 export function keadaanAwal() {
-  return { mode: 'siaga', tugas: null, izin: [], jejak: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null, presentasi: null };
+  return { mode: 'siaga', tugas: null, izin: [], jejak: [], kerja: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null, presentasi: null };
 }
 
 /** @param {string} iso */
@@ -50,7 +51,7 @@ export function terapkan(keadaan, p) {
   switch (p.jenis) {
     case 'tugas.mulai':
       if (!p.tugas) return k;                                  // peristiwa tanpa ID tugas: tak sah, abaikan
-      return { ...k, mode: 'jalan', izin: [], jejak: [], selesaiT: null, gagalT: null,
+      return { ...k, mode: 'jalan', izin: [], jejak: [], kerja: [], selesaiT: null, gagalT: null,
         tugas: { id: p.tugas, ...(p.asisten ? { asisten: p.asisten } : {}), judul: d.judul, langkahTotal: d.langkahTotal, idx: -1, langkah: [] } };
     case 'langkah.mulai': {
       if (!k.tugas || k.tugas.id !== p.tugas) return k;
@@ -59,6 +60,9 @@ export function terapkan(keadaan, p) {
     }
     case 'alat.panggil':
       return { ...k, jejak: [...k.jejak, bersih({ panggilId: d.panggilId, alat: d.alat, ringkas: d.ringkas })].slice(-5) };
+    case 'kerja.sinyal':
+      if (!k.tugas || k.tugas.id !== p.tugas || p.seq === undefined) return k;
+      return { ...k, kerja: [...k.kerja, { seq: p.seq, alat: d.alat, sifat: d.sifat, status: d.status }].slice(-20) };
     case 'alat.hasil':
       return { ...k, jejak: k.jejak.map(j => j.panggilId === d.panggilId ? { ...j, ok: d.ok, hasil: d.ringkas } : j) };
     case 'izin.minta':

@@ -11,7 +11,7 @@
 
 const BOLEH_LIHAT = new Set([
   'tugas.mulai', 'langkah.mulai', 'alat.panggil', 'alat.hasil', 'izin.minta', 'izin.putus',
-  'tugas.selesai', 'tugas.gagal', 'tugas.dihentikan', 'sistem.status',
+  'tugas.selesai', 'tugas.gagal', 'tugas.dihentikan', 'sistem.status', 'kerja.sinyal',
   'presentasi.buka', 'presentasi.halaman', 'presentasi.tombol', 'presentasi.tutup',
 ]);
 
@@ -31,6 +31,7 @@ export function saring(p, lingkup, privat) {
   // eksternal tidak pernah menerimanya.
   if (p.jenis === 'izin.minta') { const { pratinjau, pertanyaan, ...sisa } = p.data ?? {}; p = { ...p, data: sisa }; }
   if (!privat) return p;
+  if (p.jenis === 'kerja.sinyal') return null;   // mode privat: tidak ada rincian kerja di layar eksternal
   const d = p.data ?? {};
   switch (p.jenis) {
     case 'tugas.mulai': return { ...p, data: { ...d, judul: 'Tugas' } };
@@ -65,5 +66,6 @@ export function saringKeadaan(k, lingkup, privat) {
     izin: k.izin.map(({ rinci, pratinjau, pertanyaan, ...sisa }) => ({ ...sisa, judul: JUDUL_IZIN_PRIVAT })),
     presentasi: k.presentasi && { ...k.presentasi, berkas: 'Presentasi' },
     jejak: k.jejak.map((j) => ({ panggilId: j.panggilId, alat: 'alat', ...(j.ok !== undefined ? { ok: j.ok } : {}) })),
+    kerja: [],
   };
 }

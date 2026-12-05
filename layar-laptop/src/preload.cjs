@@ -12,5 +12,5 @@ contextBridge.exposeInMainWorld('atzOverlay', {
   tutupPresentasi: () => ipcRenderer.send('atz:tutup-presentasi'),
   // Halaman efek tepi layar: memberi tahu apakah efek aktif, dan menerima opsi (mode + intensitas) dari cangkang.
   tepiAktif: (b) => ipcRenderer.send('atz:tepi-aktif', b === true),
-  onOpsi: (fn) => { if (typeof fn !== 'function') return; ipcRenderer.on('atz:tepi-opsi', (_e, o) => fn({ tampilan: String(o?.tampilan ?? 'efek'), intensitas: Number(o?.intensitas) })); ipcRenderer.send('atz:tepi-minta'); },
+  onOpsi: (fn) => { if (typeof fn !== 'function') return; ipcRenderer.on('atz:tepi-opsi', (_e, o) => fn({ tampilan: String(o?.tampilan ?? 'efek'), intensitas: Number(o?.intensitas), sudut: String(o?.sudut ?? ''), ruang: { kiri: Number(o?.ruang?.kiri), atas: Number(o?.ruang?.atas), kanan: Number(o?.ruang?.kanan), bawah: Number(o?.ruang?.bawah) } })); ipcRenderer.send('atz:tepi-minta'); },
 });
