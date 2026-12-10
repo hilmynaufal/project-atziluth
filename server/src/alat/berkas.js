@@ -30,7 +30,7 @@ export const DEFINISI_TULIS = {
   type: 'function',
   function: {
     name: 'tulis_berkas',
-    description: 'Membuat atau menimpa satu berkas teks di dalam folder kerja. SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak.',
+    description: 'Membuat atau menimpa satu berkas teks di dalam folder kerja. SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak dalam tugas yang sama (bila pengguna meminta lagi di pesan berikutnya, minta izin lagi).',
     parameters: { type: 'object', properties: { jalur: { type: 'string', description: 'Jalur relatif berkas, mis. "catatan/baru.md".' }, isi: { type: 'string', description: 'Isi lengkap berkas (teks).' } }, required: ['jalur', 'isi'], additionalProperties: false },
   },
 };
@@ -39,7 +39,7 @@ export const DEFINISI_HAPUS = {
   type: 'function',
   function: {
     name: 'hapus_berkas',
-    description: 'Memindahkan satu berkas ke folder ".sampah" di dalam folder kerja (bisa dipulihkan pengguna; bukan hapus permanen). SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak. Tidak untuk folder.',
+    description: 'Memindahkan satu berkas ke folder ".sampah" di dalam folder kerja (bisa dipulihkan pengguna; bukan hapus permanen). SELALU membutuhkan persetujuan pengguna di HP: tunggu hasilnya, dan jangan mengulang permintaan yang ditolak dalam tugas yang sama (bila pengguna meminta lagi di pesan berikutnya, minta izin lagi). Tidak untuk folder.',
     parameters: { type: 'object', properties: { jalur: { type: 'string', description: 'Jalur relatif berkas, mis. "catatan/lama.md".' } }, required: ['jalur'], additionalProperties: false },
   },
 };
