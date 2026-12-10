@@ -8,6 +8,7 @@ import { gabungLampiran, ikonLampiran, MAKS_LAMPIRAN, pisahLampiran } from './la
 import htm from 'htm';
 import { modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
+import { MaskotGambar, aturGaya, useGayaMaskot } from './maskot-gambar.js';
 import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
 import { formatLama, lamaDetik, offsetItem } from './rekap-logika.js';
@@ -28,7 +29,21 @@ export const ASISTEN_ADA = [['atz', 'Atziluth', 'pemimpin'], ['ber', 'Beriah', '
 const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
 export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
 
-export function Maskot({ id = 'atz', pose, bingkai, kelas }) {
+/**
+ * Maskot: piksel (bawaan) atau gambar beranimasi (percobaan, hanya ukuran besar; avatar kecil tetap piksel supaya asisten
+ * masih bisa dibedakan). Di mode gambar keempat asisten memakai karakter yang sama (aset /maskot/atz/).
+ * `gaya` boleh diberikan dari luar (overlay laptop memakai pilihan dari menu baki); bila tidak, pilihan di perangkat ini.
+ * @param {{ id?: string, pose: any, bingkai: number, kelas?: string, gaya?: 'piksel' | 'gambar' }} p
+ */
+export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya }) {
+  const pilihan = useGayaMaskot();
+  if ((gaya ?? pilihan) === 'gambar' && !/\bkecil\b/.test(kelas)) {
+    return html`<${MaskotGambar} pose=${pose} kelas=${kelas} label=${'Maskot ' + namaDari(id) + ', ' + pose} />`;
+  }
+  return html`<${MaskotPiksel} id=${id} pose=${pose} bingkai=${bingkai} kelas=${kelas} />`;
+}
+
+function MaskotPiksel({ id = 'atz', pose, bingkai, kelas }) {
   const ref = useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const gerak = !kurangGerak();
   useEffect(() => {
@@ -125,7 +140,18 @@ function Notifikasi({ klien }) {
   </div>`;
 }
 
-const HASIL_REKAP = /** @type {Record<string, [string, string]>} */ ({ berjalan: ['●', 'sedang bekerja'], selesai: ['✓', 'selesai'], gagal: ['✕', 'gagal'], dihentikan: ['■', 'dihentikan'] });
+const GAYA_MASKOT = /** @type {['piksel' | 'gambar', string][]} */ ([['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan)']]);
+
+/** Pilihan gaya maskot di perangkat ini. Laptop punya pilihannya sendiri di menu baki. */
+function PilihGayaMaskot() {
+  const g = useGayaMaskot();
+  return html`<div class="gaya-maskot">
+    <p><b>Gaya maskot</b><small>${g === 'gambar' ? 'Percobaan: semua asisten memakai karakter yang sama; diam, berpikir, dan membaca beranimasi, pose lain memakai yang terdekat. Avatar kecil tetap piksel.' : 'Kucing piksel, beda tiap asisten.'}</small></p>
+    <div class="segmen kecil" role="radiogroup" aria-label="Gaya maskot">${GAYA_MASKOT.map(([id, nama]) => html`<button key=${id} role="radio" aria-checked=${g === id} onClick=${() => aturGaya(id)}>${nama}</button>`)}</div>
+  </div>`;
+}
+
+const HASIL_REKAP =/** @type {Record<string, [string, string]>} */ ({ berjalan: ['●', 'sedang bekerja'], selesai: ['✓', 'selesai'], gagal: ['✕', 'gagal'], dihentikan: ['■', 'dihentikan'] });
 
 /** Rekap kerja: tugas terakhir dengan lama kerja, jumlah alat, dan linimasa langkah (dibuka dengan mengetuk barisnya). */
 function RekapKerja({ rekap }) {
@@ -290,6 +316,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
     <section class="kartu perangkat">
       <p><b>${status.perangkat?.nama ?? 'Perangkat ini'}</b><small>${status.perangkat?.lingkup === 'lihat' ? 'hanya melihat' : 'kendali penuh'}</small></p>
       ${status.perangkat?.lingkup === 'lihat' ? null : html`<${Notifikasi} klien=${klien} />`}
+      <${PilihGayaMaskot} />
       <div class="baris-tombol">
         <button class="bahaya" onClick=${() => { if (confirm('Hentikan semua tugas sekarang?')) klien.berhentiDarurat(); }}>Berhenti darurat</button>
         <button onClick=${() => { if (confirm('Lepas perangkat ini? Kamu perlu kode pairing baru untuk menyambung lagi.')) klien.keluar(); }}>Lepas perangkat</button>

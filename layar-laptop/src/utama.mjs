@@ -28,7 +28,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 const berkasToken = () => join(app.getPath('userData'), 'token.json');
 const berkasPilihan = () => join(app.getPath('userData'), 'pilihan.json');
-const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true, izinLihatLayar: false };
+const pilihan = { sudut: 'kanan-bawah', tampakDiRekaman: false, layarPresentasi: 'otomatis', tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true, izinLihatLayar: false, gayaMaskot: 'piksel', ukuranMaskot: 'sedang' };
 // Pintasan darurat: layar tembus klik tidak bisa diklik untuk ditutup, jadi efek bisa dimatikan sementara dari keyboard.
 const PINTASAN_DARURAT = 'CommandOrControl+Alt+E';
 /** @type {BrowserWindow | null} */ let jendela = null;
@@ -49,17 +49,28 @@ let segarkanMenu = () => {};
 /** @type {Tray | null} */ let baki = null;
 let token = '';
 
+/** Tinggi gambar maskot di mode Gambar (percobaan), menurut pilihan ukuran di menu baki. */
+const TINGGI_GAMBAR = /** @type {Record<string, number>} */ ({ kecil: 240, sedang: 340, besar: 460 });
+const NAMA_UKURAN = { kecil: 'Kecil', sedang: 'Sedang', besar: 'Besar' };
+const tinggiGambar = () => (pilihan.gayaMaskot === 'gambar' ? TINGGI_GAMBAR[pilihan.ukuranMaskot] ?? TINGGI_GAMBAR.sedang : 0);
+
+/** Ukuran jendela maskot: tetap untuk piksel; untuk gambar mengikuti tingginya, ditambah ruang gelembung teks di atasnya. */
+function ukuranJendela() {
+  const t = tinggiGambar();
+  return t ? { lebar: Math.max(UKURAN.lebar, Math.round(t / 2) + 60), tinggi: t + 64 } : UKURAN;
+}
+
 function letakkan() {
   if (!jendela) return;
-  const a = screen.getPrimaryDisplay().workArea;
-  const x = pilihan.sudut.startsWith('kiri') ? a.x : a.x + a.width - UKURAN.lebar;
-  const y = pilihan.sudut.endsWith('atas') ? a.y : a.y + a.height - UKURAN.tinggi;
-  jendela.setBounds({ x, y, width: UKURAN.lebar, height: UKURAN.tinggi });
+  const a = screen.getPrimaryDisplay().workArea, u = ukuranJendela();
+  const x = pilihan.sudut.startsWith('kiri') ? a.x : a.x + a.width - u.lebar;
+  const y = pilihan.sudut.endsWith('atas') ? a.y : a.y + a.height - u.tinggi;
+  jendela.setBounds({ x, y, width: u.lebar, height: u.tinggi });
 }
 
 function buatJendela() {
   jendela = new BrowserWindow({
-    width: UKURAN.lebar, height: UKURAN.tinggi, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
+    width: ukuranJendela().lebar, height: ukuranJendela().tinggi, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
   jendela.setAlwaysOnTop(true, 'screen-saver');
@@ -84,7 +95,8 @@ function perbaruiTepi() {
   const b = screen.getPrimaryDisplay().bounds, wa = screen.getPrimaryDisplay().workArea;
   const ruang = { kiri: wa.x - b.x, atas: wa.y - b.y, kanan: b.x + b.width - (wa.x + wa.width), bawah: b.y + b.height - (wa.y + wa.height) };
   // Opsi juga ke jendela maskot: saat pil status di tepi atas tampil, gelembung teks di maskot disembunyikan.
-  const isi = { tampilan: o.tampilan, intensitas: o.intensitas, sudut: pilihan.sudut, ruang, suara: o.suara };
+  // Ukuran maskot ikut dikirim: overlay memakai tingginya, panel kerja di jendela tepi diletakkan di atas jendela maskot.
+  const isi = { tampilan: o.tampilan, intensitas: o.intensitas, sudut: pilihan.sudut, ruang, suara: o.suara, gayaMaskot: pilihan.gayaMaskot, tinggiMaskot: tinggiGambar(), jarakMaskot: ukuranJendela().tinggi + 12 };
   w.webContents.send('atz:tepi-opsi', isi);
   if (jendela && !jendela.isDestroyed()) jendela.webContents.send('atz:tepi-opsi', isi);
   if (o.boleh && tepiAktif) { if (!w.isVisible()) w.showInactive(); } else if (w.isVisible()) w.hide();
@@ -327,6 +339,11 @@ function buatBaki() {
       { type: 'separator' },
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
+    { label: 'Gaya maskot', submenu: [
+      ...[['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan, semua asisten)']].map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.gayaMaskot === id, click: () => { pilihan.gayaMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); segarkanMenu(); } })),
+      { type: 'separator' },
+      ...Object.entries(NAMA_UKURAN).map(([id, nama]) => ({ label: `Ukuran gambar: ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), enabled: pilihan.gayaMaskot === 'gambar', checked: pilihan.ukuranMaskot === id, click: () => { pilihan.ukuranMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })),
+    ] },
     { label: 'Suara halus', type: 'checkbox', checked: pilihan.suara, click: (m) => { pilihan.suara = m.checked; simpanPilihan(); perbaruiTepi(); } },
     { label: 'Jeda otomatis di layar penuh', type: 'checkbox', checked: pilihan.jedaOtomatis, click: (m) => { pilihan.jedaOtomatis = m.checked; simpanPilihan(); perbaruiTepi(); } },
     { label: 'Matikan efek sementara (Ctrl+Alt+E)', type: 'checkbox', checked: efekDimatikan, click: (m) => { efekDimatikan = m.checked; perbaruiTepi(); } },
@@ -351,6 +368,8 @@ app.whenReady().then(async () => {
   if (typeof simpan.layarPresentasi === 'string') pilihan.layarPresentasi = simpan.layarPresentasi;
   if (typeof simpan.tampakDiRekaman === 'boolean') pilihan.tampakDiRekaman = simpan.tampakDiRekaman;
   pilihan.izinLihatLayar = simpan.izinLihatLayar === true;   // mati kecuali pemilik laptop menyalakannya di menu baki
+  pilihan.gayaMaskot = simpan.gayaMaskot === 'gambar' ? 'gambar' : 'piksel';
+  if (typeof simpan.ukuranMaskot === 'string' && simpan.ukuranMaskot in TINGGI_GAMBAR) pilihan.ukuranMaskot = simpan.ukuranMaskot;
 
   Object.assign(pilihan, bacaTampilan(simpan));
   const hasil = await pastikanToken({ berkas: berkasToken(), server: SERVER, ...(KODE ? { kode: KODE } : {}), ...(NAMA_LAYAR ? { nama: NAMA_LAYAR } : {}) });

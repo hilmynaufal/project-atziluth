@@ -10,3 +10,6 @@ dist/
 .DS_Store
 data/tangkapan/
 data/yetzirah.log
+
+# Hasil antara olah-klip.py (bisa dibuat ulang dari GIF di docs/maskot/aset/)
+docs/maskot/aset/olah/

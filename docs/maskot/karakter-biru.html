@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atziluth · Karakter rambut biru (ilustrasi vektor)</title>
+<style>
+  :root { --bg:#f3f6f1; --line:#e1e7de; --text:#14201a; --muted:#56635b; --card:#fff; --ink:#0f1813; }
+  body.gelap { --bg:#0c120f; --line:#24312a; --text:#e6efe9; --muted:#9fb0a5; --card:#141d18; --ink:#e6efe9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 14px/1.5 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  .halaman { max-width:1320px; margin:0 auto; padding:28px 20px 72px; }
+  h1 { font-size:30px; font-weight:300; margin:0 0 4px; } .redup { color:var(--muted); }
+  .kendali { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; padding:10px 20px; margin:16px -20px; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(8px); }
+  .seg { display:inline-flex; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:3px; }
+  .seg button, .tombol { font:inherit; border:0; background:transparent; color:var(--muted); padding:6px 12px; border-radius:999px; font-weight:700; font-size:12.5px; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .tombol { border:1px solid var(--line); background:var(--card); color:var(--text); }
+  .deret { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .kartu { background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden; }
+  .kartu .judul { padding:10px 16px; font-weight:700; font-size:13px; color:var(--muted); border-top:1px solid var(--line); }
+  .panggung { display:grid; place-items:center; background:linear-gradient(180deg, #e8f1fb, #f7f2ea); }
+  body.gelap .panggung { background:linear-gradient(180deg, #17222e, #1a1713); }
+  .panggung svg, .panggung canvas { display:block; }
+  .panggung canvas { image-rendering:pixelated; }
+  .rujukan img { display:block; height:420px; width:auto; }
+  .ukuran { display:flex; flex-wrap:wrap; gap:20px 30px; align-items:flex-end; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .ukuran div { text-align:center; font-size:11px; color:var(--muted); } .ukuran canvas { display:block; margin:0 auto 6px; }
+  .ukuran .pemisah { width:1px; align-self:stretch; background:var(--line); }
+  h2 { font-size:18px; margin:32px 0 10px; }
+</style>
+</head>
+<body>
+<div class="halaman">
+  <h1>Karakter rambut biru · ilustrasi vektor</h1>
+  <p class="redup">Digambar dengan kode (SVG) dari dua gambar rujukan. Wajah, mata, dan mulut terpisah, jadi nanti bisa dibuat tujuh pose seperti maskot sekarang.</p>
+  <div class="kendali">
+    <span class="redup">Ekspresi</span><div class="seg" id="pilihEks"></div>
+    <span class="redup">Gaya</span><div class="seg" id="pilihGaya"></div>
+    <button class="tombol" id="tema">Tema gelap</button>
+  </div>
+  <div class="deret">
+    <div class="kartu"><div class="panggung" id="chibi"></div><div class="judul">Chibi (melambai)</div></div>
+    <div class="kartu"><div class="panggung" id="potret"></div><div class="judul">Potret sepinggang (rujukan 1: jaket kotak-kotak, tanda V)</div></div>
+    <div class="kartu"><div class="panggung" id="penuh"></div><div class="judul">Seluruh badan (rujukan 2)</div></div>
+  </div>
+  <h2>Chibi di ukuran maskot <span class="redup" style="font-weight:400">(badan utuh, lalu kepala saja untuk pil status dan avatar)</span></h2>
+  <div class="ukuran" id="ukuranChibi"></div>
+  <h2>Rujukan</h2>
+  <div class="deret rujukan">
+    <div class="kartu"><img src="rujukan/biru-1.webp" alt="Rujukan 1"></div>
+    <div class="kartu"><img src="rujukan/biru-2.webp" alt="Rujukan 2"></div>
+  </div>
+</div>
+<script>
+// ---------- Palet ----------
+const H = { base: '#a9cbee', mid: '#8fb5e2', shade: '#7197cb', deep: '#55789f', hi: '#e6f3ff', line: '#46679a' };
+const S = { base: '#fff1ea', shade: '#f5d2c6', deep: '#eab4a5', line: '#b97b6d' };
+const W = { base: '#fbfbff', shade: '#dfe3ef', line: '#8d94a8' };
+const K = { base: '#24232d', shade: '#16151c', hi: '#43424f', line: '#0d0c12' };
+const J = { garis: '#5a4c43', bayang: '#6f6258' };
+const EMAS = '#d9b25a', EMAS_G = '#93702e';
+const PITA = { base: '#2b221e', garis: '#6e5442' };
+
+// ---------- Pembantu ----------
+const f1 = (n) => +n.toFixed(1);
+/** Kurva Catmull-Rom melewati titik-titik, menjadi path kubik. */
+function cr(pts, tutup = true, t = 1) {
+  const n = pts.length; let d = `M${f1(pts[0][0])} ${f1(pts[0][1])}`;
+  const P = (i) => (tutup ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  for (let i = 0; i < (tutup ? n : n - 1); i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    d += ` C${f1(p1[0] + ((p2[0] - p0[0]) / 6) * t)} ${f1(p1[1] + ((p2[1] - p0[1]) / 6) * t)} ${f1(p2[0] - ((p3[0] - p1[0]) / 6) * t)} ${f1(p2[1] - ((p3[1] - p1[1]) / 6) * t)} ${f1(p2[0])} ${f1(p2[1])}`;
+  }
+  return d + (tutup ? ' Z' : '');
+}
+const cermin = (pts) => pts.map(([x, y]) => [-x, y]);
+const cerminX = (pts, sx = 300) => pts.map(([x, y]) => [2 * sx - x, y]);
+/** Setengah kiri (dari atas tengah sampai bawah tengah) menjadi bentuk simetris tertutup. */
+const simetris = (kiri) => kiri.concat(cermin(kiri).reverse().slice(1, -1));
+const path = (d, fill, stroke, sw = 2, extra = '') => `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"` : ''} ${extra}/>`;
+const garis = (d, stroke, sw = 2, extra = '') => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+/** Renda: deretan lengkung kecil di sepanjang garis (x1,y)->(x2,y), menggembung ke arah arah (1 = bawah). */
+function renda(x1, x2, y, n, amp, arah = 1) {
+  const w = (x2 - x1) / n; let d = `M${f1(x1)} ${f1(y)}`;
+  for (let i = 0; i < n; i++) d += ` Q${f1(x1 + w * (i + .5))} ${f1(y + amp * arah * 2)} ${f1(x1 + w * (i + 1))} ${f1(y)}`;
+  return d;
+}
+/** Bentuk meruncing di sepanjang garis tengah; lebar[i] adalah lebar penuh di titik i, ujungnya membulat. */
+function tabung(pts, lebar, tutupAwal = true, tutupAkhir = true) {
+  const n = pts.length, L = [], R = [];
+  const arah = (i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  for (let i = 0; i < n; i++) { const [tx, ty] = arah(i), h = lebar[i] / 2; L.push([pts[i][0] - ty * h, pts[i][1] + tx * h]); R.push([pts[i][0] + ty * h, pts[i][1] - tx * h]); }
+  const out = [...L];
+  if (tutupAkhir) { const [tx, ty] = arah(n - 1); out.push([pts[n - 1][0] + tx * lebar[n - 1] * .45, pts[n - 1][1] + ty * lebar[n - 1] * .45]); }
+  out.push(...R.reverse());
+  if (tutupAwal) { const [tx, ty] = arah(0); out.push([pts[0][0] - tx * lebar[0] * .45, pts[0][1] - ty * lebar[0] * .45]); }
+  return cr(out);
+}
+let nKlip = 0;
+/** Bentuk berbayang: pita bayangan di sisi (dx,dy), isi dasar di sisi lain, lalu garis tepi. */
+function berbayang(d, isi, bayang, tepi, dx = 8, dy = 0, sw = 2) {
+  const id = 'kb' + (++nKlip);
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><path d="${d}" fill="${bayang}"/><path d="${d}" fill="${isi}" transform="translate(${-dx},${-dy})"/></g>${garis(d, tepi, sw)}`;
+}
+/** Beberapa bentuk dengan satu garis tepi luar bersama (untuk tangan dan jari). */
+function siluet(ds, isi = S.base, tepi = S.line, sw = 1.8) {
+  return ds.map((d) => `<path d="${d}" fill="${tepi}" stroke="${tepi}" stroke-width="${sw * 2}" stroke-linejoin="round"/>`).join('') + ds.map((d) => `<path d="${d}" fill="${isi}"/>`).join('');
+}
+const derajat = (dx, dy) => Math.atan2(dy, dx) * 180 / Math.PI;
+
+// ---------- Definisi bersama ----------
+const SCLERA = 'M -20 4 C -14 -14, 14 -19, 24 -6 C 22 10, 12 22, 0 23 C -12 22, -18 14, -20 4 Z';
+const WAJAH = cr([[-78, -50], [-77, 0], [-71, 40], [-53, 72], [-27, 93], [0, 101], [27, 93], [53, 72], [71, 40], [77, 0], [78, -50], [0, -72]]);
+const TORSO = 'M 278 330 C 258 336, 228 342, 212 356 C 198 370, 196 400, 200 430 C 206 470, 226 494, 238 505 L 362 505 C 374 494, 394 470, 400 430 C 404 400, 402 370, 388 356 C 372 342, 342 336, 322 330 Z';
+const defs = () => `<defs>
+  <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2a0e"/><stop offset=".38" stop-color="#9a6420"/><stop offset=".72" stop-color="#d9a443"/><stop offset="1" stop-color="#ffe39a"/></linearGradient>
+  <radialGradient id="pipi"><stop offset="0" stop-color="#ff8fa3" stop-opacity=".55"/><stop offset="1" stop-color="#ff8fa3" stop-opacity="0"/></radialGradient>
+  <linearGradient id="rambutBlk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${H.mid}"/><stop offset=".6" stop-color="${H.shade}"/><stop offset="1" stop-color="${H.mid}"/></linearGradient>
+  <linearGradient id="rok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2d39"/><stop offset="1" stop-color="#1b1a22"/></linearGradient>
+  <linearGradient id="poniAtas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${H.shade}" stop-opacity=".7"/><stop offset="1" stop-color="${H.shade}" stop-opacity="0"/></linearGradient>
+  <pattern id="kotak" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(4)">
+    <rect width="26" height="26" fill="#ab9e92"/><rect y="9" width="26" height="8" fill="#8c7f74" opacity=".55"/><rect x="9" width="8" height="26" fill="#8c7f74" opacity=".55"/>
+    <path d="M0 3H26M3 0V26" stroke="#efe8e0" stroke-width="1" opacity=".75"/><path d="M0 21H26M21 0V26" stroke="#5e5249" stroke-width="1" opacity=".45"/>
+  </pattern>
+  <pattern id="kotakGelap" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(4)">
+    <rect width="26" height="26" fill="#857769"/><rect y="9" width="26" height="8" fill="#6c5f55" opacity=".6"/><rect x="9" width="8" height="26" fill="#6c5f55" opacity=".6"/>
+    <path d="M0 3H26M3 0V26" stroke="#c9beb2" stroke-width="1" opacity=".6"/>
+  </pattern>
+  <clipPath id="klipMata"><path d="${SCLERA}"/></clipPath>
+  <clipPath id="klipWajah"><path d="${wajahD()}"/></clipPath>
+  <clipPath id="klipTorso"><path d="${TORSO}"/></clipPath>
+</defs>`;
+
+// ---------- Kepala (koordinat lokal, pusat wajah di 0,0; diletakkan di 300,200) ----------
+// Kepala boleh sedikit miring; rambut panjang (belakang dan helai samping) tetap tegak karena jatuh mengikuti gravitasi.
+let MIRING = 0, CHIBI = false;
+const TEGAK = 'translate(300,200)';
+const KEPALA = () => `translate(300,200) rotate(${MIRING})`;
+// Wajah chibi lebih bulat, dagu tidak lancip.
+const WAJAH_CHIBI = cr([[-80, -50], [-80, 0], [-77, 38], [-64, 68], [-38, 88], [0, 95], [38, 88], [64, 68], [77, 38], [80, 0], [80, -50], [0, -72]]);
+const wajahD = () => (CHIBI ? WAJAH_CHIBI : WAJAH);
+
+// Dua set rambut: panjang sampai pinggul (badan biasa) dan pendek (chibi). Koordinat sisi kiri; sisi kanan dicerminkan.
+const RAMBUT_PANJANG = {
+  belakang: [[0, -134], [-52, -128], [-96, -100], [-118, -50], [-124, 20], [-132, 90], [-140, 150], [-128, 205], [-152, 265], [-136, 322], [-162, 385], [-142, 440], [-160, 500], [-128, 532], [-104, 498], [-74, 520], [-40, 488], [0, 478]],
+  dalam: [[-70, 30], [70, 30], [88, 210], [0, 250], [-88, 210]],
+  helai: [[[-110, -20], [-116, 80], [-128, 160], [-118, 222], [-140, 290], [-126, 350], [-150, 420], [-136, 480]], [[-96, 40], [-104, 130], [-112, 200], [-104, 262], [-124, 334], [-114, 400]], [[-122, 240], [-132, 300], [-118, 350], [-138, 430]]],
+  kilau: [[[-120, -10], [-126, 60], [-133, 130]], [[-138, 260], [-146, 290], [-140, 318]], [[-150, 380], [-156, 410], [-150, 436]]],
+  ikal: [[[[-138, 440], [-156, 474], [-142, 506], [-158, 540], [-146, 560]], [26, 24, 20, 12, 4]], [[[-108, 470], [-120, 500], [-108, 528], [-118, 550]], [20, 18, 12, 4]]],
+  lok: [[-96, -52], [-104, 10], [-100, 80], [-110, 140], [-96, 200], [-112, 262], [-100, 320], [-88, 338], [-84, 300], [-80, 250], [-74, 190], [-80, 130], [-70, 70], [-74, 20], [-80, -30]],
+  lokHelai: [[-90, -20], [-92, 60], [-98, 140], [-88, 200], [-102, 272]],
+  lokKilau: [[[-100, 30], [-96, 90], [-104, 150]], [[-104, 230], [-108, 262], [-102, 300]]],
+};
+const RAMBUT_CHIBI = {
+  belakang: [[0, -134], [-52, -128], [-96, -100], [-118, -50], [-126, 10], [-134, 66], [-126, 104], [-142, 146], [-132, 186], [-146, 222], [-122, 240], [-100, 216], [-72, 232], [-40, 212], [0, 204]],
+  dalam: [[-70, 30], [70, 30], [86, 150], [0, 180], [-86, 150]],
+  helai: [[[-110, -20], [-116, 50], [-124, 110], [-120, 160], [-136, 210]], [[-96, 40], [-104, 100], [-110, 150]]],
+  kilau: [[[-120, -10], [-126, 40], [-130, 90]], [[-136, 140], [-142, 160], [-138, 180]]],
+  ikal: [[[[-136, 196], [-150, 222], [-140, 246]], [18, 14, 4]]],
+  lok: [[-96, -52], [-104, 10], [-100, 60], [-110, 100], [-98, 140], [-106, 164], [-92, 174], [-86, 144], [-80, 104], [-74, 62], [-74, 20], [-80, -30]],
+  lokHelai: [[-90, -20], [-92, 40], [-98, 100], [-92, 140]],
+  lokKilau: [[[-100, 30], [-97, 70], [-104, 110]]],
+};
+let RAMBUT = RAMBUT_PANJANG;
+
+function rambutBelakang() {
+  const R = RAMBUT;
+  let s = path(cr(simetris(R.belakang)), 'url(#rambutBlk)', H.line, 2.2);
+  // Lapisan dalam yang lebih gelap: memberi kesan rambut bertumpuk.
+  s += path(cr(simetris(R.belakang.map(([x, y]) => [x * .84, y > 0 ? y - 14 : y]))), H.shade, null, 0, 'opacity=".5"');
+  s += path(cr(R.dalam), H.deep, null, 0, 'opacity=".5"');
+  for (const h of R.helai) for (const p of [h, cermin(h)]) s += garis(cr(p, false), H.deep, 1.7, 'opacity=".55"');
+  // Kilau di sisi luar gelombang.
+  for (const h of R.kilau) for (const p of [h, cermin(h)]) s += garis(cr(p, false), H.hi, 3, 'opacity=".55"');
+  // Ujung ikal.
+  for (const [pts, w] of R.ikal) for (const p of [pts, cermin(pts)]) s += path(tabung(p, w, true, false), H.mid, H.line, 1.8);
+  return `<g transform="${TEGAK}">${s}</g>`;
+}
+
+function mata(cx, cy, sisi, tutup, k = 1) {
+  const g = (isi) => `<g transform="translate(${cx},${cy}) scale(${sisi * k},${k})">${isi}</g>`;
+  if (tutup) return g(garis('M -20 9 C -10 -5, 12 -7, 24 5', '#1d1420', 3.8) + garis('M 24 5 L 30 2', '#1d1420', 2.4));
+  let serat = '';
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, r1 = 7.5, r2 = 13; serat += garis(`M ${f1(2 + Math.cos(a) * r1 * .8)} ${f1(7 + Math.sin(a) * r1)} L ${f1(2 + Math.cos(a) * r2 * .8)} ${f1(7 + Math.sin(a) * r2 * 1.1)}`, '#ffe2a0', 1, 'opacity=".35"'); }
+  return g(`
+    ${path(SCLERA, '#ffffff')}
+    <g clip-path="url(#klipMata)">
+      <ellipse cx="2" cy="5" rx="14.5" ry="18.5" fill="url(#iris)" stroke="#3a200a" stroke-width="1.4"/>
+      ${serat}
+      <ellipse cx="2" cy="7" rx="6.2" ry="9.5" fill="#2a1606"/>
+      <ellipse cx="2" cy="16" rx="9" ry="5" fill="#ffe9a8" opacity=".55"/>
+      ${path('M -20 4 C -14 -14, 14 -19, 24 -6 C 12 -9, -8 -7, -20 4 Z', '#6b4a52', null, 0, 'opacity=".35"')}
+      <ellipse cx="-4" cy="-2" rx="5" ry="6" fill="#fff"/><circle cx="9" cy="14" r="2.4" fill="#fff"/><circle cx="-7" cy="15" r="1.4" fill="#fff" opacity=".85"/>
+    </g>
+    ${path('M -23 7 C -17 -14, 14 -21, 26 -8 L 32 -11 L 28 -4 L 30 -1 L 24 -2 C 14 -13, -12 -11, -21 8 Z', '#1d1420')}
+    ${garis('M 25 -6 L 30 -3', '#1d1420', 1.6)}
+    ${garis('M -12 -19 C 0 -25, 14 -24, 23 -16', '#cf9a8c', 1.4)}
+    ${garis('M 12 21 C 17 18, 20 14, 22 9', '#4a2f3a', 1.4)}${garis('M 4 23 L 8 22', '#8a5a5f', 1, 'opacity=".6"')}`);
+}
+
+/** Leher digambar sebelum torso, supaya kerah menutupinya. */
+function leher() {
+  return `<g transform="${TEGAK}">${path('M -21 60 L -22 150 L 22 150 L 21 60 Z', S.base, S.line, 2)}${path('M -21 84 C -8 114, 8 114, 21 84 L 22 122 C 8 130, -8 130, -22 122 Z', S.shade)}</g>`;
+}
+
+function wajah(eks) {
+  const C = CHIBI, ex = C ? 42 : 40, ey = C ? 33 : 27, k = C ? 1.15 : 1, py = C ? 60 : 54;
+  let s = path(wajahD(), S.base, S.line, 2.2);
+  const bayang = tepiPoni().map(([x, y]) => [x, y + 9]);
+  s += `<g clip-path="url(#klipWajah)">${path('M -100 -80 L ' + bayang.map((p) => p.join(' ')).join(' L ') + ' L 100 -80 Z', S.shade)}
+    ${path(cr([[-78, -10], [-70, 40], [-52, 72], [-62, 74], [-80, 30]]), S.shade, null, 0, 'opacity=".6"')}</g>`;
+  s += `<g opacity="${eks === 'bahagia' ? 1 : .8}"><ellipse cx="-50" cy="${py}" rx="21" ry="10" fill="url(#pipi)"/><ellipse cx="50" cy="${py}" rx="21" ry="10" fill="url(#pipi)"/></g>`;
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) s += garis(`M ${sx * (44 + i * 6) - 2} ${py + 4} L ${sx * (44 + i * 6) + 3} ${py - 4}`, '#ef7d90', 1.4, 'opacity=".55"');
+  s += mata(-ex, ey, -1, eks === 'bahagia', k) + mata(ex, ey, 1, eks === 'bahagia' || eks === 'kedip', k);
+  if (!C) s += garis('M 2 55 L 5 59', '#d99282', 1.8);
+  // Chibi: mulut lebih kecil dan sedikit lebih tinggi.
+  let m = '';
+  if (eks === 'senyum') m = garis('M -13 74 C -6 80, 6 80, 14 73', '#a2464e', 2.4) + (C ? '' : garis('M -3 83 L 3 83', '#e7aaa4', 1.4));
+  else m = path('M -14 72 C -8 90, 8 90, 15 72 C 6 76, -6 76, -14 72 Z', '#a8404c', '#7a2a35', 1.6) + path('M -6 84 C -2 79, 5 79, 8 84 C 4 88, -2 88, -6 84 Z', '#f28a98');
+  s += C ? `<g transform="translate(0,72) scale(.72) translate(0,-76)">${m}</g>` : m;
+  return s;
+}
+
+function tepiPoni() {
+  // Poni rata dengan ujung helai yang tidak seragam (bukan gerigi).
+  const acak = [0, 3, -1, 4, 1, -2, 3, 0, 5, -1, 2, 4, -2, 1, 3, 0, 4, -1, 2, 0, 3, 1, -1, 2, 0];
+  const t = [];
+  for (let i = 0; i < 25; i++) { const x = 86 - i * (172 / 24), b = -4 + (x / 86) ** 2 * 26; t.push([f1(x), f1(b + acak[i] * (i % 3 === 1 ? 1.4 : .8))]); }
+  return t;
+}
+
+function rambutDepan() {
+  let s = path(cr([[-114, -10], [-112, -62], [-88, -108], [-44, -132], [0, -138], [44, -132], [88, -108], [112, -62], [114, -10], [80, -30], [40, -40], [0, -44], [-40, -40], [-80, -30]]), H.base, H.line, 2.2);
+  const atas = [[-98, -58], [-80, -96], [-40, -118], [0, -124], [40, -118], [80, -96], [98, -58]], tepi = tepiPoni();
+  const sisi = (pts) => pts.map((p) => p.join(' ')).join(' L ');
+  const dPoni = cr(atas, false) + ' L 96 -20 L 90 22 L ' + sisi(tepi) + ' L -90 22 L -96 -20 Z';
+  s += path(dPoni, H.base);
+  // Bayangan lembut di pangkal poni (di bawah kepang) dan di sela helai.
+  s += path(dPoni, 'url(#poniAtas)');
+  for (const x of [-60, -26, 6, 40, 70]) { const b = -4 + (x / 86) ** 2 * 26; s += path(`M ${f1(x * .6 - 4)} -96 Q ${f1(x * .9 - 3)} -40 ${f1(x - 3)} ${f1(b - 2)} L ${f1(x + 4)} ${f1(b - 2)} Q ${f1(x * .9 + 2)} -40 ${f1(x * .6 + 3)} -96 Z`, H.shade, null, 0, 'opacity=".45"'); }
+  s += garis('M 98 -58 L 96 -20 L 90 22 L ' + sisi(tepi) + ' L -90 22 L -96 -20 L -98 -58', H.line, 2);
+  for (const x of [-72, -52, -32, -12, 10, 30, 50, 70]) { const b = -4 + (x / 86) ** 2 * 26; s += garis(`M ${f1(x * .55)} -104 Q ${f1(x * .9)} -50 ${f1(x)} ${f1(b - 4)}`, H.shade, 1.5, 'opacity=".6"'); }
+  // Kilau melingkar dan helai terang.
+  s += path('M -74 -80 Q -40 -102 0 -104 Q 40 -102 74 -80 Q 40 -94 0 -96 Q -40 -94 -74 -80 Z', H.hi, null, 0, 'opacity=".85"');
+  for (const x of [-48, -16, 18, 50]) s += garis(`M ${x} -100 L ${x + (x > 0 ? 3 : -3)} -88`, H.base, 2.2);
+  for (const x of [-40, 24, 58]) s += garis(`M ${f1(x * .9)} -76 Q ${f1(x * .95)} -50 ${f1(x)} -26`, H.hi, 2, 'opacity=".55"');
+  // Alis tipis yang tembus poni.
+  s += garis('M -60 -2 Q -44 -9 -26 -5', '#4f6f9c', 2.2, 'opacity=".55"') + garis('M 60 -2 Q 44 -9 26 -5', '#4f6f9c', 2.2, 'opacity=".55"');
+  const jalur = [[-46, -124], [-76, -110], [-98, -86], [-110, -56], [-114, -30]];
+  s += kepang(jalur) + kepang(cermin(jalur));
+  return `<g transform="${KEPALA()}">${s}</g>`;
+}
+
+function kepang(pandu, n = 10) {
+  const seg = []; let total = 0;
+  for (let i = 0; i < pandu.length - 1; i++) { const [a, b] = [pandu[i], pandu[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); total += l; }
+  let s = '';
+  for (let k = 0; k < n; k++) {
+    let d = (k + .5) / n * total, j = 0;
+    while (j < seg.length - 1 && d > seg[j][2]) { d -= seg[j][2]; j++; }
+    const [a, b, l] = seg[j], t = d / l, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+    const sudut = derajat(b[0] - a[0], b[1] - a[1]), arah = k % 2 ? 1 : -1;
+    const ox = -Math.sin(sudut * Math.PI / 180) * 3.5 * arah, oy = Math.cos(sudut * Math.PI / 180) * 3.5 * arah;
+    s += `<g transform="translate(${f1(x + ox)},${f1(y + oy)}) rotate(${f1(sudut + 40 * arah)})"><ellipse rx="11.5" ry="7" fill="${H.mid}" stroke="${H.line}" stroke-width="1.5"/>${garis('M -7 2 Q 0 5 8 2', H.shade, 1.4)}${garis('M -5 -2.5 Q 0 -4.5 5 -2.5', H.hi, 1.5)}</g>`;
+  }
+  return s;
+}
+
+function lokSamping() {
+  const { lok: kiri, lokHelai: helai, lokKilau } = RAMBUT;
+  let s = berbayang(cr(kiri), H.base, H.shade, H.line, 7, 0, 2.2) + berbayang(cr(cermin(kiri)), H.base, H.shade, H.line, -7, 0, 2.2);
+  for (const p of [helai, cermin(helai)]) s += garis(cr(p, false), H.deep, 1.5, 'opacity=".55"');
+  for (const k of lokKilau) for (const p of [k, cermin(k)]) s += garis(cr(p, false), H.hi, 2.4, 'opacity=".8"');
+  return `<g transform="${TEGAK}">${s}</g>`;
+}
+
+function pita() {
+  const satu = (x, y, rot, sisi) => `<g transform="translate(${x},${y}) rotate(${rot}) scale(${sisi},1)">
+    ${path('M -3 4 C -10 40, -12 80, -16 118 L -6 110 L 2 120 C 2 80, 3 40, 4 4 Z', PITA.base, K.line, 1.4)}
+    ${path('M 3 4 C 10 36, 16 70, 18 98 L 24 88 L 30 96 C 24 66, 16 34, 8 2 Z', PITA.base, K.line, 1.4)}
+    ${garis('M 0 10 C -4 45, -7 80, -9 110', PITA.garis, 2.2)}${garis('M 6 10 C 12 40, 17 66, 22 90', PITA.garis, 2.2)}
+    ${path('M 0 0 C -10 -22, -32 -26, -36 -10 C -38 4, -16 8, 0 0 Z', PITA.base, K.line, 1.4)}
+    ${path('M 0 0 C 10 -22, 32 -26, 36 -10 C 38 4, 16 8, 0 0 Z', PITA.base, K.line, 1.4)}
+    ${garis('M -4 -4 C -14 -16, -28 -18, -30 -9', PITA.garis, 2)}${garis('M 4 -4 C 14 -16, 28 -18, 30 -9', PITA.garis, 2)}
+    ${garis('M -26 -16 Q -20 -20 -14 -18', '#8a7060', 1.4, 'opacity=".7"')}
+    <rect x="-6" y="-7" width="12" height="14" rx="4" fill="${PITA.base}" stroke="${K.line}" stroke-width="1.4"/></g>`;
+  return `<g transform="${KEPALA()}">${satu(-108, -30, 14, 1)}${satu(108, -30, -14, -1)}</g>`;
+}
+
+// ---------- Tangan (koordinat lokal: pergelangan di 0,0, jari ke arah +y) ----------
+function tanganGenggam() {
+  const telapak = cr([[-12, 0], [-15, 14], [-15, 28], [-10, 38], [0, 42], [11, 37], [15, 25], [13, 10], [12, 0]]);
+  const jempol = tabung([[-7, 10], [-3, 22], [3, 30]], [9, 8, 6.5]);
+  return siluet([telapak]) + garis('M 4 16 Q 12 18 15 16 M 3 24 Q 11 26 15 24 M 2 32 Q 9 34 13 32', S.deep, 1.3) + siluet([jempol]) + garis('M -10 30 Q -4 40 6 40', S.shade, 3, 'opacity=".7"');
+}
+function tanganDada() {
+  const telapak = cr([[-12, 0], [-14, 12], [-13, 24], [0, 28], [13, 24], [14, 12], [12, 0]]);
+  const jari = [[-9.5, 24, 16], [-3, 26, 21], [3.5, 26, 20], [9.5, 23, 15]].map(([x, y, l]) => tabung([[x, y], [x * 1.12, y + l / 2], [x * 1.25, y + l]], [7.6, 7, 5.6], false, true));
+  const jempol = tabung([[11, 5], [18, 13], [22, 22]], [8.5, 7.5, 6], false, true);
+  return siluet([...jari, telapak]) + garis('M -6 26 L -6.5 34 M 0 27 L 0 36 M 6.5 26 L 7 34', S.deep, 1, 'opacity=".7"') + siluet([jempol]);
+}
+/** Tanda V, jari menunjuk ke atas (-y). */
+function tanganV() {
+  const telapak = cr([[-14, 0], [-17, -16], [-15, -32], [0, -37], [14, -33], [17, -17], [14, 0]]);
+  const telunjuk = tabung([[-8, -33], [-11, -58], [-14, -82]], [11.5, 10.5, 9], false, true);
+  const tengah = tabung([[4, -35], [6, -60], [8, -86]], [11.5, 10.5, 9], false, true);
+  const manis = cr([[2, -34], [9, -43], [16, -38], [17, -28], [8, -26]]), kelingking = cr([[11, -27], [17, -31], [20, -23], [15, -16]]);
+  const jempol = tabung([[-15, -11], [-7, -21], [3, -25]], [11, 10, 8.5]);
+  return siluet([telunjuk, tengah, telapak, manis, kelingking]) + garis('M 3 -35 Q 9 -38 14 -36 M 11 -27 Q 15 -28 18 -25', S.line, 1.3)
+    + siluet([jempol]) + `<ellipse cx="-13.6" cy="-80" rx="3" ry="4" fill="#ffe1da" transform="rotate(-8 -13.6 -80)"/><ellipse cx="7.8" cy="-84" rx="3" ry="4" fill="#ffe1da" transform="rotate(5 7.8 -84)"/>`
+    + garis('M -9 -56 L -4 -56 M 6 -58 L 11 -58', S.deep, 1, 'opacity=".6"');
+}
+/** Manset berenda: pita melintang di pergelangan dengan renda mengembang ke arah tangan (+y lokal). */
+function mansetRenda(lebar = 34) {
+  const h = lebar / 2;
+  return path(renda(-h - 4, h + 4, 6, 7, 2.6) + ` L ${h} -2 L ${-h} -2 Z`, W.base, W.line, 1.4) + path(`M ${-h} -8 L ${h} -8 L ${h} 2 L ${-h} 2 Z`, W.base, W.line, 1.6) + garis(`M ${-h + 3} -3 L ${h - 3} -3`, W.shade, 1.4);
+}
+const taruh = (x, y, rot, isi) => `<g transform="translate(${f1(x)},${f1(y)}) rotate(${f1(rot)})">${isi}</g>`;
+
+// ---------- Badan ----------
+function torso() {
+  let s = path(TORSO, W.base, W.line, 2.2);
+  s += `<g clip-path="url(#klipTorso)">`;
+  for (let x = 214; x <= 386; x += 9) s += garis(`M ${x} 340 L ${x + (x - 300) * .08} 510`, W.shade, 1.1, 'opacity=".8"');
+  s += path('M 400 350 C 384 400, 380 460, 360 510 L 410 510 Z', W.shade, null, 0, 'opacity=".9"');
+  s += path('M 236 460 C 254 474, 282 474, 298 462 L 298 470 C 282 482, 252 482, 236 468 Z', W.shade, null, 0, 'opacity=".8"');
+  s += path('M 364 460 C 346 474, 318 474, 302 462 L 302 470 C 318 482, 348 482, 364 468 Z', W.shade, null, 0, 'opacity=".8"');
+  s += `</g>`;
+  for (const sx of [-1, 1]) {
+    let d = 'M ' + (300 + sx * 10) + ' 356'; for (let y = 356; y < 500; y += 12) d += ` Q ${300 + sx * 19} ${y + 6} ${300 + sx * 10} ${y + 12}`;
+    s += garis(d, W.line, 1.4);
+  }
+  for (const y of [446, 472, 496]) s += `<circle cx="300" cy="${y}" r="3.6" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1"/>`;
+  return s;
+}
+function kerahDanDasi() {
+  let s = path('M 280 336 L 279 304 C 290 298, 310 298, 321 304 L 320 336 Z', W.base, W.line, 2);
+  s += path(renda(274, 326, 304, 9, 3.5, -1) + ' L 326 310 L 274 310 Z', W.base, W.line, 1.6);
+  s += path('M 300 346 C 285 326, 254 322, 250 338 C 247 354, 270 364, 300 346 Z', K.base, K.line, 1.6);
+  s += path('M 300 346 C 315 326, 346 322, 350 338 C 353 354, 330 364, 300 346 Z', K.base, K.line, 1.6);
+  s += garis('M 294 344 C 282 334, 264 332, 260 340', K.hi, 1.8) + garis('M 306 344 C 318 334, 336 332, 340 340', K.hi, 1.8);
+  s += path('M 294 350 L 270 434 L 283 430 L 289 442 L 305 352 Z', K.base, K.line, 1.6);
+  s += path('M 306 350 L 330 434 L 317 430 L 311 442 L 295 352 Z', K.base, K.line, 1.6);
+  s += garis('M 293 360 L 278 420', K.hi, 1.4, 'opacity=".7"');
+  s += `<ellipse cx="300" cy="346" rx="11" ry="13" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1.4"/><ellipse cx="300" cy="346" rx="7" ry="9" fill="#e9eef6" stroke="#9aa6b8" stroke-width="1"/><ellipse cx="298" cy="342" rx="2.4" ry="3" fill="#fff"/>`;
+  return s;
+}
+function sabuk() {
+  let s = path('M 236 498 C 260 507, 340 507, 364 498 L 367 568 C 340 575, 260 575, 233 568 Z', K.base, K.line, 2);
+  s += garis('M 240 504 C 262 512, 338 512, 360 504', K.hi, 1.6) + path('M 352 504 L 364 500 L 367 566 L 352 569 Z', K.shade, null, 0, 'opacity=".8"');
+  for (const [x, y] of [[282, 522], [318, 522], [282, 550], [318, 550]]) s += `<circle cx="${x}" cy="${y}" r="5.2" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1.2"/><circle cx="${x - 1.5}" cy="${y - 1.5}" r="1.6" fill="#fff4cf"/>`;
+  return s;
+}
+/** Rok lipit mengembang. Bawaan: badan biasa; chibi memakai ukuran lebih kecil (k = skala kedalaman lipit). */
+function rok({ yP = 566, xKiri = 236, xKanan = 364, x0 = 130, x1 = 470, yH = 800, n = 9, k = 1 } = {}) {
+  const w = (x1 - x0) / n, tinggi = yH - yP, bawah = (i) => yH + (i % 2 ? 6 : 14) * k;
+  let hem = ''; for (let i = 0; i < n; i++) hem += ` Q ${f1(x0 + w * (i + .5))} ${f1(bawah(i))} ${f1(x0 + w * (i + 1))} ${yH}`;
+  const dRok = `M ${xKiri} ${yP} C ${f1(xKiri - (xKiri - x0) * .3)} ${f1(yP + tinggi * .32)}, ${f1(x0 + (xKiri - x0) * .35)} ${f1(yH - tinggi * .33)}, ${x0} ${yH} ${hem} C ${f1(x1 - (x1 - xKanan) * .35)} ${f1(yH - tinggi * .33)}, ${f1(xKanan + (x1 - xKanan) * .3)} ${f1(yP + tinggi * .32)}, ${xKanan} ${yP} Z`;
+  let s = path(dRok, 'url(#rok)');
+  const id = 'kb' + (++nKlip), lw = (xKanan - xKiri) / n, yB = yH + 20 * k;
+  s += `<clipPath id="${id}"><path d="${dRok}"/></clipPath><g clip-path="url(#${id})">`;
+  // Panel lipit berselang terang dan gelap.
+  for (let i = 0; i < n; i++) {
+    const xa = xKiri + lw * i, xa2 = xa + lw, xb = x0 + w * i, xb2 = xb + w;
+    if (i % 2) s += path(`M ${f1(xa)} ${yP} L ${f1(xa2)} ${yP} L ${f1(xb2)} ${f1(yB)} L ${f1(xb)} ${f1(yB)} Z`, K.shade, null, 0, 'opacity=".7"');
+    else s += path(`M ${f1(xa + lw * .3)} ${yP} L ${f1(xa + lw * .6)} ${yP} L ${f1(xb + w * .45)} ${f1(yB)} L ${f1(xb + w * .22)} ${f1(yB)} Z`, K.hi, null, 0, 'opacity=".35"');
+  }
+  // Lapisan dalam yang terlihat di tepi bawah.
+  for (let i = 0; i < n; i++) if (i % 2) s += path(`M ${f1(x0 + w * i + 4 * k)} ${f1(yH + k)} Q ${f1(x0 + w * (i + .5))} ${f1(yH - 4 * k)} ${f1(x0 + w * (i + 1) - 4 * k)} ${f1(yH + k)} Q ${f1(x0 + w * (i + .5))} ${f1(yH + 6 * k)} ${f1(x0 + w * i + 4 * k)} ${f1(yH + k)} Z`, '#0e0d13');
+  s += `</g>`;
+  s += garis(dRok, K.line, 2);
+  return s;
+}
+function kaki() {
+  const kiri = [[270, 790], [266, 880], [263, 975], [266, 1050], [268, 1120], [270, 1188]];
+  const kanan = [[330, 790], [334, 880], [328, 975], [334, 1050], [336, 1120], [334, 1188]];
+  const lebar = [58, 50, 38, 42, 33, 24];
+  let s = '';
+  for (const [pts, dx] of [[kiri, 8], [kanan, 8]]) s += berbayang(tabung(pts, lebar, false, false), S.base, S.shade, S.line, dx, 0, 2);
+  s += garis('M 256 972 Q 264 980 272 972', S.deep, 1.5) + garis('M 322 972 Q 330 980 338 972', S.deep, 1.5);
+  s += garis('M 258 1010 Q 262 1040 260 1070', S.shade, 3, 'opacity=".8"') + garis('M 326 1010 Q 330 1040 328 1070', S.shade, 3, 'opacity=".8"');
+  for (const [ax, sisi] of [[270, -1], [334, 1]]) {
+    // Kaus kaki dengan renda di atas.
+    s += berbayang(tabung([[ax, 1168], [ax, 1198], [ax, 1228]], [30, 27, 29], false, false), K.base, K.shade, K.line, 6, 0, 1.8);
+    s += path(renda(ax - 19, ax + 19, 1168, 7, 2.8, -1) + ` L ${ax + 19} 1176 L ${ax - 19} 1176 Z`, K.base, K.line, 1.5) + garis(renda(ax - 16, ax + 16, 1172, 6, 1.6, -1), K.hi, 1.2);
+    // Loafer dilihat dari depan: lebih lebar dari pergelangan, pendek, ujung membulat sedikit menyerong ke luar.
+    const o = sisi * 4;
+    const sepatu = [[ax - 14, 1222], [ax + 14, 1222], [ax + 20, 1242], [ax + 22 + o / 2, 1266], [ax + 14 + o, 1286], [ax + o, 1291], [ax - 14 + o, 1286], [ax - 22 + o / 2, 1266], [ax - 20, 1242]];
+    s += berbayang(cr(sepatu), '#22212b', '#14131a', K.line, -sisi * 5, 3, 2);
+    s += garis(`M ${ax - 16 + o} 1284 Q ${ax + o} 1295 ${ax + 16 + o} 1284`, '#4a4957', 2.4);
+    s += path(`M ${ax - 19} 1240 Q ${ax} 1250 ${ax + 19} 1240 L ${ax + 20} 1248 Q ${ax} 1258 ${ax - 20} 1248 Z`, '#2f2e3a', K.line, 1.4);
+    s += `<rect x="${ax - 9}" y="1246" width="18" height="5" rx="2" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1"/>`;
+    s += `<ellipse cx="${ax - 8 + o}" cy="1270" rx="5" ry="7" fill="#55546a" opacity=".8"/>`;
+  }
+  return s;
+}
+
+// ---------- Komposisi ----------
+function seluruhBadan(eks) {
+  MIRING = 3; CHIBI = false; RAMBUT = RAMBUT_PANJANG;
+  let s = `<ellipse cx="300" cy="1300" rx="120" ry="14" fill="#000" opacity=".12"/>`;
+  s += rambutBelakang();
+  s += leher() + kaki() + rok() + torso() + sabuk() + kerahDanDasi();
+  s += `<g transform="${KEPALA()}">${wajah(eks)}</g>` + rambutDepan();
+  // Lengan kiri (sisi penonton) turun memegang rok.
+  const lk = [[218, 362], [208, 400], [200, 445], [196, 490], [196, 530], [198, 575], [202, 610]];
+  s += berbayang(tabung(lk, [40, 46, 42, 36, 34, 31, 28], true, false), W.base, W.shade, W.line, 9, 0, 2.2);
+  s += garis('M 188 488 Q 196 494 204 488', W.line, 1.3) + garis('M 190 470 Q 198 476 206 470', W.line, 1.1, 'opacity=".6"') + garis('M 206 372 Q 212 386 210 398 M 216 370 Q 222 384 222 394', W.line, 1.1, 'opacity=".7"');
+  s += taruh(202, 610, derajat(4, 35) - 90, mansetRenda(30)) + taruh(203, 622, -4, tanganGenggam());
+  s += garis('M 210 668 L 204 704 M 216 666 L 214 698', K.hi, 1.4, 'opacity=".6"');
+  s += lokSamping() + pita();
+  // Lengan kanan: lengan atas turun, lengan bawah naik menyentuh dada.
+  s += berbayang(tabung([[384, 362], [396, 400], [406, 445], [410, 486]], [40, 46, 42, 36], true, true), W.base, W.shade, W.line, 8, 0, 2.2);
+  s += garis('M 398 376 Q 404 388 402 398', W.line, 1.1, 'opacity=".7"');
+  const lb = [[412, 486], [396, 470], [376, 455], [360, 442]];
+  s += berbayang(tabung(lb, [37, 34, 31, 28], true, false), W.base, W.shade, W.line, 0, 8, 2.2) + garis('M 398 462 Q 404 474 398 484', W.line, 1.2, 'opacity=".7"');
+  const arahLb = derajat(360 - 376, 442 - 455);
+  s += taruh(358, 440, arahLb - 90, mansetRenda(28)) + taruh(350, 433, arahLb - 90, tanganDada());
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 60 460 1260" width="460" height="1260">${defs()}${s}</svg>`;
+}
+
+function potret(eks) {
+  MIRING = -4; CHIBI = false; RAMBUT = RAMBUT_PANJANG;
+  let s = rambutBelakang();
+  s += leher() + torso();
+  for (const p of [[[250, 504], [263, 504], [241, 352], [229, 356]], cerminX([[250, 504], [263, 504], [241, 352], [229, 356]])]) s += path('M ' + p.map((q) => q.join(' ')).join(' L ') + ' Z', K.base, K.line, 1.6);
+  s += garis('M 254 500 L 236 358', K.hi, 1.2, 'opacity=".6"') + garis('M 346 500 L 364 358', K.hi, 1.2, 'opacity=".6"');
+  s += sabuk() + path('M 233 568 C 220 600, 210 640, 205 660 L 395 660 C 390 640, 380 600, 367 568 Z', 'url(#rok)', K.line, 2);
+  s += kerahDanDasi();
+  // Jaket kotak-kotak terbuka, berbayang di sisi luar.
+  const jkt = [[262, 334], [228, 342], [196, 356], [174, 384], [166, 450], [168, 530], [162, 660], [238, 660], [242, 560], [246, 500], [242, 440], [236, 388], [250, 350]];
+  s += berbayang(cr(jkt), 'url(#kotak)', 'url(#kotakGelap)', J.garis, -10, 0, 2.2) + berbayang(cr(cerminX(jkt)), 'url(#kotak)', 'url(#kotakGelap)', J.garis, 10, 0, 2.2);
+  s += garis('M 246 360 Q 236 420 244 500', J.garis, 1.4, 'opacity=".6"') + garis('M 354 360 Q 364 420 356 500', J.garis, 1.4, 'opacity=".6"');
+  s += garis('M 374 344 L 446 660', K.base, 9) + garis('M 374 344 L 446 660', K.hi, 2, 'opacity=".6"');
+  s += `<g transform="${KEPALA()}">${wajah(eks)}</g>` + rambutDepan();
+  s += berbayang(tabung([[402, 362], [414, 420], [422, 500], [426, 600], [428, 680]], [46, 52, 50, 46, 44], true, false), 'url(#kotak)', 'url(#kotakGelap)', J.garis, 10, 0, 2.2);
+  s += garis('M 412 420 Q 420 430 418 442', J.garis, 1.3, 'opacity=".7"');
+  s += lokSamping() + pita();
+  // Lengan kiri menekuk ke pipi dengan tanda V.
+  s += berbayang(tabung([[200, 362], [188, 410], [180, 460], [182, 530]], [44, 50, 48, 44], true, true), 'url(#kotak)', 'url(#kotakGelap)', J.garis, -9, 0, 2.2);
+  s += berbayang(tabung([[184, 528], [192, 480], [202, 432], [210, 398]], [44, 42, 40, 38], true, false), 'url(#kotak)', 'url(#kotakGelap)', J.garis, 8, 0, 2.2);
+  s += garis('M 178 512 Q 186 524 198 522', J.garis, 1.4);
+  const arahLv = derajat(210 - 202, 398 - 432);
+  s += taruh(211, 396, arahLv - 90, path('M -22 -8 L 22 -8 L 22 8 L -22 8 Z', K.base, K.line, 1.6) + `<circle cx="-12" cy="0" r="3.6" fill="${EMAS}" stroke="${EMAS_G}"/>` + garis('M -20 -4 L 20 -4', K.hi, 1.2));
+  s += taruh(213, 386, arahLv - 90, path(renda(-20, 20, 4, 7, 2.6) + ' L 18 -4 L -18 -4 Z', W.base, W.line, 1.4));
+  s += taruh(215, 380, 8, tanganV());
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 50 440 610" width="440" height="610">${defs()}${s}</svg>`;
+}
+
+const lingkaran = (cx, cy, r) => `M ${f1(cx - r)} ${f1(cy)} a ${r} ${r} 0 1 0 ${f1(2 * r)} 0 a ${r} ${r} 0 1 0 ${f1(-2 * r)} 0 Z`;
+
+/** Chibi: kepala dan wajah yang sama (dibuat bulat), badan sekitar satu kepala, satu tangan melambai. */
+function chibi(eks, { viewBox = '130 50 340 510' } = {}) {
+  MIRING = 4; CHIBI = true; RAMBUT = RAMBUT_CHIBI;
+  let s = `<ellipse cx="300" cy="546" rx="72" ry="9" fill="#000" opacity=".12"/>`;
+  s += rambutBelakang();
+  // Kaki pendek, kaus kaki berenda, loafer bulat.
+  for (const sx of [-1, 1]) {
+    const x = 300 + sx * 15;
+    s += berbayang(tabung([[x, 436], [x, 474], [x, 506]], [27, 22, 19], false, false), S.base, S.shade, S.line, 5, 0, 2);
+    s += berbayang(tabung([[x, 496], [x, 510], [x, 524]], [22, 20, 21], false, false), K.base, K.shade, K.line, 4, 0, 1.6);
+    s += path(renda(x - 13, x + 13, 497, 5, 2, -1) + ` L ${x + 13} 503 L ${x - 13} 503 Z`, K.base, K.line, 1.4);
+    const o = sx * 3;
+    s += berbayang(cr([[x - 11, 520], [x + 11, 520], [x + 16, 532], [x + 11 + o, 544], [x + o, 547], [x - 11 + o, 544], [x - 16, 532]]), '#22212b', '#14131a', K.line, -sx * 4, 2, 1.8);
+    s += `<rect x="${x - 6}" y="527" width="12" height="3.6" rx="1.5" fill="${EMAS}" stroke="${EMAS_G}" stroke-width=".8"/><ellipse cx="${x - 5 + o}" cy="538" rx="3" ry="4" fill="#55546a" opacity=".8"/>`;
+  }
+  s += rok({ yP: 380, xKiri: 260, xKanan: 340, x0: 220, x1: 380, yH: 450, n: 7, k: .55 });
+  s += leher();
+  // Badan pendek dengan blus putih.
+  const badan = 'M 272 302 C 258 304, 250 310, 248 322 C 245 342, 250 362, 258 372 L 342 372 C 350 362, 355 342, 352 322 C 350 310, 342 304, 328 302 Z';
+  s += berbayang(badan, W.base, W.shade, W.line, 9, 0, 2);
+  for (const sx of [-1, 1]) { let d = `M ${300 + sx * 5} 318`; for (let y = 318; y < 360; y += 8) d += ` Q ${300 + sx * 11} ${y + 4} ${300 + sx * 5} ${y + 8}`; s += garis(d, W.line, 1.2); }
+  s += path('M 256 360 C 270 366, 330 366, 344 360 L 346 386 C 330 391, 270 391, 254 386 Z', K.base, K.line, 1.8) + garis('M 260 365 C 274 370, 326 370, 340 365', K.hi, 1.3);
+  for (const x of [291, 309]) s += `<circle cx="${x}" cy="376" r="3.4" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1"/>`;
+  // Kerah dan dasi pita kecil.
+  s += path('M 288 306 L 288 290 C 294 286, 306 286, 312 290 L 312 306 Z', W.base, W.line, 1.6) + path(renda(284, 316, 291, 6, 2.2, -1) + ' L 316 295 L 284 295 Z', W.base, W.line, 1.3);
+  s += path('M 300 310 C 291 298, 274 296, 272 306 C 270 316, 284 320, 300 310 Z', K.base, K.line, 1.4) + path('M 300 310 C 309 298, 326 296, 328 306 C 330 316, 316 320, 300 310 Z', K.base, K.line, 1.4);
+  s += path('M 296 313 L 284 340 L 291 338 L 294 344 L 302 314 Z', K.base, K.line, 1.3) + path('M 304 313 L 316 340 L 309 338 L 306 344 L 298 314 Z', K.base, K.line, 1.3);
+  s += `<ellipse cx="300" cy="310" rx="7" ry="8" fill="${EMAS}" stroke="${EMAS_G}" stroke-width="1.2"/><ellipse cx="300" cy="310" rx="4.5" ry="5.5" fill="#e9eef6"/><circle cx="298.5" cy="307.5" r="1.6" fill="#fff"/>`;
+  s += `<g transform="${KEPALA()}">${wajah(eks)}</g>` + rambutDepan() + lokSamping() + pita();
+  // Lengan kiri turun, tangan bulat.
+  s += berbayang(tabung([[262, 316], [251, 338], [244, 360]], [24, 26, 21], true, false), W.base, W.shade, W.line, 6, 0, 2);
+  s += taruh(243, 361, derajat(-7, 22) - 90, mansetRenda(18));
+  s += siluet([lingkaran(241, 376, 9.5), lingkaran(248, 371, 4.2)]) + garis('M 236 380 Q 241 383 246 380', S.deep, 1.1);
+  // Lengan kanan melambai.
+  s += berbayang(tabung([[338, 316], [353, 300], [362, 280]], [24, 25, 21], true, false), W.base, W.shade, W.line, 0, 6, 2);
+  s += taruh(363, 278, derajat(9, -20) - 90, mansetRenda(18));
+  const jari = [[-6, -8], [-1, -11], [4.5, -10], [9, -6]].map(([dx, dy]) => lingkaran(367 + dx, 262 + dy, 4.3));
+  s += siluet([...jari, lingkaran(367, 264, 10), lingkaran(357, 266, 4.4)]);
+  s += garis('M 362 256 L 362 260 M 367 254 L 367 258 M 372 255 L 372 259', S.deep, 1, 'opacity=".7"');
+  s += garis('M 384 246 Q 390 254 386 264 M 391 240 Q 400 254 394 270', '#8fb5e2', 2, 'opacity=".8"');
+  const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${vw}" height="${vh}">${defs()}${s}</svg>`;
+}
+
+// ---------- Halaman ----------
+const EKS = [['senyum', 'Senyum'], ['kedip', 'Kedip'], ['bahagia', 'Bahagia']];
+const GAYA = [['halus', 'Halus'], ['ringan', 'Piksel ringan'], ['piksel', 'Piksel']];
+let eks = 'senyum', gaya = 'halus';
+const tampil = { chibi: { fn: chibi, w: 340, h: 510, tinggi: 510 }, potret: { fn: potret, w: 440, h: 610, tinggi: 610 }, penuh: { fn: seluruhBadan, w: 460, h: 1260, tinggi: 820 } };
+/** SVG ke canvas pada resolusi tertentu (dihaluskan saat diperkecil). */
+async function kanvasDari(svg, w, h, cssW, cssH, resW) {
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+  const cv = document.createElement('canvas'); cv.width = resW; cv.height = Math.round(resW * h / w);
+  const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px'; return cv;
+}
+async function ukuranKecil() {
+  const wadah = document.getElementById('ukuranChibi'), isi = [], dpr = window.devicePixelRatio || 1;
+  const utuh = chibi(eks), kepala = chibi(eks, { viewBox: '150 55 300 300' });
+  for (const t of [160, 128, 96, 64, 44]) { const d = document.createElement('div'); d.append(await kanvasDari(utuh, 340, 510, Math.round(t * 340 / 510), t, Math.round(t * 340 / 510 * dpr)), `${t}px`); isi.push(d); }
+  const p = document.createElement('div'); p.className = 'pemisah'; isi.push(p);
+  for (const t of [64, 44, 32, 28, 24]) { const d = document.createElement('div'); d.append(await kanvasDari(kepala, 300, 300, t, t, Math.round(t * dpr)), `${t}px`); isi.push(d); }
+  wadah.replaceChildren(...isi);
+}
+function tombol(wadah, daftar, ambil, atur) {
+  const el = document.getElementById(wadah);
+  for (const [k, l] of daftar) { const b = document.createElement('button'); b.textContent = l; b.dataset.k = k; b.onclick = () => { atur(k); segar(); }; el.append(b); }
+  return () => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === ambil()));
+}
+const tandaEks = tombol('pilihEks', EKS, () => eks, (k) => { eks = k; });
+const tandaGaya = tombol('pilihGaya', GAYA, () => gaya, (k) => { gaya = k; });
+async function segar() {
+  tandaEks(); tandaGaya();
+  for (const [id, t] of Object.entries(tampil)) {
+    // Id gradien, pola, dan klip diberi awalan per gambar, supaya dua SVG di satu halaman tidak saling meminjam.
+    const svg = t.fn(eks).replace(/id="([^"]+)"/g, `id="${id}-$1"`).replace(/url\(#([^)]+)\)/g, `url(#${id}-$1)`);
+    const wadah = document.getElementById(id), lebarTampil = Math.round(t.w * t.tinggi / t.h);
+    if (gaya === 'halus') { wadah.innerHTML = svg; const el = wadah.querySelector('svg'); el.setAttribute('width', lebarTampil); el.setAttribute('height', t.tinggi); continue; }
+    const lebar = gaya === 'ringan' ? Math.round(lebarTampil / 2.5) : Math.round(lebarTampil / 5);
+    wadah.replaceChildren(await kanvasDari(svg, t.w, t.h, lebarTampil, t.tinggi, lebar));
+  }
+  await ukuranKecil();
+}
+document.getElementById('tema').onclick = () => document.body.classList.toggle('gelap');
+segar();
+</script>
+</body>
+</html>
