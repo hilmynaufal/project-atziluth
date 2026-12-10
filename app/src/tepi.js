@@ -36,8 +36,11 @@ const gaya = document.createElement('style'); gaya.textContent = CSS_DUO; docume
 
 const suara = buatSuara();
 
-/** @param {{ tampilan?: string, intensitas?: number, sudut?: string, ruang?: Record<string, number>, suara?: boolean }} o */
+/** @param {{ tampilan?: string, intensitas?: number, sudut?: string, ruang?: Record<string, number>, suara?: boolean, jarakMaskot?: number }} o */
 function opsi(o) {
+  // Panel kerja diletakkan di atas jendela maskot; jendela itu lebih tinggi saat maskot gambar (percobaan) dipakai.
+  const jarak = Number(o.jarakMaskot);
+  if (jarak >= 120 && jarak <= 900) akar.style.setProperty('--jarak-maskot', `${jarak}px`); else akar.style.removeProperty('--jarak-maskot');
   suara.nyalakan(o.suara === true);
   akar.dataset.tampilan = o.tampilan === 'takeover' ? 'takeover' : o.tampilan === 'maskot' ? 'maskot' : 'efek';
   const n = Number(o.intensitas);

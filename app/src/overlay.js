@@ -17,7 +17,19 @@ klien.mulai();
 
 // Selain mode "maskot saja", pil status di tepi atas sudah menampilkan nama dan langkah, jadi gelembung teks di maskot disembunyikan.
 /** @type {boolean} */ let tanpaGelembung = false;
-(/** @type {any} */ (globalThis).atzOverlay)?.onOpsi?.((/** @type {{ tampilan?: string }} */ o) => { tanpaGelembung = o.tampilan === 'efek' || o.tampilan === 'takeover'; document.getElementById('akar')?.classList.toggle('tanpa-gelembung', tanpaGelembung); });
+// Gaya maskot di laptop dipilih di menu baki (bukan di HP); di peramban biasa memakai pilihan localStorage halaman ini.
+/** @type {'piksel' | 'gambar' | undefined} */ let gayaLaptop;
+const pendengarGaya = /** @type {Set<(g: 'piksel' | 'gambar') => void>} */ (new Set());
+(/** @type {any} */ (globalThis).atzOverlay)?.onOpsi?.((/** @type {{ tampilan?: string, gayaMaskot?: string, tinggiMaskot?: number }} */ o) => {
+  tanpaGelembung = o.tampilan === 'efek' || o.tampilan === 'takeover';
+  const akar = document.getElementById('akar');
+  akar?.classList.toggle('tanpa-gelembung', tanpaGelembung);
+  // Tinggi maskot gambar mengikuti pilihan ukuran di menu baki (jendela overlay ikut diperbesar oleh cangkang).
+  const t = Number(o.tinggiMaskot);
+  if (t >= 120 && t <= 800) akar?.style.setProperty('--tinggi-maskot', `${t}px`); else akar?.style.removeProperty('--tinggi-maskot');
+  const g = o.gayaMaskot === 'gambar' ? 'gambar' : 'piksel';
+  gayaLaptop = g; pendengarGaya.forEach((f) => f(g));
+});
 
 // Memberi tahu cangkang Electron kapan jendela presentasi dibuka atau ditutup (hanya saat berubah).
 // Untuk alamat web, tombol navigasi dari HP diteruskan ke jendela web; hanya yang lebih baru dari yang sudah ditangani
@@ -61,6 +73,8 @@ klien.sementara(async (m) => {
 function Akar() {
   const bingkai = useDetak();
   const s = useStatus(klien);
+  const [gaya, setGaya] = useState(gayaLaptop);
+  useEffect(() => { pendengarGaya.add(setGaya); return () => { pendengarGaya.delete(setGaya); }; }, []);
   const { keadaan, fase } = s;
   const sekarang = Date.now();
   const mode = modeTampil(keadaan, sekarang);
@@ -71,7 +85,7 @@ function Akar() {
   const teks = fase !== 'terhubung' ? '' : bekerja ? (mode === 'izin' ? TEKS.izin : (langkah?.judul ?? TEKS.jalan)) : TEKS[mode];
   return html`<div class="overlay" aria-hidden="true">
     ${teks ? html`<div class="gel"><b>${namaDari(id)}</b> ${teks}</div>` : null}
-    <${Maskot} id=${id} pose=${pose} bingkai=${bingkai} kelas=${'maskot' + (fase === 'terhubung' ? '' : ' redup')} />
+    <${Maskot} id=${id} pose=${pose} bingkai=${bingkai} gaya=${gaya} kelas=${'maskot' + (fase === 'terhubung' ? '' : ' redup')} />
   </div>`;
 }
 

@@ -6,3 +6,5 @@ html, body { margin: 0; background: transparent; overflow: hidden; font-family: 
 @media (prefers-reduced-motion: no-preference) { .maskot { animation: bob 1.8s ease-in-out infinite; } }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 #akar.tanpa-gelembung .gel { display: none; }
+/* Maskot gambar beranimasi (percobaan): tegak 1:2, tanpa piksel tajam dan tanpa naik-turun (klipnya sudah bergerak). */
+img.maskot-gambar.maskot { width: auto; height: var(--tinggi-maskot, 180px); image-rendering: auto; animation: none; }
