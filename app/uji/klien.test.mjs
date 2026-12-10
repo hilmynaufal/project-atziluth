@@ -287,7 +287,7 @@ test('layar laptop dari HP: status, atur tampilan, dan screenshot lewat klien', 
   const { k } = klienUji(t, s);
   await k.pasangkan(kodeBaru(s), 'HP uji');
   await tunggu(k, (st) => st.fase === 'terhubung', 'tidak tersambung');
-  assert.deepEqual(await k.layarStatus(), { ok: true, terhubung: false, laptop: null, presentasi: null, galat: null });
+  assert.deepEqual(await k.layarStatus(), { ok: true, terhubung: false, laptop: null, presentasi: null, layar: null, galat: null });
   const tokenLayar = daftar(s, 'lihat', 'layar').token;
   const layar = sambung(t, s, tokenLayar); await layar.tunggu(1);
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);

@@ -1,4 +1,5 @@
 // Presentasi PDF: HP (kendali) membuka dan menavigasi, layar laptop (lihat) hanya menerima peristiwa dan isi PDF.
+import { presentasiUntuk } from '@atziluth/bersama/reducer';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -73,7 +74,7 @@ test('alur presentasi: daftar, buka, navigasi dengan batas, tutup; peristiwa dan
 
   const b = await kirimJson(s, '/presentasi/buka', hp, { berkas: 'rapat.pdf' });
   assert.equal(b.status, 200);
-  assert.deepEqual(s.keadaan().presentasi, { berkas: 'rapat.pdf', halaman: 1, total: 3, jenis: 'pdf' });
+  assert.deepEqual(presentasiUntuk(s.keadaan()), { berkas: 'rapat.pdf', halaman: 1, total: 3, jenis: 'pdf' });
 
   const hal = async (badan) => (await (await kirimJson(s, '/presentasi/halaman', hp, badan)).json()).halaman;
   assert.equal(await hal({ arah: 'mundur' }), 1, 'tidak lewat awal');
@@ -84,13 +85,13 @@ test('alur presentasi: daftar, buka, navigasi dengan batas, tutup; peristiwa dan
   assert.equal(await hal({ halaman: 99 }), 3, 'loncat melewati akhir dijepit');
   assert.equal((await kirimJson(s, '/presentasi/halaman', hp, { halaman: 0 })).status, 400);
   assert.equal((await kirimJson(s, '/presentasi/halaman', hp, { arah: 'samping' })).status, 400);
-  assert.deepEqual(s.keadaan().presentasi, { berkas: 'rapat.pdf', halaman: 3, total: 3, jenis: 'pdf' });
+  assert.deepEqual(presentasiUntuk(s.keadaan()), { berkas: 'rapat.pdf', halaman: 3, total: 3, jenis: 'pdf' });
   // Tidak ada peristiwa untuk gerakan yang tidak mengubah halaman.
   const jenis = s.penyimpanan.sejak(0).filter((p) => p.jenis.startsWith('presentasi.')).map((p) => `${p.jenis}:${p.data.halaman ?? ''}`);
   assert.deepEqual(jenis, ['presentasi.buka:1', 'presentasi.halaman:2', 'presentasi.halaman:3', 'presentasi.halaman:1', 'presentasi.halaman:3']);
 
   assert.equal((await kirimJson(s, '/presentasi/tutup', hp)).status, 200);
-  assert.equal(s.keadaan().presentasi, null);
+  assert.equal(presentasiUntuk(s.keadaan()), null);
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 404);
 });
 
@@ -165,13 +166,13 @@ test('presentasi URL: buka, tombol bernomor naik, halaman ditolak, berkas 404, t
 
   const r = await kirimJson(s, '/presentasi/url', hp, { url: 'https://slides.contoh.org/deck#/1' });
   assert.equal(r.status, 200);
-  assert.deepEqual(s.keadaan().presentasi, { berkas: 'slides.contoh.org', halaman: 1, total: 1, jenis: 'url', url: 'https://slides.contoh.org/deck#/1' });
+  assert.deepEqual(presentasiUntuk(s.keadaan()), { berkas: 'slides.contoh.org', halaman: 1, total: 1, jenis: 'url', url: 'https://slides.contoh.org/deck#/1' });
 
   assert.equal((await kirimJson(s, '/presentasi/halaman', hp, { arah: 'maju' })).status, 409, 'url tidak punya halaman');
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 404);
 
   for (const tombol of ['ArrowRight', 'ArrowRight', 'PageDown']) assert.equal((await kirimJson(s, '/presentasi/tombol', hp, { tombol })).status, 200);
-  assert.deepEqual({ n: s.keadaan().presentasi.perintah.n, tombol: s.keadaan().presentasi.perintah.tombol }, { n: 3, tombol: 'PageDown' });
+  assert.deepEqual({ n: presentasiUntuk(s.keadaan()).perintah.n, tombol: presentasiUntuk(s.keadaan()).perintah.tombol }, { n: 3, tombol: 'PageDown' });
   for (const tombol of ['Enter', 'F12', 'Control+w', 'Escape', '', 5]) assert.equal((await kirimJson(s, '/presentasi/tombol', hp, { tombol })).status, 400, String(tombol));
   assert.equal((await kirimJson(s, '/presentasi/tombol', tv, { tombol: 'ArrowRight' })).status, 403);
 
@@ -183,7 +184,7 @@ test('presentasi URL: buka, tombol bernomor naik, halaman ditolak, berkas 404, t
   assert.equal(lagi.pesan[0].data.keadaan.presentasi.perintah.n, 3);
 
   assert.equal((await kirimJson(s, '/presentasi/tutup', hp)).status, 200);
-  assert.equal(s.keadaan().presentasi, null);
+  assert.equal(presentasiUntuk(s.keadaan()), null);
   assert.equal((await kirimJson(s, '/presentasi/tombol', hp, { tombol: 'ArrowRight' })).status, 409);
 });
 
@@ -196,15 +197,15 @@ test('berpindah dari PDF ke URL dan sebaliknya mengganti presentasi; mode privat
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 200);
   await kirimJson(s, '/presentasi/url', hp, { url: 'https://slides.contoh.org/deck' });
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 404, 'PDF lama tidak lagi disajikan');
-  assert.equal(s.keadaan().presentasi.jenis, 'url');
+  assert.equal(presentasiUntuk(s.keadaan()).jenis, 'url');
   await tungguSampai(() => layar.pesan.filter((p) => p.jenis === 'presentasi.buka').length === 2);
   const buka = layar.pesan.filter((p) => p.jenis === 'presentasi.buka');
   assert.deepEqual(buka.map((p) => p.data.berkas), ['Presentasi', 'Presentasi']);
   assert.equal(buka[1].data.url, 'https://slides.contoh.org/deck');
   assert.ok(!JSON.stringify(layar.pesan).includes('rapat'));
   await kirimJson(s, '/presentasi/buka', hp, { berkas: 'rapat.pdf' });
-  assert.equal(s.keadaan().presentasi.jenis, 'pdf');
-  assert.equal(s.keadaan().presentasi.url, undefined);
+  assert.equal(presentasiUntuk(s.keadaan()).jenis, 'pdf');
+  assert.equal(presentasiUntuk(s.keadaan()).url, undefined);
   assert.equal((await get(s, '/presentasi/berkas', hp)).status, 200);
 });
 

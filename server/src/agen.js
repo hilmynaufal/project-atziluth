@@ -120,10 +120,11 @@ export class GalatAgen extends Error {
  * @param {string} [o.asisten]
  * @param {boolean} [o.lihatGambar]    true = screenshot dari alat ikut dikirim ke model (model harus mendukung gambar)
  * @param {string} [o.catatanAlat]     tambahan persona yang menjelaskan alat yang tersedia
+ * @param {() => string} [o.konteks]   tambahan prompt yang dihitung tiap giliran (mis. daftar layar laptop yang sedang tersambung)
  * @param {number} [o.masaIzinMs]      berapa lama permintaan izin menunggu jawaban
  * @param {() => number} [o.jam]       waktu sekarang (ms); untuk uji
  */
-export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, batasLangkah = 6, batasRiwayat = 20, batasKarakter = 24_000, asisten = 'atz', catatanAlat = CATATAN_ALAT, lihatGambar = false, masaIzinMs = MASA_IZIN_MS, jam = Date.now }) {
+export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, batasLangkah = 6, batasRiwayat = 20, batasKarakter = 24_000, asisten = 'atz', catatanAlat = CATATAN_ALAT, konteks = () => '', lihatGambar = false, masaIzinMs = MASA_IZIN_MS, jam = Date.now }) {
   /** @type {TugasJalan | null} */
   let jalan = null;
   /** @type {Map<string, { selesaikan: (k: 'ya' | 'tidak' | 'kedaluwarsa' | 'dibatalkan', dari: string) => void, jawab?: (jawaban: JawabanTanya | null, dari: string) => Promise<{ ok: true } | { ok: false, galat: string }> }>} */
@@ -290,7 +291,7 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
     /** @param {string} jenis @param {unknown} data */
     const catatBila = (jenis, data) => { if (!sinyal.aborted) catat({ asisten, tugas: id, jenis, data }); };
     try {
-      const sistem = ambilPersona() + (alat ? catatanAlat : '');
+      const sistem = ambilPersona() + (alat ? catatanAlat : '') + (alat ? konteks() : '');
       /** @type {PesanLlm[]} */
       let pesan = susunRiwayat(id);
       let idx = 0;      // langkah 0 ("Menyusun jawaban") sudah dicatat oleh mulai()

@@ -6,7 +6,7 @@ import { Markdown } from './markdown.js';
 import { tahapBicara, teksUcapan } from './bicara-logika.js';
 import { gabungLampiran, ikonLampiran, MAKS_LAMPIRAN, pisahLampiran } from './lampiran.js';
 import htm from 'htm';
-import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
+import { modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
@@ -157,6 +157,43 @@ const INTENSITAS_LAYAR = /** @type {[string, string][]} */ ([['rendah', 'Rendah'
 const KEADAAN_LAYAR = /** @type {Record<string, string>} */ ({ normal: 'layar biasa', penuh: 'aplikasi layar penuh', presentasi: 'mode presentasi', terkunci: 'terkunci', 'tak-diketahui': 'belum diketahui' });
 
 /**
+ * Pemilih layar laptop: tampil hanya bila ada lebih dari satu layar yang dipasangkan. Pilihan tersimpan di HP ini dan dipakai semua
+ * tombol layar dan presentasi. Dengan dua layar atau lebih, layar tanpa pilihan dipilihkan yang tersambung lebih dulu.
+ */
+function PemilihLayar({ klien }) {
+  const [daftar, setDaftar] = useState(/** @type {{ id: string, nama: string, terhubung: boolean, presentasi: { jenis: string, host: string } | null }[]} */ ([]));
+  const [ganti, setGanti] = useState(/** @type {string | null} */ (null));
+  const [galat, setGalat] = useState(/** @type {string | null} */ (null));
+  const pilihan = klien.layarTerpilih();
+  const muat = async () => { const r = await klien.daftarLayar(); if (r.ok) setDaftar(r.layar); };
+  useEffect(() => {
+    void muat();
+    const w = setInterval(() => { if (document.visibilityState === 'visible') void muat(); }, 12_000);
+    return () => clearInterval(w);
+  }, []);
+  useEffect(() => {
+    if (daftar.length < 2) return;
+    // Pilihan lama yang sudah dicabut diganti; tanpa pilihan dipilihkan yang tersambung lebih dulu.
+    if (!pilihan || !daftar.some((l) => l.id === pilihan)) klien.pilihLayar((daftar.find((l) => l.terhubung) ?? daftar[0])?.id ?? null);
+  }, [daftar, pilihan]);
+  if (daftar.length < 2) return null;
+  const terpilih = daftar.find((l) => l.id === pilihan);
+  const simpanNama = async (/** @type {Event} */ e) => {
+    e.preventDefault();
+    if (!terpilih || ganti === null || !ganti.trim()) return;
+    const r = await klien.gantiNamaLayar(terpilih.id, ganti.trim());
+    if (r.ok) { setGanti(null); setGalat(null); void muat(); } else setGalat(r.galat);
+  };
+  return html`<div class="pemilih-layar">
+    <div class="segmen layar-pilih" role="radiogroup" aria-label="Layar laptop yang dikendalikan">${daftar.map((l) => html`<button key=${l.id} role="radio" aria-checked=${pilihan === l.id} onClick=${() => { setGanti(null); klien.pilihLayar(l.id); }}>
+      <span class=${`titik ${l.terhubung ? 'hidup' : 'mati'}`} aria-label=${l.terhubung ? 'tersambung' : 'mati'}></span><span>${l.nama}</span>${l.presentasi ? html`<small>${l.presentasi.host}</small>` : null}</button>`)}</div>
+    ${terpilih && ganti === null ? html`<button class="tautan" onClick=${() => setGanti(terpilih.nama)}>Ganti nama "${terpilih.nama}"</button>` : null}
+    ${ganti !== null ? html`<form class="loncat" onSubmit=${simpanNama}><input type="text" maxlength="24" aria-label="Nama layar" value=${ganti} onInput=${(/** @type {any} */ e) => setGanti(e.target.value)} /><button type="submit" disabled=${!ganti.trim()}>Simpan</button><button type="button" onClick=${() => setGanti(null)}>Batal</button></form>` : null}
+    ${galat ? html`<p class="galat-teks" role="alert">${galat}</p>` : null}
+  </div>`;
+}
+
+/**
  * Layar laptop dari HP: mengatur mode tampilan, melihat keadaan kasarnya, dan (bila pemilik laptop mengizinkan) satu screenshot
  * sekali ambil. Gambar hanya hidup di halaman ini: tidak disimpan di server, laptop, atau riwayat, dan hilang saat ditutup.
  */
@@ -190,6 +227,7 @@ function LayarLaptop({ klien }) {
   const lap = st?.laptop;
   const bisa = Boolean(st?.terhubung && lap) && !sibuk;
   return html`<section class="kartu layar-laptop">
+    <${PemilihLayar} klien=${klien} />
     ${!st ? html`<p class="redup kecil">${galat ?? 'Memeriksa layar laptop…'}</p>`
       : !st.terhubung || !lap ? html`<p class="redup kecil">Aplikasi layar laptop belum tersambung, jadi tampilannya belum bisa diatur dari sini.</p>`
       : html`
@@ -241,7 +279,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
       <${Meter} nama="CPU" nilai=${sistem?.cpu} /><${Meter} nama="Memori" nilai=${sistem?.ram} /><${Meter} nama="Disk" nilai=${sistem?.disk} />
       <p class="redup kecil">Baterai: ${typeof sistem?.baterai === 'number' ? Math.round(sistem.baterai) + '%' : 'belum terbaca'}</p>
     </section>
-    ${status.perangkat?.lingkup === 'lihat' || fase !== 'terhubung' ? null : html`<h3 class="sub">Layar laptop</h3><${LayarLaptop} klien=${klien} />`}
+    ${status.perangkat?.lingkup === 'lihat' || fase !== 'terhubung' ? null : html`<h3 class="sub">Layar laptop</h3><${LayarLaptop} key=${klien.layarTerpilih() ?? 'otomatis'} klien=${klien} />`}
     <h3 class="sub">Terakhir <button class="tautan" onClick=${() => pindah('perintah')}>buka obrolan ›</button></h3>
     ${terakhir.length ? html`<div class="daftar">${terakhir.map((m) => html`<button key=${m.seq} class="baris" onClick=${() => pindah('perintah')}>
       <span class="kecil-tag">${m.d === 'pengguna' ? `Kamu → ${namaDari(m.a)}` : namaDari(m.a)} · ${jam(m.t)}</span><span class="potong">${ringkasPesan(m)}</span></button>`)}</div>`
@@ -519,14 +557,15 @@ function Trackpad({ klien, aktif }) {
 
 export function Presentasi({ klien, status }) {
   const { keadaan, fase } = status;
-  const p = keadaan.presentasi;
+  const layarId = klien.layarTerpilih();
+  const p = presentasiUntuk(keadaan, layarId);
   const bisa = status.perangkat?.lingkup !== 'lihat' && fase === 'terhubung';
   const [daftar, setDaftar] = useState(/** @type {{ nama: string, ukuran: number }[] | null} */ (null));
   const [galat, setGalat] = useState(/** @type {string | null} */ (null));
   const [sibuk, setSibuk] = useState(false);
   const [loncat, setLoncat] = useState('');
   const muat = async () => { const r = await klien.daftarPresentasi(); setGalat(r.galat); setDaftar(r.ok ? r.berkas : []); };
-  useEffect(() => { if (fase === 'terhubung' && !p) void muat(); }, [fase, !!p]);
+  useEffect(() => { if (fase === 'terhubung' && !p) void muat(); }, [fase, !!p, layarId]);
   const jalankan = async (/** @type {() => Promise<{ ok: boolean, galat: string | null }>} */ f) => { setSibuk(true); const r = await f(); setSibuk(false); setGalat(r.ok ? null : r.galat); };
   const ke = Number(loncat);
   const [alamat, setAlamat] = useState('');
@@ -539,6 +578,7 @@ export function Presentasi({ klien, status }) {
   };
   return html`<main class="layar">
     <${Kepala} fase=${fase} judul="Layar laptop" />
+    <${PemilihLayar} klien=${klien} />
     ${p?.jenis === 'url' ? html`<section class="kartu presentasi">
       <p class="redup">Alamat web tampil layar penuh di laptop</p>
       <h3>${p.berkas}</h3>

@@ -22,11 +22,19 @@ export const PESAN_GAGAL_PRIVAT = 'Tugas dihentikan.';
  * @param {Peristiwa} p
  * @param {Lingkup} lingkup
  * @param {boolean} privat
+ * @param {string} [layarId]  id perangkat klien `lihat`. Bila diberikan, hanya presentasi layar itu yang dikirim (tanpa field `layar`),
+ *   sehingga kode layar laptop melihat satu presentasi saja seperti dulu.
  * @returns {Peristiwa | null} null bila peristiwa tidak boleh dikirim ke klien ini
  */
-export function saring(p, lingkup, privat) {
+export function saring(p, lingkup, privat, layarId) {
   if (lingkup === 'kendali') return p;
   if (!BOLEH_LIHAT.has(p.jenis)) return null;
+  if (layarId && p.jenis.startsWith('presentasi.')) {
+    // Peristiwa tanpa `layar` (presentasi tunggal) untuk semua layar; yang bersasaran hanya untuk layar itu.
+    if (p.data?.layar !== undefined && p.data.layar !== layarId) return null;
+    const { layar, ...sisa } = p.data ?? {};
+    p = { ...p, data: sisa };
+  }
   // `pratinjau` (isi yang akan ditulis) dan `pertanyaan` (isi pertanyaan alat) hanya untuk yang memutuskan izin; layar
   // eksternal tidak pernah menerimanya.
   if (p.jenis === 'izin.minta') { const { pratinjau, pertanyaan, ...sisa } = p.data ?? {}; p = { ...p, data: sisa }; }
@@ -51,10 +59,12 @@ export function saring(p, lingkup, privat) {
  * @param {Keadaan} k
  * @param {Lingkup} lingkup
  * @param {boolean} privat
+ * @param {string} [layarId]  lihat `saring`
  * @returns {Keadaan}
  */
-export function saringKeadaan(k, lingkup, privat) {
+export function saringKeadaan(k, lingkup, privat, layarId) {
   if (lingkup === 'kendali') return k;
+  if (layarId) k = { ...k, presentasi: k.presentasiPer?.[layarId] ?? k.presentasi ?? null, presentasiPer: {} };
   if (!privat) return { ...k, izin: k.izin.map(({ pratinjau, pertanyaan, ...sisa }) => sisa) };
   return {
     ...k,

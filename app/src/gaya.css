@@ -258,6 +258,12 @@ canvas.bicara-kanvas { width: 160px; height: 160px; position: relative; z-index:
 .segmen button { flex: 1; min-height: 40px; border-radius: 99px; font-weight: 800; font-size: 13px; } .segmen button:disabled { opacity: .5; }
 .segmen button[aria-checked="true"] { background: var(--aksen); color: var(--aksen-tx); }
 .segmen.kecil button { min-height: 34px; font-size: 12px; }
+.pemilih-layar { margin-bottom: 10px; display: grid; gap: 6px; }
+.segmen.layar-pilih { flex-wrap: wrap; border-radius: 18px; }
+.segmen.layar-pilih button { display: grid; justify-items: center; gap: 1px; padding: 4px 10px; line-height: 1.15; }
+.segmen.layar-pilih small { font-weight: 600; font-size: 10px; opacity: .8; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titik { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.titik.hidup { background: #3fb950; } .titik.mati { background: #8b949e; }
 .sakelar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-weight: 700; font-size: 14px; }
 .sakelar input { width: 22px; height: 22px; accent-color: var(--aksen); }
 .foto-layar { margin: 0; display: flex; flex-direction: column; gap: 6px; } .foto-layar img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--gar); }

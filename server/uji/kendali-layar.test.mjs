@@ -55,7 +55,7 @@ test('REST: status tanpa layar tersambung, lalu dengan layar; hanya perangkat ke
   assert.equal((await fetch(s.url('/layar/tangkap'), { headers: auth(tokenLayar) })).status, 403);
 
   const sebelum = await (await fetch(s.url('/layar/status'), { headers: auth(hp) })).json();
-  assert.deepEqual(sebelum, { terhubung: false, privat: false, presentasi: null, laptop: null });
+  assert.deepEqual(sebelum, { terhubung: false, privat: false, presentasi: null, layar: null, laptop: null });
   assert.equal((await fetch(s.url('/layar/tangkap'), { headers: auth(hp) })).status, 502, 'tanpa layar tersambung');
 
   const layar = layarPalsu(t, s, tokenLayar, { jawab: async () => ({ ok: true, data: { tampilan: 'efek', intensitas: 'sedang', suara: false, jedaOtomatis: true, sudut: 'kanan-bawah', efekDimatikan: false, keadaanLayar: 'normal', presentasi: false, izinLihatLayar: false, jumlahLayar: 2, terakhirDilihat: null, rahasia: 'x' } }) });

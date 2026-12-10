@@ -50,6 +50,15 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
   let terakhirPesan = 0;
   let punyaRiwayat = false;
 
+  /** Layar laptop yang dikendalikan HP ini (id perangkat); kosong = otomatis (satu-satunya layar yang tersambung). */
+  const KUNCI_LAYAR = 'atz.layar';
+  /** @type {string | null} */
+  let layarDipilih = simpan.get(KUNCI_LAYAR) || null;
+  /** Menambahkan layar terpilih ke badan permintaan. @param {object} [b] */
+  const denganLayar = (b) => (layarDipilih ? { ...(b ?? {}), layar: layarDipilih } : b);
+  /** Query layar terpilih untuk permintaan GET. */
+  const kueriLayar = () => (layarDipilih ? `?layar=${encodeURIComponent(layarDipilih)}` : '');
+
   const awal = () => basis || asalHalaman();
   const token = () => simpan.get(KUNCI);
   const auth = () => ({ Authorization: `Bearer ${token()}` });
@@ -236,28 +245,28 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Daftar PDF di folder presentasi dan presentasi yang sedang terbuka (kendali). */
     async daftarPresentasi() {
       try {
-        const r = await fetchFn(`${awal()}/presentasi`, { headers: auth() });
+        const r = await fetchFn(`${awal()}/presentasi${kueriLayar()}`, { headers: auth() });
         const isi = /** @type {any} */ (await r.json().catch(() => ({})));
         return r.ok ? { ok: true, berkas: /** @type {{ nama: string, ukuran: number }[]} */ (Array.isArray(isi.berkas) ? isi.berkas : []), galat: null } : { ok: false, berkas: [], galat: String(isi.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, berkas: [], galat: 'Laptop tidak terjangkau.' }; }
     },
     /** @param {string} berkas */
-    bukaPresentasi: (berkas) => panggil('/presentasi/buka', { berkas }),
+    bukaPresentasi: (berkas) => panggil('/presentasi/buka', denganLayar({ berkas })),
     /** @param {{ arah: 'maju' | 'mundur' } | { halaman: number }} tujuan */
-    pindahHalaman: (tujuan) => panggil('/presentasi/halaman', tujuan),
-    tutupPresentasi: () => panggil('/presentasi/tutup'),
+    pindahHalaman: (tujuan) => panggil('/presentasi/halaman', denganLayar(tujuan)),
+    tutupPresentasi: () => panggil('/presentasi/tutup', denganLayar({})),
     /** Menampilkan alamat web (https publik) layar penuh di laptop. @param {string} url */
-    bukaUrlPresentasi: (url) => panggil('/presentasi/url', { url }),
+    bukaUrlPresentasi: (url) => panggil('/presentasi/url', denganLayar({ url })),
     /** Mengirim satu tombol navigasi ke presentasi alamat web. @param {string} tombol */
-    tekanTombolPresentasi: (tombol) => panggil('/presentasi/tombol', { tombol }),
+    tekanTombolPresentasi: (tombol) => panggil('/presentasi/tombol', denganLayar({ tombol })),
     /** Penunjuk: gerak relatif (pecahan lebar dan tinggi layar), klik, dan gulir (piksel). @param {{ aksi: 'gerak', dx: number, dy: number } | { aksi: 'klik', ganda?: boolean } | { aksi: 'gulir', dy: number }} p */
-    penunjuk: (p) => panggil('/presentasi/penunjuk', p),
+    penunjuk: (p) => panggil('/presentasi/penunjuk', denganLayar(p)),
     /** Melaporkan hasil satu langkah alat layar ke server. @param {{ id: string, ok: boolean, galat?: string, data?: unknown }} h */
     laporAlat: (h) => panggil('/presentasi/hasil', h),
     /** Isi PDF yang sedang terbuka (untuk layar presentasi di laptop). */
     async ambilBerkasPresentasi() {
       try {
-        const r = await fetchFn(`${awal()}/presentasi/berkas`, { headers: auth() });
+        const r = await fetchFn(`${awal()}/presentasi/berkas${kueriLayar()}`, { headers: auth() });
         return r.ok ? { ok: true, data: new Uint8Array(await r.arrayBuffer()) } : { ok: false, data: null };
       } catch { return { ok: false, data: null }; }
     },
@@ -292,11 +301,11 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
       } catch { return { ok: false, galat: 'Laptop tidak terjangkau.' }; }
     },
     /** Menyalin teks ke clipboard laptop (lewat aplikasi layar laptop). @param {string} teks */
-    klipTulis: (teks) => panggil('/klip/laptop', { teks }),
+    klipTulis: (teks) => panggil('/klip/laptop', denganLayar({ teks })),
     /** Membaca teks clipboard laptop. */
     async klipBaca() {
       try {
-        const r = await fetchFn(`${awal()}/klip/laptop`, { headers: auth() });
+        const r = await fetchFn(`${awal()}/klip/laptop${kueriLayar()}`, { headers: auth() });
         const j = /** @type {any} */ (await r.json().catch(() => ({})));
         return r.ok ? { ok: true, teks: String(j.teks ?? ''), galat: null } : { ok: false, teks: '', galat: String(j.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, teks: '', galat: 'Laptop tidak terjangkau.' }; }
@@ -304,15 +313,15 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Keadaan layar laptop: tersambung atau tidak, pilihan tampilan, dan keadaan kasar (tanpa isi layar). */
     async layarStatus() {
       try {
-        const r = await fetchFn(`${awal()}/layar/status`, { headers: auth() });
+        const r = await fetchFn(`${awal()}/layar/status${kueriLayar()}`, { headers: auth() });
         const j = /** @type {any} */ (await r.json().catch(() => ({})));
-        return r.ok ? { ok: true, terhubung: j.terhubung === true, laptop: j.laptop ?? null, presentasi: j.presentasi ?? null, galat: null } : { ok: false, terhubung: false, laptop: null, presentasi: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
+        return r.ok ? { ok: true, terhubung: j.terhubung === true, laptop: j.laptop ?? null, presentasi: j.presentasi ?? null, layar: j.layar ?? null, galat: null } : { ok: false, terhubung: false, laptop: null, presentasi: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, terhubung: false, laptop: null, presentasi: null, galat: 'Laptop tidak terjangkau.' }; }
     },
     /** Mengubah tampilan di layar laptop: { tampilan, intensitas, suara, jedaOtomatis, sudut } (sebagian saja boleh). @param {Record<string, string | boolean>} p */
     async layarAtur(p) {
       try {
-        const r = await fetchFn(`${awal()}/layar/atur`, { method: 'POST', headers: { ...auth(), 'content-type': 'application/json' }, body: JSON.stringify(p) });
+        const r = await fetchFn(`${awal()}/layar/atur`, { method: 'POST', headers: { ...auth(), 'content-type': 'application/json' }, body: JSON.stringify(denganLayar(p)) });
         const j = /** @type {any} */ (await r.json().catch(() => ({})));
         return r.ok ? { ok: true, laptop: j.laptop ?? null, galat: null } : { ok: false, laptop: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, laptop: null, galat: 'Laptop tidak terjangkau.' }; }
@@ -320,11 +329,35 @@ export function buatKlien({ simpan, basis = '', fetchFn = globalThis.fetch.bind(
     /** Satu screenshot layar utama laptop (hanya bila diizinkan di laptop). Gambar tidak disimpan di mana pun selain halaman ini. */
     async layarTangkap() {
       try {
-        const r = await fetchFn(`${awal()}/layar/tangkap`, { headers: auth() });
+        const r = await fetchFn(`${awal()}/layar/tangkap${kueriLayar()}`, { headers: auth() });
         if (r.ok) return { ok: true, blob: await r.blob(), galat: null };
         const j = /** @type {any} */ (await r.json().catch(() => ({})));
         return { ok: false, blob: null, galat: String(j.galat ?? `Gagal (${r.status}).`) };
       } catch { return { ok: false, blob: null, galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Layar laptop yang dipasangkan: nama, tersambung atau tidak, dan apa yang sedang tampil. */
+    async daftarLayar() {
+      try {
+        const r = await fetchFn(`${awal()}/layar`, { headers: auth() });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, layar: /** @type {{ id: string, nama: string, terhubung: boolean, presentasi: { jenis: string, host: string } | null }[]} */ (Array.isArray(j.layar) ? j.layar : []), galat: null } : { ok: false, layar: [], galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, layar: [], galat: 'Laptop tidak terjangkau.' }; }
+    },
+    /** Layar yang sedang dikendalikan (id) atau null = otomatis. */
+    layarTerpilih: () => layarDipilih,
+    /** Memilih layar yang dikendalikan; null = otomatis. Tersimpan di HP ini. @param {string | null} id */
+    pilihLayar(id) {
+      layarDipilih = id || null;
+      if (layarDipilih) simpan.set(KUNCI_LAYAR, layarDipilih); else simpan.remove(KUNCI_LAYAR);
+      ubah({});
+    },
+    /** Mengganti nama layar laptop. @param {string} id @param {string} nama */
+    async gantiNamaLayar(id, nama) {
+      try {
+        const r = await fetchFn(`${awal()}/perangkat/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { ...auth(), 'content-type': 'application/json' }, body: JSON.stringify({ nama }) });
+        const j = /** @type {any} */ (await r.json().catch(() => ({})));
+        return r.ok ? { ok: true, nama: String(j.nama ?? nama), galat: null } : { ok: false, nama, galat: String(j.galat ?? `Gagal (${r.status}).`) };
+      } catch { return { ok: false, nama, galat: 'Laptop tidak terjangkau.' }; }
     },
     /** Kunci publik VAPID untuk berlangganan push. */
     async ambilKunciPush() {

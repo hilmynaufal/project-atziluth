@@ -21,6 +21,8 @@ const bacaEnvProyek = () => { try { return readFileSync(fileURLToPath(new URL('.
 const ASAL_INTERNAL = bacaAsalInternal(arg('asal-internal') ?? process.env.ATZILUTH_ASAL_INTERNAL ?? asalInternalDariEnv(bacaEnvProyek()));
 console.log(`Asal lokal yang boleh dipresentasikan: ${ASAL_INTERNAL.join(', ') || '(tidak ada; hanya https publik)'}`);
 const KODE = arg('kode') ?? process.env.ATZILUTH_KODE;
+// Nama layar ini di HP dan di obrolan (mis. "Laptop 2"). Dipakai saat pairing pertama; ganti belakangan dari HP.
+const NAMA_LAYAR = (arg('nama-layar') ?? process.env.ATZILUTH_NAMA_LAYAR ?? '').trim().slice(0, 40);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -99,6 +101,8 @@ function statusLayar() {
     tampilan: pilihan.tampilan, intensitas: pilihan.intensitas, suara: pilihan.suara, jedaOtomatis: pilihan.jedaOtomatis, sudut: pilihan.sudut,
     efekDimatikan, keadaanLayar: keadaanLayar(kodeLayar), presentasi: Boolean(jendelaPresentasi),
     izinLihatLayar: pilihan.izinLihatLayar, jumlahLayar: screen.getAllDisplays().length, terakhirDilihat,
+    // Asal internal yang bisa dibuka layar ini (mis. Rakit); server memakainya untuk memilih layar yang bisa menjangkau Rakit.
+    asalInternal: ASAL_INTERNAL,
   };
 }
 
@@ -349,7 +353,7 @@ app.whenReady().then(async () => {
   pilihan.izinLihatLayar = simpan.izinLihatLayar === true;   // mati kecuali pemilik laptop menyalakannya di menu baki
 
   Object.assign(pilihan, bacaTampilan(simpan));
-  const hasil = await pastikanToken({ berkas: berkasToken(), server: SERVER, ...(KODE ? { kode: KODE } : {}) });
+  const hasil = await pastikanToken({ berkas: berkasToken(), server: SERVER, ...(KODE ? { kode: KODE } : {}), ...(NAMA_LAYAR ? { nama: NAMA_LAYAR } : {}) });
   if (!hasil.ok) { dialog.showErrorBox('Atziluth overlay', hasil.galat); app.quit(); return; }
   token = hasil.token;
   const dikenal = (/** @type {any} */ e) => e.sender === jendela?.webContents || e.sender === jendelaPresentasi?.webContents || e.sender === jendelaTepi?.webContents;

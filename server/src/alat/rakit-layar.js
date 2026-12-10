@@ -9,7 +9,7 @@ const DEFINISI = {
   function: {
     name: 'tampilkan_rakit',
     description: 'Buka satu halaman Rakit (dashboard atau aplikasi) di layar laptop, sudah masuk tanpa sandi. Pakai alamat "tujuan" dari hasil rakit_cari (mis. /menu/sppg-ringkasan). Butuh persetujuan pengguna dan aplikasi layar laptop yang tersambung.',
-    parameters: { type: 'object', properties: { tujuan: { type: 'string', description: 'Jalur halaman di Rakit dari rakit_cari, diawali "/"' } }, required: ['tujuan'], additionalProperties: false },
+    parameters: { type: 'object', properties: { tujuan: { type: 'string', description: 'Jalur halaman di Rakit dari rakit_cari, diawali "/"' }, layar: { type: 'string', description: 'Nama layar laptop tujuan, mis. "Laptop 2" (lihat daftar_layar). Kosongkan bila hanya ada satu layar; Rakit hanya bisa dibuka di layar yang menjangkaunya.' } }, required: ['tujuan'], additionalProperties: false },
   },
 };
 
@@ -25,13 +25,13 @@ export function tujuanSah(t) {
  * @param {string | null} [o.modeWajib]
  * @param {typeof fetch} [o.fetchFn]
  * @param {number} [o.batasMs]
- * @returns {(kendali: { bukaUrl: (url: string) => Promise<{ ok: true, host: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean }) => AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal) => Promise<HasilAlat>, layarTerhubung: () => boolean }}
+ * @returns {(kendali: { bukaUrl: (url: string, layar?: string) => Promise<{ ok: true, host: string, layar?: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean, daftarLayar?: () => import('../layar.js').InfoLayar[], pilih?: (sebut?: unknown) => import('../layar.js').HasilLayar }) => AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal, layar?: string) => Promise<HasilAlat>, layarTerhubung: () => boolean }}
  */
 export function buatAlatTampilkanRakit({ url, token, modeWajib = null, fetchFn = globalThis.fetch, batasMs = 15_000 }) {
   const asal = new URL(url).origin;
   return (kendali) => {
-    /** @param {string} tujuan @param {AbortSignal} [sinyal] @returns {Promise<HasilAlat>} */
-    async function buka(tujuan, sinyal) {
+    /** @param {string} tujuan @param {AbortSignal} [sinyal] @param {string} [layar] id atau nama layar @returns {Promise<HasilAlat>} */
+    async function buka(tujuan, sinyal, layar) {
       if (!kendali.layarTerhubung()) return { ok: false, teks: 'Aplikasi layar laptop tidak tersambung, jadi halaman tidak bisa ditampilkan.', ringkas: 'Layar tidak tersambung' };
       const batas = AbortSignal.timeout(batasMs);
       /** @type {Response} */
@@ -59,16 +59,17 @@ export function buatAlatTampilkanRakit({ url, token, modeWajib = null, fetchFn =
       // Alamat tiket harus di asal Rakit yang sama; selain itu tidak dibuka.
       let u; try { u = new URL(String(alamat)); } catch { u = null; }
       if (!u || u.origin !== asal) return { ok: false, teks: 'Rakit mengembalikan alamat di luar asalnya, jadi tidak dibuka.', ringkas: 'Alamat tidak sah' };
-      const h = await kendali.bukaUrl(u.href);
+      const h = await kendali.bukaUrl(u.href, layar);
       if (!h.ok) return { ok: false, teks: `Layar laptop menolak: ${h.galat}`, ringkas: 'Gagal dibuka' };
-      return { ok: true, teks: `Halaman Rakit ${tujuan} sudah dibuka di layar laptop (masuk otomatis). Tekan Esc di laptop atau Tutup di HP untuk menutupnya.`, ringkas: 'Dibuka di layar laptop' };
+      const banyak = (kendali.daftarLayar?.().length ?? 0) > 1;
+      return { ok: true, teks: `Halaman Rakit ${tujuan} sudah dibuka di ${banyak && h.layar ? `layar "${h.layar}"` : 'layar laptop'} (masuk otomatis). Tekan Esc di laptop atau Tutup di HP untuk menutupnya.`, ringkas: 'Dibuka di layar laptop' };
     }
 
     const tak = { ok: false, teks: 'Alat tidak dikenal.', ringkas: 'Alat tidak dikenal' };
-    /** @type {AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal) => Promise<HasilAlat>, layarTerhubung: () => boolean }} */
+    /** @type {AlatAgen & { bukaHalaman: (tujuan: string, sinyal?: AbortSignal, layar?: string) => Promise<HasilAlat>, layarTerhubung: () => boolean }} */
     const alat = {
       // Dipakai alat lain yang sudah mendapat persetujuan pengguna dengan cara sendiri (mis. tawaran "tampilkan di laptop" setelah dashboard jadi).
-      bukaHalaman: (tujuan, sinyal) => (tujuanSah(tujuan) ? buka(tujuan, sinyal) : Promise.resolve({ ok: false, teks: 'Tujuan tidak sah.', ringkas: 'Tujuan tidak sah' })),
+      bukaHalaman: (tujuan, sinyal, layar) => (tujuanSah(tujuan) ? buka(tujuan, sinyal, layar) : Promise.resolve({ ok: false, teks: 'Tujuan tidak sah.', ringkas: 'Tujuan tidak sah' })),
       layarTerhubung: () => kendali.layarTerhubung(),
       definisi: [DEFINISI],
       // Membuka sesuatu di layar laptop (bisa sedang dilihat orang lain) selalu lewat persetujuan, seperti presentasi Assiah.
@@ -77,10 +78,20 @@ export function buatAlatTampilkanRakit({ url, token, modeWajib = null, fetchFn =
         if (nama !== 'tampilkan_rakit') return { ok: false, hasil: tak };
         const tujuan = /** @type {any} */ (argumen)?.tujuan;
         if (!tujuanSah(tujuan)) return { ok: false, hasil: { ok: false, teks: 'Tujuan harus jalur halaman Rakit dari rakit_cari, diawali "/".', ringkas: 'Tujuan tidak sah' } };
+        // Layar yang disebut dikunci sekarang (id). Tanpa sebutan, server memilih satu-satunya layar yang bisa menjangkau Rakit.
+        /** @type {{ id: string, nama: string } | null} */
+        let layar = null;
+        const sebut = /** @type {any} */ (argumen)?.layar;
+        if (kendali.pilih && typeof sebut === 'string' && sebut.trim()) {
+          const r = kendali.pilih(sebut);
+          if (!r.ok) return { ok: false, hasil: { ok: false, teks: r.galat, ringkas: 'Layar tidak jelas' } };
+          layar = { id: r.layar.id, nama: r.layar.nama };
+        }
+        const di = layar ? `layar "${layar.nama}"` : 'layar laptop';
         return {
           ok: true,
-          izin: { risiko: 'rendah', judul: 'Tampilkan halaman Rakit di layar laptop?', rinci: `Halaman ${tujuan} dibuka layar penuh di laptop, masuk otomatis sebagai akun Rakit Anda.`, pratinjau: '' },
-          terapkan: (sinyal) => buka(tujuan, sinyal),
+          izin: { risiko: 'rendah', judul: `Tampilkan halaman Rakit di ${di}?`, rinci: `Halaman ${tujuan} dibuka layar penuh di ${layar ? `layar "${layar.nama}"` : 'laptop'}, masuk otomatis sebagai akun Rakit Anda.`, pratinjau: '' },
+          terapkan: (sinyal) => buka(tujuan, sinyal, layar?.id),
         };
       },
       ringkasPanggilan: () => 'Menampilkan halaman Rakit',

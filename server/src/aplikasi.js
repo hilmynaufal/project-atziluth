@@ -9,7 +9,7 @@ import Fastify from 'fastify';
 import websocket from '@fastify/websocket';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
-import { keadaanAwal, terapkan } from '@atziluth/bersama/reducer';
+import { keadaanAwal, presentasiUntuk, terapkan } from '@atziluth/bersama/reducer';
 import { DATA_STATUS } from '@atziluth/bersama/skema';
 import { Penyimpanan } from './penyimpanan.js';
 import { Autentikasi } from './autentikasi.js';
@@ -22,6 +22,7 @@ import { buatAlatPresentasi, gabungAlat } from './alat/presentasi.js';
 import { buatAlatLayar } from './alat/layar.js';
 import { SkemaAturLayar, bersihkanStatusLayar, periksaGambarLayar } from './kendali-layar.js';
 import { PERSONA_CADANGAN } from './persona.js';
+import { cocokkanLayar, konteksLayar, namaLayarAman, sebutDaftar } from './layar.js';
 
 const MASA_TIKET_MS = 30_000;
 const JENDELA_PAIRING_MS = 60_000;
@@ -50,7 +51,7 @@ const HOST_LOKAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * @param {string | null} [opsi.folderPresentasi]  folder berkas PDF presentasi; dikendalikan lewat /presentasi (kendali) dan ditampilkan klien desktop
  * @param {number} [opsi.waktuLayarMs]  batas menunggu jawaban layar laptop untuk satu langkah alat layar (diganti saat uji)
  * @param {string[]} [opsi.asalInternalPresentasi]  origin lokal yang boleh dipresentasikan (mis. Rakit); dinormalkan pemanggil
- * @param {((kendali: { bukaUrl: (url: string) => Promise<{ ok: true, host: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean }) => import('./agen.js').AlatAgen | null) | null} [opsi.alatPresentasiAtz]
+ * @param {((kendali: { bukaUrl: (url: string, layar?: string) => Promise<{ ok: true, host: string, layar?: string } | { ok: false, galat: string }>, layarTerhubung: () => boolean, daftarLayar?: () => import('./layar.js').InfoLayar[], pilih?: (sebut?: unknown) => import('./layar.js').HasilLayar }) => import('./agen.js').AlatAgen | null) | null} [opsi.alatPresentasiAtz]
  *   pembuat alat Atziluth yang perlu membuka presentasi (mis. tampilkan_rakit); digabung dengan alat Atziluth
  * @param {number} [opsi.batasLangkahAtz]   putaran alat maksimal Atziluth (mis. lebih banyak saat bisa membangun dashboard)
  * @param {(host: string) => Promise<boolean>} [opsi.hostPublikPresentasi]  pemeriksa DNS publik untuk presentasi URL (diganti saat uji)
@@ -94,10 +95,10 @@ export async function buatAplikasi(opsi = {}) {
   let gagalPairing = [];
 
   const kirim = (/** @type {any} */ s, /** @type {object | null} */ obj) => { if (obj && s.readyState === 1) s.send(JSON.stringify(obj)); };
-  const siarkan = (/** @type {any} */ p) => { for (const [s, k] of klien) kirim(s, saring(p, k.perangkat.lingkup, privat)); };
+  const siarkan = (/** @type {any} */ p) => { for (const [s, k] of klien) kirim(s, saring(p, k.perangkat.lingkup, privat, k.perangkat.id)); };
   const snapshotUntuk = (/** @type {Perangkat} */ pr, /** @type {boolean} */ terpotong) => ({
     v: 1, jenis: 'keadaan.snapshot',
-    data: { keadaan: saringKeadaan(keadaan, pr.lingkup, privat), seq: penyimpanan.seqTerakhir(), terpotong },
+    data: { keadaan: saringKeadaan(keadaan, pr.lingkup, privat, pr.id), seq: penyimpanan.seqTerakhir(), terpotong },
   });
 
   /** Menyimpan, memperbarui keadaan, dan menyiarkan satu peristiwa. */
@@ -118,78 +119,175 @@ export async function buatAplikasi(opsi = {}) {
     siarkan(p);
   }
 
-  /** Berkas PDF yang sedang dibuka (disimpan di server, bukan dari permintaan klien). */
-  /** @type {string | null} */
-  let jalurPresentasi = null;
+  /** Layar laptop yang dikenal: perangkat `lihat` yang belum dicabut, dengan keadaan tersambung dan presentasinya. */
+  const daftarLayar = () => {
+    /** @type {Set<string>} */
+    const hidup = new Set();
+    for (const k of klien.values()) if (k.perangkat.lingkup === 'lihat') hidup.add(k.perangkat.id);
+    return autentikasi.daftar().filter((p) => p.lingkup === 'lihat' && !p.dicabut).map((p) => {
+      const pres = keadaan.presentasiPer?.[p.id];
+      return { id: p.id, nama: namaLayarAman(p.nama), terhubung: hidup.has(p.id), presentasi: pres ? { jenis: pres.jenis, host: pres.berkas } : null };
+    });
+  };
+  /** Pengganti layar bila belum ada laptop yang dipasangkan: presentasi disimpan tanpa `layar` (keadaan `presentasi` tunggal). */
+  const LAYAR_TUNGGAL = { id: '*', nama: 'laptop', terhubung: false, presentasi: null };
+  /** Presentasi layar itu (atau yang tunggal, id '*'). @param {string} id */
+  const presentasiDi = (id) => (id === '*' ? keadaan.presentasi : keadaan.presentasiPer?.[id]);
+  /** Id untuk field `layar` peristiwa (kosong untuk presentasi tunggal). @param {string} id */
+  const idPer = (id) => (id === '*' ? undefined : id);
+  /** Apakah soket klien itu milik layar tersebut ('*' = semua layar). @param {{ perangkat: { lingkup: string, id: string } }} k @param {string} id */
+  const untukLayar = (k, id) => k.perangkat.lingkup === 'lihat' && (id === '*' || k.perangkat.id === id);
+  /** Layar yang dituju perintah: yang disebut, atau satu-satunya yang tersambung. */
+  const pilihLayar = (/** @type {unknown} */ sebut) => cocokkanLayar(daftarLayar(), sebut);
+  /** Seperti pilihLayar, tapi satu laptop terdaftar yang sedang mati tetap sah untuk membuka presentasi (tampil saat tersambung lagi). */
+  function pilihBuka(/** @type {unknown} */ sebut) {
+    const daftar = daftarLayar();
+    const r = cocokkanLayar(daftar, sebut);
+    if (r.ok || (typeof sebut === 'string' && sebut.trim())) return r;
+    if (!daftar.some((l) => l.terhubung)) {
+      // Belum ada laptop terdaftar: presentasi tunggal tanpa layar (tampil di laptop mana pun yang tersambung kemudian).
+      if (daftar.length === 0) return { ok: /** @type {const} */ (true), layar: LAYAR_TUNGGAL };
+      if (daftar.length === 1) return { ok: /** @type {const} */ (true), layar: /** @type {any} */ (daftar[0]) };
+    }
+    return r;
+  }
+  /**
+   * Layar yang presentasinya dimaksud (tombol, halaman, tutup, penunjuk). Tanpa sebutan: satu-satunya layar yang menampilkan sesuatu.
+   * @param {unknown} sebut @param {(p: any) => boolean} [syarat]
+   * @returns {import('./layar.js').HasilLayar | { ok: false, kode: 'kosong', galat: string }}
+   */
+  function pilihPresentasi(sebut, syarat = () => true) {
+    const daftar = daftarLayar();
+    if (typeof sebut === 'string' && sebut.trim()) return cocokkanLayar(daftar, sebut, { harusTerhubung: false });
+    const ada = daftar.filter((l) => keadaan.presentasiPer?.[l.id] && syarat(keadaan.presentasiPer[l.id]));
+    if (ada.length === 1) return { ok: true, layar: /** @type {any} */ (ada[0]) };
+    if (ada.length > 1) return { ok: false, kode: 'layar', galat: `Ada ${ada.length} layar yang sedang menampilkan sesuatu: ${sebutDaftar(ada)}. Sebut yang mana.` };
+    if (keadaan.presentasi && syarat(keadaan.presentasi)) return { ok: true, layar: { ...LAYAR_TUNGGAL, terhubung: daftar.some((l) => l.terhubung), presentasi: { jenis: keadaan.presentasi.jenis, host: keadaan.presentasi.berkas } } };
+    return { ok: false, kode: 'kosong', galat: 'Tidak ada presentasi yang tampil.' };
+  }
+
+  /** Berkas PDF yang sedang dibuka per layar (disimpan di server, bukan dari permintaan klien). */
+  /** @type {Map<string, string>} */
+  const jalurPer = new Map();
   const SkemaTombolPres = z.enum(/** @type {[string, ...string[]]} */ (TOMBOL_PRESENTASI));
 
   // Kendali presentasi dipakai bersama oleh rute REST (HP) dan alat Assiah, supaya validasi dan peristiwanya satu jalur.
-  /** @type {Map<string, (h: { ok: true, data: unknown } | { ok: false, galat: string }) => void>} */
+  // Setiap perintah punya sasaran (satu layar); balasan hanya diterima dari perangkat sasaran itu.
+  /** @type {Map<string, { perangkatId: string, selesai: (h: { ok: true, data: unknown } | { ok: false, galat: string }) => void }>} */
   const layarMenunggu = new Map();
+  /** Mengirim satu perintah ke satu layar dan menunggu jawabannya. @param {string} layarId @param {Record<string, unknown>} perintah */
+  function kirimKeLayar(layarId, perintah) {
+    const id = 'ly_' + randomBytes(6).toString('hex');
+    return new Promise((/** @type {(h: { ok: true, data: unknown } | { ok: false, galat: string }) => void} */ selesai) => {
+      const waktu = setTimeout(() => { layarMenunggu.delete(id); selesai({ ok: false, galat: 'Layar laptop tidak menjawab tepat waktu.' }); }, waktuLayarMs);
+      layarMenunggu.set(id, { perangkatId: layarId, selesai: (h) => { clearTimeout(waktu); selesai(h); } });
+      const p = { v: 1, t: jam().toISOString(), asisten: 'atz', jenis: 'presentasi.alat', data: { id, ...perintah } };
+      for (const [sk, k] of klien) if (untukLayar(k, layarId)) kirim(sk, p);
+    });
+  }
+  /** Apakah layar itu bisa menjangkau satu asal internal (mis. Rakit)? Ditanyakan ke layarnya sendiri. @param {string} layarId @param {string} asal */
+  async function bisaMenjangkau(layarId, asal) {
+    const h = await kirimKeLayar(layarId, { aksi: 'layar_status' });
+    const daftar = /** @type {any} */ (h.ok ? h.data : null)?.asalInternal;
+    return Array.isArray(daftar) && daftar.includes(asal);
+  }
   const kendaliPresentasi = {
     daftar: () => (folderPresentasi ? daftarPdf(folderPresentasi).map((b) => b.nama) : []),
-    async bukaPdf(/** @type {string} */ nama) {
+    daftarLayar,
+    pilih: pilihLayar,
+    async bukaPdf(/** @type {string} */ nama, /** @type {unknown} */ sebut) {
       if (!folderPresentasi) return { ok: /** @type {const} */ (false), galat: 'Folder presentasi belum diatur.' };
+      const r = pilihBuka(sebut);
+      if (!r.ok) return r;
       const h = await periksaPdf(folderPresentasi, nama);
       if (!h.ok) return { ok: /** @type {const} */ (false), galat: h.galat };
-      jalurPresentasi = h.jalur;
-      catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: nama, halaman: 1, total: h.total, jenis: 'pdf' } });
-      return { ok: /** @type {const} */ (true), total: h.total };
+      jalurPer.set(r.layar.id, h.jalur);
+      catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: nama, halaman: 1, total: h.total, jenis: 'pdf', layar: idPer(r.layar.id) } });
+      return { ok: /** @type {const} */ (true), total: h.total, layar: r.layar.nama };
     },
-    async bukaUrl(/** @type {string} */ url) {
+    async bukaUrl(/** @type {string} */ url, /** @type {unknown} */ sebut) {
       const h = await periksaUrl(url, hostPublikPresentasi, asalInternalPresentasi);
       if (!h.ok) return { ok: /** @type {const} */ (false), galat: h.galat };
-      jalurPresentasi = null;
-      catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: h.host, halaman: 1, total: 1, jenis: 'url', url: h.url } });
-      return { ok: /** @type {const} */ (true), host: h.host };
+      const asal = new URL(h.url).origin;
+      const internal = asalInternalPresentasi.includes(asal);
+      const hidup = daftarLayar().filter((l) => l.terhubung);
+      const eksplisit = typeof sebut === 'string' && sebut.trim() !== '';
+      /** @type {ReturnType<typeof pilihBuka>} */
+      let r;
+      if (internal && !eksplisit && hidup.length > 1) {
+        // Alamat internal tanpa sebutan: satu-satunya layar yang bisa menjangkaunya.
+        /** @type {typeof hidup} */
+        const mampu = [];
+        for (const l of hidup) if (await bisaMenjangkau(l.id, asal)) mampu.push(l);
+        r = mampu.length === 1 ? { ok: true, layar: /** @type {any} */ (mampu[0]) }
+          : { ok: false, kode: 'layar', galat: mampu.length ? `Beberapa layar bisa menjangkau ${h.host}: ${sebutDaftar(mampu)}. Sebut yang mana.` : `Tidak ada layar tersambung yang bisa menjangkau ${h.host}.` };
+      } else {
+        r = pilihBuka(sebut);
+        if (r.ok && internal && (eksplisit || hidup.length > 1) && !(await bisaMenjangkau(r.layar.id, asal))) {
+          r = { ok: false, kode: 'layar', galat: `Layar "${r.layar.nama}" tidak bisa menjangkau ${h.host}. Pilih layar yang bisa (aplikasi layarnya perlu --asal-internal untuk alamat itu).` };
+        }
+      }
+      if (!r.ok) return r;
+      catat({ asisten: 'atz', jenis: 'presentasi.buka', data: { berkas: h.host, halaman: 1, total: 1, jenis: 'url', url: h.url, layar: idPer(r.layar.id) } });
+      return { ok: /** @type {const} */ (true), host: h.host, layar: r.layar.nama };
     },
-    tombol(/** @type {string} */ t) {
-      if (keadaan.presentasi?.jenis !== 'url' || !SkemaTombolPres.safeParse(t).success) return false;
-      catat({ asisten: 'atz', jenis: 'presentasi.tombol', data: { tombol: t } });
-      return true;
+    tombol(/** @type {string} */ t, /** @type {unknown} */ sebut) {
+      if (!SkemaTombolPres.safeParse(t).success) return { ok: /** @type {const} */ (false), galat: 'Tombol tidak diizinkan.' };
+      const r = pilihPresentasi(sebut, (p) => p.jenis === 'url');
+      const galatKosong = { ok: /** @type {const} */ (false), galat: 'Tidak ada presentasi alamat web yang sedang tampil.' };
+      if (!r.ok) return r.kode === 'kosong' ? galatKosong : r;
+      if (presentasiDi(r.layar.id)?.jenis !== 'url') return galatKosong;
+      catat({ asisten: 'atz', jenis: 'presentasi.tombol', data: { tombol: t, layar: idPer(r.layar.id) } });
+      return { ok: /** @type {const} */ (true), layar: r.layar.nama };
     },
-    halaman(/** @type {number} */ n) {
-      const p = keadaan.presentasi;
-      if (!p || p.jenis === 'url') return null;
+    halaman(/** @type {number} */ n, /** @type {unknown} */ sebut) {
+      const r = pilihPresentasi(sebut, (p) => p.jenis !== 'url');
+      const galatKosong = { ok: /** @type {const} */ (false), galat: 'Tidak ada presentasi PDF yang sedang tampil.' };
+      if (!r.ok) return r.kode === 'kosong' ? galatKosong : r;
+      const p = presentasiDi(r.layar.id);
+      if (!p || p.jenis === 'url') return galatKosong;
       const h = Math.min(Math.max(1, n), p.total);
-      if (h !== p.halaman) catat({ asisten: 'atz', jenis: 'presentasi.halaman', data: { halaman: h } });
-      return h;
+      if (h !== p.halaman) catat({ asisten: 'atz', jenis: 'presentasi.halaman', data: { halaman: h, layar: idPer(r.layar.id) } });
+      return { ok: /** @type {const} */ (true), halaman: h, layar: r.layar.nama };
     },
-    tutup() {
-      if (keadaan.presentasi) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: {} });
-      jalurPresentasi = null;
+    tutup(/** @type {unknown} */ sebut) {
+      const r = pilihPresentasi(sebut);
+      if (!r.ok) return r.kode === 'kosong' ? { ok: /** @type {const} */ (true), kosong: /** @type {const} */ (true) } : r;
+      if (presentasiDi(r.layar.id)) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: { layar: idPer(r.layar.id) } });
+      jalurPer.delete(r.layar.id);
+      return { ok: /** @type {const} */ (true), layar: r.layar.nama };
     },
-    /** Meminta klien desktop (layar lihat) melaksanakan satu langkah pada halaman presentasi dan menunggu hasilnya lewat POST /presentasi/hasil. */
+    /** Meminta layar yang menampilkan alamat web melaksanakan satu langkah pada halamannya dan menunggu hasilnya lewat POST /presentasi/hasil. */
     perintahLayar(/** @type {Record<string, unknown>} */ perintah) {
-      if (keadaan.presentasi?.jenis !== 'url') return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Tidak ada presentasi alamat web yang tampil.' });
-      if (!kendaliPresentasi.layarTerhubung()) return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Aplikasi layar laptop tidak tersambung.' });
-      return kendaliPresentasi.perintahLaptop(perintah);
+      const r = pilihPresentasi(undefined, (p) => p.jenis === 'url');
+      if (!r.ok) return Promise.resolve({ ok: /** @type {const} */ (false), galat: r.kode === 'kosong' ? 'Tidak ada presentasi alamat web yang tampil.' : r.galat });
+      if (!r.layar.terhubung) return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Aplikasi layar laptop tidak tersambung.' });
+      return kirimKeLayar(r.layar.id, perintah);
     },
-    /** Meminta klien desktop melaksanakan satu perintah (tanpa syarat presentasi), mis. clipboard, dan menunggu hasilnya. */
-    perintahLaptop(/** @type {Record<string, unknown>} */ perintah) {
-      if (!kendaliPresentasi.layarTerhubung()) return Promise.resolve({ ok: /** @type {const} */ (false), galat: 'Aplikasi layar laptop tidak tersambung.' });
-      const id = 'ly_' + randomBytes(6).toString('hex');
-      return new Promise((selesai) => {
-        const waktu = setTimeout(() => { layarMenunggu.delete(id); selesai({ ok: false, galat: 'Layar laptop tidak menjawab tepat waktu.' }); }, waktuLayarMs);
-        layarMenunggu.set(id, (h) => { clearTimeout(waktu); selesai(h); });
-        const p = { v: 1, t: jam().toISOString(), asisten: 'atz', jenis: 'presentasi.alat', data: { id, ...perintah } };
-        for (const [sk, k] of klien) if (k.perangkat.lingkup === 'lihat') kirim(sk, p);
-      });
+    /** Meminta satu layar melaksanakan satu perintah (tanpa syarat presentasi), mis. clipboard, dan menunggu hasilnya. */
+    async perintahLaptop(/** @type {Record<string, unknown>} */ perintah, /** @type {unknown} */ sebut) {
+      const r = pilihLayar(sebut);
+      if (!r.ok) return { ok: /** @type {const} */ (false), galat: r.galat, kode: r.kode };
+      const h = await kirimKeLayar(r.layar.id, perintah);
+      return h.ok ? { ...h, layar: r.layar } : h;
     },
-    aktifUrl: () => (keadaan.presentasi?.jenis === 'url' ? { host: keadaan.presentasi.berkas, kunci: String(keadaan.presentasi.url) } : null),
-    aktif: () => (keadaan.presentasi ? { jenis: keadaan.presentasi.jenis, berkas: keadaan.presentasi.berkas } : null),
+    aktifUrl: () => {
+      const r = pilihPresentasi(undefined, (p) => p.jenis === 'url');
+      const p = r.ok ? presentasiDi(r.layar.id) : null;
+      return p?.jenis === 'url' ? { host: p.berkas, kunci: `${r.ok ? r.layar.id : ''}|${String(p.url)}` } : null;
+    },
     layarTerhubung: () => { for (const k of klien.values()) if (k.perangkat.lingkup === 'lihat') return true; return false; },
   };
 
   /** Satu agen per asisten. Hanya SATU tugas yang boleh berjalan di seluruh sistem (keadaan bersama hanya punya satu tugas aktif). */
-  const baseAgen = { catat, penyimpanan, llm, batasLangkah, batasRiwayat, masaIzinMs };
-  const tambahanAtz = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u) => kendaliPresentasi.bukaUrl(u), layarTerhubung: () => kendaliPresentasi.layarTerhubung() }) : null;
+  const baseAgen = { catat, penyimpanan, llm, batasLangkah, batasRiwayat, masaIzinMs, konteks: () => konteksLayar(daftarLayar()) };
+  const tambahanAtz = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u, l) => kendaliPresentasi.bukaUrl(u, l), layarTerhubung: () => kendaliPresentasi.layarTerhubung(), daftarLayar, pilih: pilihLayar }) : null;
   const alatAtz = alat && tambahanAtz ? gabungAlat(alat, tambahanAtz) : (alat ?? tambahanAtz);
   /** @type {Record<string, ReturnType<typeof buatAgen>>} */
   const agenPer = { atz: buatAgen({ ...baseAgen, ...(batasLangkahAtz ? { batasLangkah: batasLangkahAtz } : {}), ambilPersona, alat: alatAtz, catatanAlat, asisten: 'atz' }) };
   if (beriah) agenPer.ber = buatAgen({ ...baseAgen, ambilPersona: beriah.ambilPersona, alat: beriah.alat, catatanAlat: beriah.catatanAlat, asisten: 'ber' });
   if (yetzirah) {
-    const layar = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u) => kendaliPresentasi.bukaUrl(u), layarTerhubung: () => kendaliPresentasi.layarTerhubung() }) : null;
+    const layar = alatPresentasiAtz ? alatPresentasiAtz({ bukaUrl: (u, l) => kendaliPresentasi.bukaUrl(u, l), layarTerhubung: () => kendaliPresentasi.layarTerhubung(), daftarLayar, pilih: pilihLayar }) : null;
     agenPer.yet = buatAgen({ ...baseAgen, batasLangkah: Math.max(batasLangkah ?? 6, 8), ambilPersona: yetzirah.ambilPersona, alat: layar ? gabungAlat(yetzirah.alat, layar) : yetzirah.alat, catatanAlat: yetzirah.catatanAlat, asisten: 'yet' });
   }
   if (assiah) agenPer.ass = buatAgen({ ...baseAgen, ambilPersona: assiah.ambilPersona, alat: assiah.alat ? gabungAlat(gabungAlat(assiah.alat, buatAlatPresentasi(kendaliPresentasi)), buatAlatLayar({ kendali: { aktifUrl: () => kendaliPresentasi.aktifUrl(), jalankan: (p) => kendaliPresentasi.perintahLayar(p) }, jam: () => jam().getTime() })) : null, catatanAlat: assiah.catatanAlat, lihatGambar: assiah.lihatGambar, asisten: 'ass' });
@@ -225,6 +323,7 @@ export async function buatAplikasi(opsi = {}) {
   }
 
   // Presentasi tidak dilanjutkan setelah server dimulai ulang; klien desktop menutup jendelanya.
+  for (const id of Object.keys(keadaan.presentasiPer ?? {})) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: { layar: id } });
   if (keadaan.presentasi) catat({ asisten: 'atz', jenis: 'presentasi.tutup', data: {} });
 
   function putusPerangkat(/** @type {string} */ id) {
@@ -355,21 +454,32 @@ export async function buatAplikasi(opsi = {}) {
   });
 
   // ---- Presentasi PDF: HP mengendalikan, layar laptop menampilkan ----
+  // Layar yang dituju disebut lewat `layar` (id atau nama) di badan atau query. Tanpa itu: satu-satunya layar yang tersambung
+  // (atau yang sedang menampilkan sesuatu); lebih dari satu = ditolak dengan daftar pilihan (409).
+  /** @param {any} req @returns {string | undefined} */
+  const sebutDari = (req) => {
+    const v = req.body?.layar ?? req.query?.layar;
+    return typeof v === 'string' && v.length <= 80 ? v : undefined;
+  };
+  /** Kode HTTP untuk galat kendali presentasi: gagal memilih layar = 409, selebihnya `awal`. @param {any} h @param {number} awal */
+  const kodeGalat = (h, awal) => (h?.kode === 'layar' ? 409 : awal);
   const SkemaBukaPresentasi = z.object({ berkas: z.string().max(200) });
   const SkemaHalaman = z.union([z.object({ halaman: z.number().int().min(1).max(100000) }), z.object({ arah: z.enum(['maju', 'mundur']) })]);
 
-  app.get('/presentasi', { preHandler: wajib('kendali') }, async (_req, reply) => {
+  app.get('/presentasi', { preHandler: wajib('kendali') }, async (req, reply) => {
     if (!folderPresentasi) return reply.code(503).send({ galat: 'Folder presentasi belum diatur.' });
-    return { berkas: daftarPdf(folderPresentasi), aktif: keadaan.presentasi };
+    const sebut = sebutDari(req);
+    const sasaran = sebut ? cocokkanLayar(daftarLayar(), sebut, { harusTerhubung: false }) : null;
+    return { berkas: daftarPdf(folderPresentasi), aktif: presentasiUntuk(keadaan, sasaran?.ok ? sasaran.layar.id : null), aktifPer: keadaan.presentasiPer };
   });
 
   app.post('/presentasi/buka', { preHandler: wajib('kendali') }, async (req, reply) => {
     if (!folderPresentasi) return reply.code(503).send({ galat: 'Folder presentasi belum diatur.' });
     const b = SkemaBukaPresentasi.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'berkas wajib diisi' });
-    const h = await kendaliPresentasi.bukaPdf(b.data.berkas);
-    if (!h.ok) return reply.code(404).send({ galat: h.galat });
-    return { ok: true, total: h.total };
+    const h = await kendaliPresentasi.bukaPdf(b.data.berkas, sebutDari(req));
+    if (!h.ok) return reply.code(kodeGalat(h, 404)).send({ galat: h.galat });
+    return { ok: true, total: h.total, layar: h.layar };
   });
 
   // Presentasi dari alamat web: klien desktop membukanya di jendela terkunci layar penuh. Server hanya mencatat alamat yang sudah divalidasi.
@@ -377,17 +487,17 @@ export async function buatAplikasi(opsi = {}) {
   app.post('/presentasi/url', { preHandler: wajib('kendali') }, async (req, reply) => {
     const b = SkemaUrlPresentasi.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'url wajib diisi' });
-    const h = await kendaliPresentasi.bukaUrl(b.data.url);
-    if (!h.ok) return reply.code(400).send({ galat: h.galat });
-    return { ok: true, host: h.host };
+    const h = await kendaliPresentasi.bukaUrl(b.data.url, sebutDari(req));
+    if (!h.ok) return reply.code(kodeGalat(h, 400)).send({ galat: h.galat });
+    return { ok: true, host: h.host, layar: h.layar };
   });
 
   const SkemaTombol = z.object({ tombol: z.enum(/** @type {[string, ...string[]]} */ (TOMBOL_PRESENTASI)) });
   app.post('/presentasi/tombol', { preHandler: wajib('kendali') }, async (req, reply) => {
-    if (keadaan.presentasi?.jenis !== 'url') return reply.code(409).send({ galat: 'Tidak ada presentasi alamat web yang terbuka.' });
     const b = SkemaTombol.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'tombol tidak diizinkan' });
-    kendaliPresentasi.tombol(b.data.tombol);
+    const h = kendaliPresentasi.tombol(b.data.tombol, sebutDari(req));
+    if (!h.ok) return reply.code(409).send({ galat: h.galat });
     return { ok: true };
   });
 
@@ -400,12 +510,15 @@ export async function buatAplikasi(opsi = {}) {
     z.object({ aksi: z.literal('gulir'), dy: z.number().min(-1000).max(1000) }),
   ]);
   app.post('/presentasi/penunjuk', { preHandler: wajib('kendali') }, async (req, reply) => {
-    if (keadaan.presentasi?.jenis !== 'url') return reply.code(409).send({ galat: 'Tidak ada presentasi alamat web yang terbuka.' });
-    const b = SkemaPenunjuk.safeParse(req.body);
+    const r = pilihPresentasi(sebutDari(req), (x) => x.jenis === 'url');
+    if (!r.ok) return reply.code(409).send({ galat: r.kode === 'kosong' ? 'Tidak ada presentasi alamat web yang terbuka.' : r.galat });
+    if (presentasiDi(r.layar.id)?.jenis !== 'url') return reply.code(409).send({ galat: 'Tidak ada presentasi alamat web yang terbuka.' });
+    const { layar: _layar, ...badan } = /** @type {any} */ (req.body ?? {});
+    const b = SkemaPenunjuk.safeParse(badan);
     if (!b.success) return reply.code(400).send({ galat: 'penunjuk tidak sah' });
     const p = { v: 1, t: jam().toISOString(), asisten: 'atz', jenis: 'presentasi.penunjuk', data: b.data };
     let terkirim = 0;
-    for (const [sk, k] of klien) if (k.perangkat.lingkup === 'lihat') { kirim(sk, p); terkirim++; }
+    for (const [sk, k] of klien) if (untukLayar(k, r.layar.id)) { kirim(sk, p); terkirim++; }
     return { ok: true, terkirim };
   });
 
@@ -415,33 +528,41 @@ export async function buatAplikasi(opsi = {}) {
     const b = SkemaHasilLayar.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'hasil tidak sah' });
     const tunggu = layarMenunggu.get(b.data.id);
-    if (!tunggu) return reply.code(404).send({ galat: 'tidak ada yang menunggu hasil itu' });
+    // Hanya layar yang dituju perintah itu yang boleh menjawabnya.
+    if (!tunggu || (tunggu.perangkatId !== '*' && tunggu.perangkatId !== /** @type {any} */ (req).perangkat.id)) return reply.code(404).send({ galat: 'tidak ada yang menunggu hasil itu' });
     layarMenunggu.delete(b.data.id);
-    tunggu(b.data.ok ? { ok: true, data: b.data.data } : { ok: false, galat: String(b.data.galat ?? 'Gagal di layar laptop.').replace(/\p{Cc}/gu, ' ').slice(0, 300) });
+    tunggu.selesai(b.data.ok ? { ok: true, data: b.data.data } : { ok: false, galat: String(b.data.galat ?? 'Gagal di layar laptop.').replace(/\p{Cc}/gu, ' ').slice(0, 300) });
     return { ok: true };
   });
 
   app.post('/presentasi/halaman', { preHandler: wajib('kendali') }, async (req, reply) => {
-    const p = keadaan.presentasi;
+    const r = pilihPresentasi(sebutDari(req));
+    if (!r.ok) return reply.code(409).send({ galat: r.kode === 'kosong' ? 'Tidak ada presentasi yang terbuka.' : r.galat });
+    const p = presentasiDi(r.layar.id);
     if (!p) return reply.code(409).send({ galat: 'Tidak ada presentasi yang terbuka.' });
     if (p.jenis === 'url') return reply.code(409).send({ galat: 'Presentasi alamat web tidak punya halaman; pakai tombol.' });
     const b = SkemaHalaman.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: 'halaman atau arah wajib diisi' });
     const tujuan = 'halaman' in b.data ? b.data.halaman : p.halaman + (b.data.arah === 'maju' ? 1 : -1);
     const halaman = Math.min(Math.max(1, tujuan), p.total);
-    if (halaman !== p.halaman) catat({ asisten: 'atz', jenis: 'presentasi.halaman', data: { halaman } });
+    if (halaman !== p.halaman) catat({ asisten: 'atz', jenis: 'presentasi.halaman', data: { halaman, layar: idPer(r.layar.id) } });
     return { ok: true, halaman };
   });
 
-  app.post('/presentasi/tutup', { preHandler: wajib('kendali') }, async () => {
-    kendaliPresentasi.tutup();
+  app.post('/presentasi/tutup', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const h = kendaliPresentasi.tutup(sebutDari(req));
+    if (!h.ok) return reply.code(409).send({ galat: h.galat });
     return { ok: true };
   });
 
   // Isi PDF yang sedang dibuka, untuk klien desktop (lihat) dan HP (kendali). Tidak ada jalur dari klien.
-  app.get('/presentasi/berkas', { preHandler: wajib() }, async (_req, reply) => {
-    if (!keadaan.presentasi || !jalurPresentasi || !existsSync(jalurPresentasi)) return reply.code(404).send({ galat: 'tidak ada presentasi yang terbuka' });
-    return reply.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').send(readFileSync(jalurPresentasi));
+  app.get('/presentasi/berkas', { preHandler: wajib() }, async (req, reply) => {
+    const pr = /** @type {any} */ (req).perangkat;
+    // Layar laptop menerima PDF layarnya sendiri; HP menyebut layarnya (atau satu-satunya yang menampilkan PDF).
+    const id = pr.lingkup === 'lihat' ? pr.id : (() => { const r = pilihPresentasi(sebutDari(req), (p) => p.jenis !== 'url'); return r.ok ? r.layar.id : null; })();
+    const jalur = id ? (jalurPer.get(id) ?? jalurPer.get('*')) : undefined;
+    if (!id || !(presentasiDi(id) ?? keadaan.presentasi) || !jalur || !existsSync(jalur)) return reply.code(404).send({ galat: 'tidak ada presentasi yang terbuka' });
+    return reply.header('content-type', 'application/pdf').header('cache-control', 'private, no-store').send(readFileSync(jalur));
   });
 
   // ---- Kotak: tukar berkas dan clipboard antara HP dan laptop (hanya perangkat kendali) ----
@@ -469,41 +590,59 @@ export async function buatAplikasi(opsi = {}) {
   });
   const MAKS_KLIP = 20_000;
   app.post('/klip/laptop', { preHandler: wajib('kendali') }, async (req, reply) => {
-    const b = z.object({ teks: z.string().min(1).max(MAKS_KLIP) }).safeParse(req.body);
+    const b = z.object({ teks: z.string().min(1).max(MAKS_KLIP), layar: z.string().max(80).optional() }).safeParse(req.body);
     if (!b.success) return reply.code(400).send({ galat: `teks wajib diisi (maksimal ${MAKS_KLIP} karakter)` });
-    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_tulis', teks: b.data.teks });
-    return h.ok ? { ok: true } : reply.code(502).send({ galat: h.galat });
+    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_tulis', teks: b.data.teks }, b.data.layar);
+    return h.ok ? { ok: true } : reply.code(kodeGalat(h, 502)).send({ galat: h.galat });
   });
-  app.get('/klip/laptop', { preHandler: wajib('kendali') }, async (_req, reply) => {
-    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_baca' });
-    if (!h.ok) return reply.code(502).send({ galat: h.galat });
+  app.get('/klip/laptop', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const h = await kendaliPresentasi.perintahLaptop({ aksi: 'klip_baca' }, sebutDari(req));
+    if (!h.ok) return reply.code(kodeGalat(h, 502)).send({ galat: h.galat });
     const teks = typeof (/** @type {any} */ (h.data))?.teks === 'string' ? /** @type {any} */ (h.data).teks.slice(0, MAKS_KLIP) : '';
     return { ok: true, teks };
   });
 
   // ---- Layar laptop dari HP (hanya perangkat kendali): atur tampilan, lihat keadaan, screenshot sekali ambil ----
   // Isi layar tidak pernah masuk log peristiwa atau database: gambar hanya lewat jawaban satu permintaan ini, dan izinnya ada di laptop.
-  const lewatLaptop = async (/** @type {any} */ reply, /** @type {Record<string, unknown>} */ perintah) => {
-    const h = await kendaliPresentasi.perintahLaptop(perintah);
-    return h.ok ? h : reply.code(502).send({ galat: h.galat });
+  const lewatLaptop = async (/** @type {any} */ reply, /** @type {Record<string, unknown>} */ perintah, /** @type {string | undefined} */ sebut) => {
+    const h = await kendaliPresentasi.perintahLaptop(perintah, sebut);
+    return h.ok ? h : reply.code(kodeGalat(h, 502)).send({ galat: h.galat });
   };
-  app.get('/layar/status', { preHandler: wajib('kendali') }, async (_req, reply) => {
-    const p = keadaan.presentasi;
-    const umum = { privat, presentasi: p ? { jenis: p.jenis } : null };
-    if (!kendaliPresentasi.layarTerhubung()) return { terhubung: false, ...umum, laptop: null };
-    const h = await lewatLaptop(reply, { aksi: 'layar_status' });
+  // Daftar layar laptop yang dipasangkan: nama, tersambung atau tidak, dan apa yang sedang tampil.
+  app.get('/layar', { preHandler: wajib('kendali') }, async () => ({ layar: daftarLayar() }));
+  app.get('/layar/status', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const umum = { privat };
+    const daftar = daftarLayar();
+    const sebut = sebutDari(req);
+    // Tidak ada layar tersambung: laporan "tidak terhubung", bukan galat (tampilan HP memakainya).
+    if (!sebut && !daftar.some((l) => l.terhubung)) return { terhubung: false, ...umum, presentasi: null, layar: null, laptop: null };
+    const h = await lewatLaptop(reply, { aksi: 'layar_status' }, sebut);
     if (reply.sent) return;
-    return { terhubung: true, ...umum, laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) };
+    const layar = /** @type {any} */ (h).layar;
+    const pres = keadaan.presentasiPer?.[layar.id];
+    return { terhubung: true, ...umum, presentasi: pres ? { jenis: pres.jenis } : null, layar: { id: layar.id, nama: layar.nama }, laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) };
   });
   app.post('/layar/atur', { preHandler: wajib('kendali') }, async (req, reply) => {
-    const b = SkemaAturLayar.safeParse(req.body);
+    const { layar: sebut, ...badan } = /** @type {any} */ (req.body ?? {});
+    const b = SkemaAturLayar.safeParse(badan);
     if (!b.success) return reply.code(400).send({ galat: 'pilihan tampilan tidak sah' });
-    const h = await lewatLaptop(reply, { aksi: 'layar_atur', ...b.data });
+    const tujuan = typeof sebut === 'string' && sebut.length <= 80 ? sebut : undefined;
+    if (tujuan?.trim().toLowerCase() === 'semua') {
+      // Satu-satunya perintah yang boleh disiarkan ke semua layar yang tersambung; hasilnya per layar.
+      const hidup = daftarLayar().filter((l) => l.terhubung);
+      if (!hidup.length) return reply.code(409).send({ galat: 'Aplikasi layar laptop tidak tersambung.' });
+      const hasil = await Promise.all(hidup.map(async (l) => {
+        const h = await kirimKeLayar(l.id, { aksi: 'layar_atur', ...b.data });
+        return { layar: { id: l.id, nama: l.nama }, ok: h.ok, ...(h.ok ? { laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) } : { galat: h.galat }) };
+      }));
+      return { ok: hasil.every((x) => x.ok), hasil };
+    }
+    const h = await lewatLaptop(reply, { aksi: 'layar_atur', ...b.data }, tujuan);
     if (reply.sent) return;
     return { ok: true, laptop: bersihkanStatusLayar(/** @type {any} */ (h).data) };
   });
-  app.get('/layar/tangkap', { preHandler: wajib('kendali') }, async (_req, reply) => {
-    const h = await lewatLaptop(reply, { aksi: 'layar_tangkap' });
+  app.get('/layar/tangkap', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const h = await lewatLaptop(reply, { aksi: 'layar_tangkap' }, sebutDari(req));
     if (reply.sent) return;
     const gambar = periksaGambarLayar(/** @type {any} */ (h).data);
     if (!gambar) return reply.code(502).send({ galat: 'Layar laptop mengirim gambar yang tidak sah.' });
@@ -513,6 +652,16 @@ export async function buatAplikasi(opsi = {}) {
   app.post('/berhenti-darurat', { preHandler: wajib('kendali') }, async () => ({ dihentikan: agen.hentikan('berhenti darurat') }));
 
   app.get('/perangkat', { preHandler: wajib('kendali') }, async () => ({ perangkat: autentikasi.daftar() }));
+
+  // Mengganti nama layar laptop (perangkat `lihat`). Nama dibersihkan karena masuk ke prompt model.
+  app.patch('/perangkat/:id', { preHandler: wajib('kendali') }, async (req, reply) => {
+    const { id } = /** @type {{ id: string }} */ (req.params);
+    const b = z.object({ nama: z.string().trim().min(1).max(40) }).safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ galat: 'nama wajib diisi (maksimal 40 karakter)' });
+    const nama = namaLayarAman(b.data.nama);
+    if (!autentikasi.gantiNama(id, nama)) return reply.code(404).send({ galat: 'layar laptop tidak ditemukan' });
+    return { ok: true, nama };
+  });
 
   app.delete('/perangkat/:id', { preHandler: wajib('kendali') }, async (req, reply) => {
     const { id } = /** @type {{ id: string }} */ (req.params);
@@ -559,7 +708,7 @@ export async function buatAplikasi(opsi = {}) {
 
     // Semua dikirim dalam satu putaran sinkron, jadi tidak ada peristiwa baru yang menyela.
     kirim(socket, snapshotUntuk(pr, terpotong));
-    if (!terpotong) for (const p of tertinggal) kirim(socket, saring(p, pr.lingkup, privat));
+    if (!terpotong) for (const p of tertinggal) kirim(socket, saring(p, pr.lingkup, privat, pr.id));
     klien.set(socket, { terlewat: 0, perangkat: pr });
 
     socket.on('pong', () => { const k = klien.get(socket); if (k) k.terlewat = 0; });

@@ -1,4 +1,5 @@
 // Alat presentasi Assiah: butuh izin di HP, memakai validasi yang sama dengan REST, dan hanya jalan bila layar laptop tersambung.
+import { presentasiUntuk } from '@atziluth/bersama/reducer';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,7 +44,7 @@ test('presentasikan url: izin dulu, setelah ya presentasi terbuka; tombol dan tu
   const jenis = s.penyimpanan.sejak(0).map((p) => p.jenis);
   assert.ok(jenis.includes('presentasi.buka') && jenis.includes('presentasi.tombol') && jenis.includes('presentasi.tutup'));
   assert.ok(jenis.indexOf('izin.minta') < jenis.indexOf('presentasi.buka'));
-  assert.equal(s.keadaan().presentasi, null);
+  assert.equal(presentasiUntuk(s.keadaan()), null);
 });
 
 test('presentasikan ditolak pengguna: tidak ada presentasi; url non-publik ditolak walau disetujui; pdf tak ada menyebut daftar', async (t) => {
@@ -53,16 +54,16 @@ test('presentasikan ditolak pengguna: tidak ada presentasi; url non-publik ditol
   };
   const a = await siapkan(t, llm);
   await mulai(a.s, a.kendali); await setujui(a.s, a.kendali, 'tidak'); await berakhir(a.s);
-  assert.equal(a.s.keadaan().presentasi, null);
+  assert.equal(presentasiUntuk(a.s.keadaan()), null);
   assert.ok(!a.s.penyimpanan.sejak(0).some((p) => p.jenis === 'presentasi.buka'));
 
   const b = await siapkan(t, (_x, n) => (n === 1 ? panggil(['presentasikan', { url: 'https://dalam.lokal.test/' }]) : jawab('x')));
   await mulai(b.s, b.kendali); await setujui(b.s, b.kendali); await berakhir(b.s);
-  assert.equal(b.s.keadaan().presentasi, null, 'host non-publik tidak boleh dibuka');
+  assert.equal(presentasiUntuk(b.s.keadaan()), null, 'host non-publik tidak boleh dibuka');
 
   const c = await siapkan(t, (_x, n) => (n === 1 ? panggil(['presentasikan', { berkas: 'hilang.pdf' }]) : jawab('x')));
   await mulai(c.s, c.kendali); await setujui(c.s, c.kendali); await berakhir(c.s);
-  assert.equal(c.s.keadaan().presentasi, null);
+  assert.equal(presentasiUntuk(c.s.keadaan()), null);
   const hasilAlat = c.s.penyimpanan.sejak(0).filter((p) => p.jenis === 'alat.hasil');
   assert.equal(hasilAlat[0].data.ok, false);
 });
@@ -72,8 +73,8 @@ test('presentasikan pdf dan halaman_presentasi; argumen kosong atau ganda ditola
   await mulai(s, kendali);
   await setujui(s, kendali);
   await berakhir(s);
-  assert.equal(s.keadaan().presentasi.jenis, 'pdf');
-  assert.equal(s.keadaan().presentasi.halaman, 3, 'dibatasi ke halaman terakhir');
+  assert.equal(presentasiUntuk(s.keadaan()).jenis, 'pdf');
+  assert.equal(presentasiUntuk(s.keadaan()).halaman, 3, 'dibatasi ke halaman terakhir');
   assert.match(llm.panggilan[1].pesan.at(-1).content, /tepat satu/);
 });
 

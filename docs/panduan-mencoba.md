@@ -270,3 +270,15 @@ Balasan asisten di tab Perintah ditampilkan berformat: judul, **tebal**, *miring
 1. Pesan dashboard dengan permintaan pendek, mis. "buat dashboard dari bank-sampah.xlsx". Kartu izin menyebut Yetzirah akan menanyakan 3-4 hal dulu. Setelah disetujui dan data dimuat, kartu pertanyaan muncul di HP (pembaca, angka terpenting, tampilan); jawabanmu dipakai membangun halaman dan dicatat di hasil.
 2. Tidak ditanya bila permintaanmu rinci (80 karakter atau lebih), ada gambar referensi, atau kamu bilang "langsung saja". Kartu bisa dilewati; Yetzirah lalu memakai pilihan paling wajar dan menyebut asumsinya.
 3. Belum dicoba dengan Yetzirah sungguhan; diuji otomatis (kapan tugas memuat wawancara dan kapan tidak).
+
+## R. Dua laptop (atau lebih) dari satu HP
+
+Server tetap satu, di laptop 1. Tiap laptop menjalankan aplikasi layar sendiri dan terdaftar sebagai perangkat `lihat` bernama.
+
+1. Di laptop 1, buat kode untuk tiap layar: `npm run perangkat -w server -- baru lihat` (satu kode per laptop; berlaku 5 menit, sekali pakai).
+2. Di laptop 1: `npm start -w layar-laptop -- --kode=XXXX-XXXX --nama-layar="Laptop 1"`.
+3. Di laptop 2 (project yang sama sudah disalin, Node.js 24, `npm install`): `npm start -w layar-laptop -- --server=https://<laptop-1>.<tailnet>.ts.net --kode=YYYY-YYYY --nama-layar="Laptop 2"`. Setelahnya cukup tanpa `--kode`.
+4. Alamat Rakit (`localhost:3300`) hanya terjangkau di laptop yang menjalankan Rakit. Di laptop lain, pastikan `.env` proyeknya tidak memuat `RAKIT_URL` (berkas itu dibaca sebagai cadangan asal internal) atau beri `--asal-internal=` kosong, jadi Rakit selalu dibuka di laptop yang mampu menjangkaunya.
+5. Di HP, tab **Layar** dan **Presentasi** menampilkan chip pemilih layar bila ada dua layar atau lebih (ketuk lagi nama terpilih untuk mengganti nama). Semua tombol, trackpad, tangkapan layar, dan presentasi mengikuti layar terpilih.
+6. Lewat obrolan: "presentasikan youtube di laptop 2". Kartu izin menyebut `layar "Laptop 2"`, dan hanya layar itu yang membukanya. Tanpa menyebut layar dan dengan dua layar tersambung, Atziluth bertanya layar mana. "Layar apa saja yang tersambung?" dijawab dari daftar layar.
+7. Belum dicoba dengan dua mesin sungguhan; diuji otomatis dengan dua layar palsu.

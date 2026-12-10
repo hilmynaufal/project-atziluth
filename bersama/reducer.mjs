@@ -12,14 +12,15 @@
  * @typedef {{ seq: number, alat: string, sifat: 'baca' | 'tulis' | 'tanya', status: 'ok' | 'galat' }} SinyalKerja
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
  * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'galat' | 'selesai'} Pose
- * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], kerja: SinyalKerja[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: { berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } } | null }} Keadaan
+ * @typedef {{ berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } }} Presentasi
+ * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], kerja: SinyalKerja[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: Presentasi | null, presentasiPer: Record<string, Presentasi> }} Keadaan
  */
 
 export const JENDELA_MS = 5000;
 
 /** @returns {Keadaan} */
 export function keadaanAwal() {
-  return { mode: 'siaga', tugas: null, izin: [], jejak: [], kerja: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null, presentasi: null };
+  return { mode: 'siaga', tugas: null, izin: [], jejak: [], kerja: [], seqTerakhir: 0, selesaiT: null, gagalT: null, sistem: null, presentasi: null, presentasiPer: {} };
 }
 
 /** @param {string} iso */
@@ -33,6 +34,29 @@ const ms = (iso) => Date.parse(iso);
  * @returns {T}
  */
 const bersih = (o) => /** @type {T} */ (Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)));
+
+/** @param {Keadaan} k @param {string | undefined} layar @returns {Presentasi | null} */
+const presentasiDari = (k, layar) => (layar ? k.presentasiPer?.[layar] ?? null : k.presentasi);
+
+/** @param {Keadaan} k @param {string | undefined} layar @param {Presentasi | null} nilai @returns {Keadaan} */
+function simpanPresentasi(k, layar, nilai) {
+  if (!layar) return { ...k, presentasi: nilai };
+  const per = { ...(k.presentasiPer ?? {}) };
+  if (nilai) per[layar] = nilai; else delete per[layar];
+  return { ...k, presentasiPer: per };
+}
+
+/**
+ * Presentasi yang dimaksud untuk satu layar. Tanpa id: satu-satunya yang ada (presentasi tunggal atau satu layar),
+ * atau null bila tidak ada atau ambigu. Dipakai HP untuk menampilkan panel presentasi.
+ * @param {Keadaan} k @param {string | null | undefined} [layar]
+ * @returns {Presentasi | null}
+ */
+export function presentasiUntuk(k, layar) {
+  if (layar) return k.presentasiPer?.[layar] ?? null;
+  const semua = Object.values(k.presentasiPer ?? {});
+  return k.presentasi ?? (semua.length === 1 ? semua[0] ?? null : null);
+}
 
 /**
  * Mengembalikan keadaan baru (tidak mengubah yang lama).
@@ -78,15 +102,21 @@ export function terapkan(keadaan, p) {
       return { ...k, mode: 'galat', izin: [], gagalT: ms(p.t) };
     case 'tugas.dihentikan':
       return { ...k, mode: 'berhenti', izin: [] };
+    // Peristiwa dengan `layar` (id layar laptop) mengubah presentasi layar itu di `presentasiPer`; tanpa `layar` mengubah `presentasi`
+    // tunggal. Server mengirim ke layar laptop tanpa `layar` (hanya presentasinya sendiri), jadi kode layar tidak berubah.
     case 'presentasi.buka':
-      return { ...k, presentasi: bersih({ berkas: d.berkas, halaman: d.halaman, total: d.total, jenis: d.jenis === 'url' ? /** @type {'url'} */ ('url') : /** @type {'pdf'} */ ('pdf'), url: d.jenis === 'url' ? d.url : undefined }) };
-    case 'presentasi.tombol':
+      return simpanPresentasi(k, d.layar, bersih({ berkas: d.berkas, halaman: d.halaman, total: d.total, jenis: d.jenis === 'url' ? /** @type {'url'} */ ('url') : /** @type {'pdf'} */ ('pdf'), url: d.jenis === 'url' ? d.url : undefined }));
+    case 'presentasi.tombol': {
       // Nomor naik tiap tombol; klien menjalankan hanya nomor yang lebih baru dari yang sudah ditangani, dan tidak mengulang saat replay.
-      return k.presentasi ? { ...k, presentasi: { ...k.presentasi, perintah: { n: (k.presentasi.perintah?.n ?? 0) + 1, tombol: d.tombol, t: ms(p.t) } } } : k;
-    case 'presentasi.halaman':
-      return k.presentasi ? { ...k, presentasi: { ...k.presentasi, halaman: Math.min(Math.max(1, d.halaman), k.presentasi.total) } } : k;
+      const a = presentasiDari(k, d.layar);
+      return a ? simpanPresentasi(k, d.layar, { ...a, perintah: { n: (a.perintah?.n ?? 0) + 1, tombol: d.tombol, t: ms(p.t) } }) : k;
+    }
+    case 'presentasi.halaman': {
+      const a = presentasiDari(k, d.layar);
+      return a ? simpanPresentasi(k, d.layar, { ...a, halaman: Math.min(Math.max(1, d.halaman), a.total) }) : k;
+    }
     case 'presentasi.tutup':
-      return { ...k, presentasi: null };
+      return simpanPresentasi(k, d.layar, null);
     default:
       return k;                                                // jenis lain tak mengubah keadaan tugas
   }

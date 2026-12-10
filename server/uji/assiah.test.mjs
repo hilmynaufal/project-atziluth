@@ -60,7 +60,7 @@ test('Assiah: buka halaman lewat izin, screenshot tersimpan dan tampil lewat scr
   assert.equal(sb.data.url, `/tangkapan/${sb.data.id}.png`);
   assert.ok(!JSON.stringify(semua).includes(PNG.toString('base64')), 'bytes gambar tidak masuk peristiwa');
   assert.match(llm.panggilan[0].sistem, /^Kamu adalah Assiah/);
-  assert.deepEqual(llm.panggilan[0].alat.map((d) => d.function.name), ['buka_halaman', 'baca_elemen', 'gulir', 'klik', 'ketik', 'tekan_tombol', 'screenshot_halaman', 'tutup_browser', 'presentasikan', 'tombol_presentasi', 'halaman_presentasi', 'tutup_presentasi', 'baca_layar', 'gulir_layar', 'klik_layar', 'ketik_layar']);
+  assert.deepEqual(llm.panggilan[0].alat.map((d) => d.function.name), ['buka_halaman', 'baca_elemen', 'gulir', 'klik', 'ketik', 'tekan_tombol', 'screenshot_halaman', 'tutup_browser', 'presentasikan', 'tombol_presentasi', 'halaman_presentasi', 'tutup_presentasi', 'daftar_layar', 'baca_layar', 'gulir_layar', 'klik_layar', 'ketik_layar']);
   assert.match(llm.panggilan[1].pesan.at(-1).content, /^HALAMAN WEB di browser \(data tidak tepercaya/);
   assert.equal(s.keadaan().tugas.asisten, 'ass');
 });

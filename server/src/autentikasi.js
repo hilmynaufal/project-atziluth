@@ -54,6 +54,7 @@ export class Autentikasi {
     this.catatPakai = db.prepare('UPDATE perangkat SET terakhir = ? WHERE id = ?');
     this.pilihSemua = db.prepare('SELECT id, nama, lingkup, dibuat, terakhir, dicabut FROM perangkat ORDER BY dibuat');
     this.cabutId = db.prepare('UPDATE perangkat SET dicabut = ? WHERE id = ? AND dicabut IS NULL');
+    this.gantiNamaLihat = db.prepare("UPDATE perangkat SET nama = ? WHERE id = ? AND lingkup = 'lihat' AND dicabut IS NULL");
     this.hitungAktif = db.prepare('SELECT COUNT(*) AS n FROM perangkat WHERE dicabut IS NULL');
     this.hitungKode = db.prepare('SELECT COUNT(*) AS n FROM kode_pairing WHERE terpakai = 0 AND kedaluwarsa > ?');
     this.ambilPengaturan = db.prepare('SELECT nilai FROM pengaturan WHERE kunci = ?');
@@ -110,10 +111,14 @@ export class Autentikasi {
 
   masihAktif(/** @type {string} */ id) { return this.cariId(id) !== null; }
 
-  daftar() { return this.pilihSemua.all(); }
+  /** @returns {{ id: string, nama: string, lingkup: Lingkup, dibuat: string, terakhir: string | null, dicabut: string | null }[]} */
+  daftar() { return /** @type {any} */ (this.pilihSemua.all()); }
 
   /** @returns {boolean} true bila perangkat ada dan baru saja dicabut */
   cabut(/** @type {string} */ id) { return Number(this.cabutId.run(this.jam().toISOString(), id).changes) > 0; }
+
+  /** Mengganti nama layar laptop (perangkat `lihat`). @returns {boolean} true bila ada yang berubah */
+  gantiNama(/** @type {string} */ id, /** @type {string} */ nama) { return Number(this.gantiNamaLihat.run(nama, id).changes) > 0; }
 
   adaPerangkatAktif() { return Number(/** @type {any} */ (this.hitungAktif.get()).n) > 0; }
   adaKodeAktif() { return Number(/** @type {any} */ (this.hitungKode.get(this.jam().toISOString())).n) > 0; }
