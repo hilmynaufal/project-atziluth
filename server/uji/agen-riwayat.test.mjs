@@ -110,6 +110,36 @@ test('tugas berhasil dengan alat: giliran berikutnya melihat hasil alatnya (mis.
   assert.equal(pesan[2].content, 'Dashboard sudah jadi. Mau saya buka di layar?');
 });
 
+test('izin ditolak hanya berlaku untuk tugasnya: permintaan berikutnya tidak dilarang meminta izin lagi', async () => {
+  const { agen, panggilan, penyimpanan } = siapkan((n) => (n === 1 ? minta('simpan', {}) : n === 2 ? jawab('Baik, tidak saya simpan.') : jawab('ok')));
+  const t1 = agen.mulai('simpan ini');
+  await tungguSampai(() => penyimpanan.sejak(0).some((p) => p.jenis === 'izin.minta'), 2000, 'izin tidak diminta');
+  const izinId = penyimpanan.sejak(0).find((p) => p.jenis === 'izin.minta')?.data?.izinId;
+  agen.putuskanIzin(izinId, 'tidak', 'hp');
+  await t1.selesai;
+
+  // Di dalam tugas itu sendiri: model diberi tahu penolakan, dan bahwa itu hanya berlaku untuk tugas ini.
+  const hasilAlat = panggilan[1].pesan.find((/** @type {any} */ m) => m.role === 'tool').content;
+  assert.match(hasilAlat, /menolak izin untuk permintaan ini/);
+  assert.match(hasilAlat, /hanya berlaku untuk tugas ini/);
+  assert.match(hasilAlat, /izin akan ditanyakan lagi di HP/);
+  assert.doesNotMatch(hasilAlat, /^Pengguna menolak izin\. Jangan ulangi permintaan yang sama\.$/);
+
+  // Giliran berikutnya: catatan riwayat menegaskan penolakan lama tidak menghalangi permintaan baru.
+  await agen.mulai('simpan ini lagi').selesai;
+  const catatan = panggilan.at(-1).pesan.find((/** @type {any} */ m) => m.content.startsWith('[Catatan sistem: hasil alat'))?.content;
+  assert.ok(catatan, 'tugas dengan alat yang ditolak tetap dicatat');
+  assert.match(catatan, /simpan \{\} -> gagal: Pengguna menolak izin/);
+  assert.match(catatan, /Permintaan baru dari pengguna tetap dijalankan dengan meminta izin lagi/);
+});
+
+test('catatan tugas tak selesai menegaskan hal yang sama, juga bila dibangun ulang dari ringkasan peristiwa', () => {
+  const c = catatanTugasTakSelesai({ status: 'terputus' }, [{ alat: 'presentasikan', argumen: '', ok: false, hasil: 'Ditolak' }]);
+  assert.match(c, /hanya berlaku untuk tugas itu/);
+  const tanpa = catatanTugasTakSelesai({ status: 'gagal', pesan: 'x' }, [{ alat: 'buat_proyek', argumen: '', ok: true, hasil: 'Proyek dibuat' }]);
+  assert.doesNotMatch(tanpa, /hanya berlaku untuk tugas itu/, 'tanpa penolakan tidak ada penegasan');
+});
+
 test('hanya dua tugas berhasil terakhir yang hasil alatnya dicatat; tugas tanpa alat tidak', async () => {
   const { agen, panggilan } = siapkan((n) => (n % 2 === 1 && n < 7 ? minta('buat_proyek', { n }) : jawab(`balas ${n}`)));
   for (const t of ['a', 'b', 'c']) await agen.mulai(t).selesai; // tiga tugas dengan alat

@@ -57,7 +57,21 @@ const TUGAS_SELESAI_DICATAT = 2;
  */
 export function catatanTugasSelesai(langkah) {
   const daftar = langkah.map((l, i) => `${i + 1}. ${l.alat}${l.argumen ? ` ${l.argumen}` : ''} -> ${l.ok ? 'berhasil' : 'gagal'}: ${l.hasil}`).join('\n');
-  return `[Catatan sistem: hasil alat pada tugas ini, untuk rujukan giliran berikutnya (jangan mengulang langkah yang sudah berhasil):\n${daftar}]`;
+  return `[Catatan sistem: hasil alat pada tugas ini, untuk rujukan giliran berikutnya (jangan mengulang langkah yang sudah berhasil):\n${daftar}${catatanIzinLama(langkah)}]`;
+}
+
+/**
+ * Teks hasil alat saat pengguna menolak izin. Penolakan hanya berlaku untuk tugas itu: bila pengguna meminta lagi di pesan
+ * berikutnya, itu permintaan baru dan izinnya ditanyakan lagi (model tidak boleh menolak sendiri atas nama pengguna).
+ */
+export const TEKS_IZIN_DITOLAK = 'Pengguna menolak izin untuk permintaan ini. Jangan meminta ulang di tugas ini; beri tahu pengguna bahwa langkah itu tidak dijalankan. Penolakan ini hanya berlaku untuk tugas ini: bila pengguna meminta lagi di pesan berikutnya, itu permintaan baru, jadi panggil alatnya lagi dan izin akan ditanyakan lagi di HP.';
+
+/** Penegasan di catatan riwayat bila tugas lama berisi izin yang ditolak atau kedaluwarsa. @param {{ hasil: string }[]} langkah */
+function catatanIzinLama(langkah) {
+  // Teks lengkap (jejak di memori) atau ringkasannya saja (dibangun ulang dari peristiwa tersimpan).
+  return langkah.some((l) => /menolak izin|Izin kedaluwarsa|^Ditolak$|^Kedaluwarsa$/.test(l.hasil))
+    ? '\nIzin yang ditolak atau kedaluwarsa di atas hanya berlaku untuk tugas itu. Permintaan baru dari pengguna tetap dijalankan dengan meminta izin lagi; jangan menolaknya sendiri.'
+    : '';
 }
 
 /**
@@ -75,7 +89,7 @@ export function catatanTugasTakSelesai(akhir, langkah) {
   const saran = akhir.status === 'dihentikan'
     ? 'Jangan melanjutkan tugas itu kecuali pengguna memintanya.'
     : 'Jangan mengulang langkah yang sudah berhasil; bila pengguna meminta melanjutkan, lanjutkan dari langkah berikutnya dan sebutkan apa yang sudah ada.';
-  return `[Catatan sistem, bukan jawaban sebelumnya: tugas untuk pesan di atas tidak selesai (${sebab}). Langkah alat yang sudah dijalankan:\n${daftar}\n${saran}]`;
+  return `[Catatan sistem, bukan jawaban sebelumnya: tugas untuk pesan di atas tidak selesai (${sebab}). Langkah alat yang sudah dijalankan:\n${daftar}\n${saran}${catatanIzinLama(langkah)}]`;
 }
 
 /** Judul langkah yang generik (tidak memuat nama berkas, kueri, atau URL). @param {string[]} nama */
@@ -351,7 +365,7 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
               if (sinyal.aborted || k === 'dibatalkan') return;
               if (k === 'ya') h = await r.terapkan(sinyal, kabar, tanya);
               else h = k === 'tidak'
-                ? { ok: false, teks: 'Pengguna menolak izin. Jangan ulangi permintaan yang sama.', ringkas: 'Ditolak' }
+                ? { ok: false, teks: TEKS_IZIN_DITOLAK, ringkas: 'Ditolak' }
                 : { ok: false, teks: 'Izin kedaluwarsa tanpa jawaban. Jangan ulangi kecuali pengguna meminta lagi.', ringkas: 'Kedaluwarsa' };
             }
           } else h = await perkakas.jalankan(p.nama, argumen, sinyal, kabar);
