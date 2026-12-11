@@ -5,7 +5,7 @@
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import htm from 'htm';
-import { GERAKAN, bobMusik, jedaIdle, layarHpTerang, lirikMata, mengantukKe, pilihGerakan, posisiNota } from './idle-chibi.js';
+import { GERAKAN, bobMusik, jedaIdle, layarHpTerang, lirikMata, mengantukKe, naikMenguap, cangkirNaik, uapTeh, pilihGerakan, posisiNota } from './idle-chibi.js';
 
 const html = htm.bind(h);
 
@@ -24,7 +24,7 @@ export const POSE_ASET = ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu',
 const BISA_KEDIP = new Set(['melambai', 'hp', 'diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'menyusun', 'mendengar']);
 
 /** Pose idle yang bukan pose tugas (tidak diturunkan dari keadaan): hanya dipakai pengatur gerakan idle di MaskotChibi. */
-const POSE_IDLE = ['melambai', 'hp'];
+const POSE_IDLE = ['melambai', 'hp', 'menguap', 'teh'];
 /** Sudut lambaian (kelipatan sudut maksimum), satu siklus 8 ketukan; tiga siklus per sapaan. */
 const LAMBAI = [0, -0.6, -1, -0.6, 0, 0.35, 0.6, 0.35];
 const SUDUT_LAMBAI = 14;
@@ -89,6 +89,8 @@ export const geseranMata = (t) => LANGKAH_BACA[Math.floor(t * 2) % LANGKAH_BACA.
 const KOTAK_MATA = [[72, 65, 14, 16], [105, 65, 15, 16]];
 /** Jari yang menggulir layar HP (pose hp): turun 1 piksel pada ketukan ganjil. */
 const KOTAK_JARI = { x: 95, y: 124, w: 15, h: 12 };
+/** Cangkir teh (pose teh): bagian yang terangkat 1 piksel saat menyesap; lepek dan tangan tetap. */
+const KOTAK_CANGKIR = { x: 85, y: 110, w: 21, h: 18 };
 /** Layar HP yang menyala: kotak tempat piksel gelap (badan HP) diwarnai biru. */
 const KOTAK_LAYAR = { x: 92, y: 117, w: 12, h: 9 };
 /** Tangan kanan di papan ketik (pose mengetik): turun 1 piksel pada ketukan ganjil. */
@@ -185,6 +187,10 @@ function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar, id
       if (i % 2) { const { x, y, w, h: tinggi } = KOTAK_JARI; buf.drawImage(plate, x, y, w, tinggi - 1, x, y + 1, w, tinggi - 1); }
       buf.drawImage(layarHp(plate)[layarHpTerang(i) ? 0 : 1], 0, 0);
     }
+    if (pose === 'teh' && cangkirNaik(i)) {
+      const { x, y, w, h: tinggi } = KOTAK_CANGKIR;
+      buf.drawImage(plate, x, y, w, tinggi, x, y - 1, w, tinggi);
+    }
     if (pose === 'mengetik' && langkah % 2) {
       const { x, y, w, h: tinggi } = KOTAK_KETIK;
       buf.drawImage(plate, x, y, w, tinggi - 1, x, y + 1, w, tinggi - 1);
@@ -202,7 +208,7 @@ function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar, id
   const s = gerak ? napasNaik(t) : 0;
   const badan = gerak ? gerakBadan(pose, langkah) : { dx: 0, dy: 0 };
   const dx = badan.dx;
-  const dy = badan.dy + (gerak && idle?.nama === 'musik' ? bobMusik(i) : 0) + (gerak && idle?.nama === 'mengantuk' ? mengantukKe(i).turun : 0);
+  const dy = badan.dy + (gerak && idle?.nama === 'musik' ? bobMusik(i) : 0) + (gerak && idle?.nama === 'mengantuk' ? mengantukKe(i).turun : 0) - (gerak && idle?.nama === 'menguap' ? naikMenguap(i) : 0);
   hasil.clearRect(0, 0, LEBAR, TINGGI);
   hasil.save(); hasil.translate(dx, dy);
   hasil.drawImage(buf.canvas, 0, s, LEBAR, POTONG_NAPAS, 0, 0, LEBAR, POTONG_NAPAS);
@@ -213,6 +219,10 @@ function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar, id
   if (gerak && idle?.nama === 'musik') for (const urut of /** @type {const} */ ([0, 1])) {
     const n = posisiNota(i, urut);
     if (n) lukisSimbol(hasil, NOTA, n.x, n.y, '#f4f8ff', '#5b7db5');
+  }
+  if (gerak && idle?.nama === 'teh') {
+    hasil.fillStyle = '#f4f8ff';
+    for (const u of uapTeh(i)) hasil.fillRect(u.x, u.y, 1, 2);
   }
   if (pose === 'galat') lukisSimbol(hasil, TETES, 112, 83 + (gerak && langkah % 4 < 2 ? 1 : 0), '#d8ecff', '#5b7db5');
 

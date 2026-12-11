@@ -3,7 +3,7 @@
 // Sengaja TIDAK memakai pose yang bermakna status kerja (mengetik, membaca, menyusun, berpikir, menunggu), supaya overlay
 // tidak disangka sedang mengerjakan tugas.
 
-/** @typedef {'melambai' | 'hp' | 'musik' | 'melamun' | 'mengantuk'} Gerakan */
+/** @typedef {'melambai' | 'hp' | 'musik' | 'melamun' | 'mengantuk' | 'menguap' | 'teh'} Gerakan */
 
 /**
  * pose: pose aset yang dipakai; lama: detik gerakan berlangsung (di luar pergantian pose); bobot: peluang relatif.
@@ -15,6 +15,8 @@ export const GERAKAN = {
   musik: { pose: 'mendengar', lama: 6, bobot: 3 },
   melamun: { pose: 'diam', lama: 5, bobot: 4 },
   mengantuk: { pose: 'diam', lama: 4.5, bobot: 3 },
+  menguap: { pose: 'menguap', lama: 5, bobot: 2 },
+  teh: { pose: 'teh', lama: 8, bobot: 2 },
 };
 
 /** Jeda antar-gerakan idle: 45 sampai 120 detik. @param {number} acak 0..1 */
@@ -65,3 +67,20 @@ export function posisiNota(i, urut) {
 
 /** Pola kedip layar HP: terang atau redup tiap ketukan. @param {number} i */
 export const layarHpTerang = (i) => [1, 1, 0, 1, 0, 0][((i % 6) + 6) % 6] === 1;
+
+/** Menguap: badan naik 1 piksel selagi mulut terbuka (menarik napas panjang), lalu turun. @param {number} i */
+export const naikMenguap = (i) => (i >= 6 && i < 22 ? 1 : 0);
+
+/** Minum teh: cangkir terangkat 1 piksel pada separuh tengah tiap siklus 24 ketukan (menyesap). @param {number} i */
+export const cangkirNaik = (i) => (i % 24 >= 8 && i % 24 < 16);
+
+/**
+ * Uap teh: tiga titik naik dari cangkir, berselang fase, sedikit goyang kiri-kanan.
+ * @param {number} i @returns {{ x: number, y: number }[]}
+ */
+export function uapTeh(i) {
+  return [0, 1, 2].map((k) => {
+    const n = i + k * 3;
+    return { x: 94 + (k === 1 ? 2 : k === 2 ? -2 : 0) + (Math.floor(n / 3) % 2), y: 110 - (n % 9) };
+  });
+}

@@ -43,7 +43,7 @@
     <div>
       <div class="kartu">
         <h2 style="margin-top:0">Pose</h2>
-        <div class="baris"><button class="utama" id="pDiam" data-pose="diam">Diam</button><button id="pMelambai" data-pose="melambai">Melambai</button><button id="pMembaca" data-pose="membaca">Membaca</button><button id="pBerpikir" data-pose="berpikir">Berpikir</button><button id="pMenunggu" data-pose="menunggu">Menunggu</button><button id="pMenyusun" data-pose="menyusun">Menyusun</button><button id="pMengetik" data-pose="mengetik">Mengetik</button><button id="pMendengar" data-pose="mendengar">Mendengar</button><button id="pGalat" data-pose="galat">Galat</button><button id="pSelesai" data-pose="selesai">Selesai</button></div>
+        <div class="baris"><button class="utama" id="pDiam" data-pose="diam">Diam</button><button id="pMelambai" data-pose="melambai">Melambai</button><button id="pMembaca" data-pose="membaca">Membaca</button><button id="pBerpikir" data-pose="berpikir">Berpikir</button><button id="pMenunggu" data-pose="menunggu">Menunggu</button><button id="pMenyusun" data-pose="menyusun">Menyusun</button><button id="pMengetik" data-pose="mengetik">Mengetik</button><button id="pMendengar" data-pose="mendengar">Mendengar</button><button id="pHp" data-pose="hp">Cek HP</button><button id="pMenguap" data-pose="menguap">Menguap</button><button id="pTeh" data-pose="teh">Minum teh</button><button id="pGalat" data-pose="galat">Galat</button><button id="pSelesai" data-pose="selesai">Selesai</button></div>
         <h2>Gerak</h2>
         <label><input type="checkbox" id="napas" checked> Napas (badan atas naik-turun 1 piksel)</label>
         <label><input type="checkbox" id="kedip" checked> Kedip (acak tiap 2–5 detik)</label>
@@ -168,6 +168,15 @@ function bingkai(ms) {
   // mengetik: tangan kanan di papan ketik turun 1 piksel pada ketukan ganjil
   if (pose === 'mengetik' && !ganti && Math.floor(t * fps) % 2) cb.drawImage(P.plate, 86, 128, 22, 12, 86, 129, 22, 12);
 
+  // idle cek HP: mata menatap layar (turun 1 piksel), jari menggulir (turun 1 piksel pada ketukan ganjil)
+  if (pose === 'hp') {
+    for (const [x, y, w, h] of MATA) cb.drawImage(P.plate, x, y - 1, w, h, x, y, w, h);
+    if (!ganti && Math.floor(t * fps) % 2) cb.drawImage(P.plate, 95, 124, 15, 11, 95, 125, 15, 11);
+  }
+  // idle minum teh: cangkir terangkat 1 piksel pada separuh tengah siklus 24 ketukan
+  const lt = Math.floor(t * fps);
+  if (pose === 'teh' && !ganti && lt % 24 >= 8 && lt % 24 < 16) cb.drawImage(P.plate, 85, 110, 21, 18, 85, 109, 21, 18);
+
   // kedip
   let tutup = tutupPaksa;
   if (opsi.kedip && !ganti && P.kedip) {
@@ -196,7 +205,8 @@ function bingkai(ms) {
   const gx = P.gerak === 'getar' ? (langkah % 2 ? 1 : -1) : 0;               // galat: bergetar kiri-kanan 1 piksel
   const gy = P.gerak === 'lompat' && opsi.napas ? (langkah % 4 < 2 ? -1 : 0) : 0;  // selesai: jingkat 1 piksel
   ch.clearRect(0, 0, W, H);
-  ch.save(); ch.translate(gx, gy);
+  const gyMenguap = pose === 'menguap' && !ganti && opsi.napas && lt % 40 >= 6 && lt % 40 < 22 ? -1 : 0;   // menguap: badan naik 1 piksel selagi napas panjang
+  ch.save(); ch.translate(gx, gy + gyMenguap);
   ch.drawImage(buf, 0, s, W, POTONG_NAPAS, 0, 0, W, POTONG_NAPAS);
   ch.drawImage(buf, 0, POTONG_NAPAS, W, H - POTONG_NAPAS, 0, POTONG_NAPAS, W, H - POTONG_NAPAS);
   ch.restore();
@@ -211,6 +221,12 @@ function bingkai(ms) {
     sel((x, y) => { ch.fillRect(x, y, 2, 2); });
   }
 
+  // simbol idle digambar kode: uap teh (tiga titik naik di atas cangkir)
+  if (pose === 'teh' && !ganti) {
+    ch.fillStyle = '#f4f8ff';
+    for (let k = 0; k < 3; k++) { const n = lt + k * 3; ch.fillRect(94 + (k === 1 ? 2 : k === 2 ? -2 : 0) + (Math.floor(n / 3) % 2), 110 - (n % 9), 1, 2); }
+  }
+
   cu.clearRect(0, 0, utama.width, utama.height);
   cu.drawImage(hasil, 0, 0, W * skala, H * skala);
   for (const { x, w, h, jenis } of kecil) {
@@ -221,7 +237,7 @@ function bingkai(ms) {
   requestAnimationFrame(bingkai);
 }
 
-Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip-membaca.png', 'plate-diam.png', 'kedip-diam.png', 'plate-berpikir.png', 'kedip-berpikir.png', 'plate-menunggu.png', 'kedip-menunggu.png', 'plate-selesai.png', 'plate-galat.png', 'plate-menyusun.png', 'plate-mengetik.png', 'kedip-mengetik.png', 'plate-mendengar.png'].map(muat)).then(([plate, tangan, kedip, plateM, kedipM, plateD, kedipD, plateB, kedipB, plateU, kedipU, plateS, plateG, plateY, plateT, kedipT, plateH]) => {
+Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip-membaca.png', 'plate-diam.png', 'kedip-diam.png', 'plate-berpikir.png', 'kedip-berpikir.png', 'plate-menunggu.png', 'kedip-menunggu.png', 'plate-selesai.png', 'plate-galat.png', 'plate-menyusun.png', 'plate-mengetik.png', 'kedip-mengetik.png', 'plate-mendengar.png', 'plate-hp.png', 'plate-menguap.png', 'plate-teh.png'].map(muat)).then(([plate, tangan, kedip, plateM, kedipM, plateD, kedipD, plateB, kedipB, plateU, kedipU, plateS, plateG, plateY, plateT, kedipT, plateH, plateHp, plateMg, plateTh]) => {
   // 'rambut' menggeser wilayah rambut kiri-kanan bila lengan menutupi sebagian wilayah standar; 'gerak' = getar atau lompat
   POSE.menunggu = { plate: plateU, kedip: kedipU };
   POSE.selesai = { plate: plateS, rambutKiri: 49, gerak: 'lompat' };
@@ -233,6 +249,9 @@ Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip
   POSE.mengetik = { plate: plateT, kedip: kedipT, kiriBawah: [108, 36] };
   POSE.mendengar = { plate: plateH, kedip: kedipM };
   POSE.menyusun = { plate: plateY, kedip: kedipM };
+  POSE.hp = { plate: plateHp, kedip: kedipM };        // pose idle (overlay laptop); mata sejajar pose membaca
+  POSE.menguap = { plate: plateMg };                  // mata sudah tertutup di gambar
+  POSE.teh = { plate: plateTh };
   tandai(); requestAnimationFrame(bingkai);
 });
 </script>

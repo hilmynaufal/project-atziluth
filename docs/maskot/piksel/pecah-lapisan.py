@@ -142,7 +142,9 @@ def bersihkan_rambut(arr, nama):
 my = np.asarray(Image.open(D / 'sprite-menyusun.png').convert('RGBA')).copy()   # mata sejajar pose membaca: kedip-membaca dipakai bersama
 md = np.asarray(Image.open(D / 'sprite-mendengar.png').convert('RGBA')).copy()   # mata sejajar pose membaca
 hp = np.asarray(Image.open(D / 'sprite-hp.png').convert('RGBA')).copy()   # pose idle cek HP; mata sejajar pose membaca
-for nama, arr in (('plate-hp', hp), ('plate-mendengar', md), ('plate-menyusun', my), ('plate-mengetik', mt), ('kedip-mengetik', kedip_mt), ('plate-menunggu', mn), ('kedip-menunggu', kedip_mb), ('plate-selesai', sl), ('plate-galat', gl), ('plate-berpikir', bp), ('kedip-berpikir', kedip_mb), ('plate', plate), ('tangan', tangan), ('kedip', kedip), ('plate-membaca', mb), ('kedip-membaca', kedip_mb), ('plate-diam', dm), ('kedip-diam', kedip_mb)):
+mg = np.asarray(Image.open(D / 'sprite-menguap.png').convert('RGBA')).copy()   # pose idle menguap; mata sudah tertutup, tanpa lapisan kedip
+th = np.asarray(Image.open(D / 'sprite-teh.png').convert('RGBA')).copy()   # pose idle minum teh; mata sudah tertutup
+for nama, arr in (('plate-menguap', mg), ('plate-teh', th), ('plate-hp', hp), ('plate-mendengar', md), ('plate-menyusun', my), ('plate-mengetik', mt), ('kedip-mengetik', kedip_mt), ('plate-menunggu', mn), ('kedip-menunggu', kedip_mb), ('plate-selesai', sl), ('plate-galat', gl), ('plate-berpikir', bp), ('kedip-berpikir', kedip_mb), ('plate', plate), ('tangan', tangan), ('kedip', kedip), ('plate-membaca', mb), ('kedip-membaca', kedip_mb), ('plate-diam', dm), ('kedip-diam', kedip_mb)):
     if nama.startswith('plate'):
         arr = bersihkan_rambut(arr, nama)
     Image.fromarray(arr, 'RGBA').save(D / f'{nama}.png')

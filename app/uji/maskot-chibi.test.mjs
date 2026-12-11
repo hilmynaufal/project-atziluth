@@ -77,5 +77,6 @@ test('lambaian: tiga siklus, sudut berulang, dan bisa berkedip', async () => {
   assert.equal(lambaiKe(-1).derajat, lambaiKe(7).derajat);
   assert.equal(poseChibi('melambai'), 'diam', 'melambai bukan pose tugas');
   assert.equal(poseChibi('hp'), 'diam', 'hp bukan pose tugas');
+  assert.equal(poseChibi('menguap'), 'diam'); assert.equal(poseChibi('teh'), 'diam');
   for (const p of ['melambai', 'hp']) assert.equal(bisaKedip(p), true, p);
 });

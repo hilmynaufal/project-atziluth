@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GERAKAN, jedaIdle, pilihGerakan, lirikMata, mengantukKe, bobMusik, posisiNota, layarHpTerang } from '../src/idle-chibi.js';
+import { GERAKAN, jedaIdle, pilihGerakan, lirikMata, mengantukKe, bobMusik, posisiNota, layarHpTerang, naikMenguap, cangkirNaik, uapTeh } from '../src/idle-chibi.js';
 import { LAMA_SAPA } from '../src/maskot-chibi.js';
 
-test('GERAKAN: lima gerakan, tak satu pun memakai pose yang berarti status kerja', () => {
-  assert.deepEqual(Object.keys(GERAKAN).sort(), ['hp', 'melamun', 'melambai', 'mengantuk', 'musik'].sort());
+test('GERAKAN: tujuh gerakan, tak satu pun memakai pose yang berarti status kerja', () => {
+  assert.deepEqual(Object.keys(GERAKAN).sort(), ['hp', 'melamun', 'melambai', 'mengantuk', 'musik', 'menguap', 'teh'].sort());
   for (const g of Object.values(GERAKAN)) {
     assert.ok(!['mengetik', 'membaca', 'menyusun', 'berpikir', 'menunggu', 'galat', 'selesai'].includes(g.pose), g.pose);
     assert.ok(g.lama > 0 && g.bobot > 0);
@@ -23,8 +23,8 @@ test('pilihGerakan: menurut bobot, tidak pernah sama dengan yang terakhir, dan s
     const n = pilihGerakan(acak, null); dilihat.add(n);
     for (const t of Object.keys(GERAKAN)) assert.notEqual(pilihGerakan(acak, /** @type {any} */ (t)), t);
   }
-  assert.equal(dilihat.size, 5);
-  assert.equal(pilihGerakan(0.9999999, null), 'mengantuk', 'ujung atas jatuh ke gerakan terakhir daftar');
+  assert.equal(dilihat.size, 7);
+  assert.equal(pilihGerakan(0.9999999, null), 'teh', 'ujung atas jatuh ke gerakan terakhir daftar');
   // bobot: melamun (4) lebih sering daripada melambai (2)
   const hitung = Object.fromEntries(Object.keys(GERAKAN).map((n) => [n, 0]));
   for (let k = 0; k < 14000; k++) hitung[pilihGerakan(k / 14000, null)]++;
@@ -53,4 +53,14 @@ test('musik: badan naik-turun tiap dua ketukan; dua not naik dan hilang di ujung
 
 test('layar HP: pola terang-redup berulang tiap enam ketukan', () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(layarHpTerang), [true, true, false, true, false, false, true]);
+});
+
+test('menguap: badan naik hanya saat napas panjang', () => {
+  assert.deepEqual([0, 5, 6, 21, 22, 30].map(naikMenguap), [0, 0, 1, 1, 0, 0]);
+});
+
+test('teh: cangkir terangkat pada separuh tengah tiap 24 ketukan; uap tiga titik naik di atas cangkir', () => {
+  assert.deepEqual([0, 7, 8, 15, 16, 31, 32].map(cangkirNaik), [false, false, true, true, false, false, true]);
+  for (let i = 0; i < 60; i++) { const u = uapTeh(i); assert.equal(u.length, 3); for (const p of u) assert.ok(p.y >= 102 && p.y <= 110 && p.x >= 91 && p.x <= 98, `${i}`); }
+  assert.notEqual(uapTeh(0)[0].y, uapTeh(3)[0].y, 'titik bergerak');
 });
