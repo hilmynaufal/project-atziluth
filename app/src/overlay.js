@@ -18,8 +18,8 @@ klien.mulai();
 // Selain mode "maskot saja", pil status di tepi atas sudah menampilkan nama dan langkah, jadi gelembung teks di maskot disembunyikan.
 /** @type {boolean} */ let tanpaGelembung = false;
 // Gaya maskot di laptop dipilih di menu baki (bukan di HP); di peramban biasa memakai pilihan localStorage halaman ini.
-/** @type {'piksel' | 'gambar' | undefined} */ let gayaLaptop;
-const pendengarGaya = /** @type {Set<(g: 'piksel' | 'gambar') => void>} */ (new Set());
+/** @type {'piksel' | 'gambar' | 'chibi' | undefined} */ let gayaLaptop;
+const pendengarGaya = /** @type {Set<(g: 'piksel' | 'gambar' | 'chibi') => void>} */ (new Set());
 (/** @type {any} */ (globalThis).atzOverlay)?.onOpsi?.((/** @type {{ tampilan?: string, gayaMaskot?: string, tinggiMaskot?: number }} */ o) => {
   tanpaGelembung = o.tampilan === 'efek' || o.tampilan === 'takeover';
   const akar = document.getElementById('akar');
@@ -27,7 +27,7 @@ const pendengarGaya = /** @type {Set<(g: 'piksel' | 'gambar') => void>} */ (new 
   // Tinggi maskot gambar mengikuti pilihan ukuran di menu baki (jendela overlay ikut diperbesar oleh cangkang).
   const t = Number(o.tinggiMaskot);
   if (t >= 120 && t <= 800) akar?.style.setProperty('--tinggi-maskot', `${t}px`); else akar?.style.removeProperty('--tinggi-maskot');
-  const g = o.gayaMaskot === 'gambar' ? 'gambar' : 'piksel';
+  const g = o.gayaMaskot === 'gambar' || o.gayaMaskot === 'chibi' ? o.gayaMaskot : 'piksel';
   gayaLaptop = g; pendengarGaya.forEach((f) => f(g));
 });
 

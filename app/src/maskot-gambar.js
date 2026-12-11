@@ -1,4 +1,4 @@
-// Maskot gambar beranimasi (PERCOBAAN; keempat asisten memakai karakter yang sama). Aset dari docs/maskot (olah-klip.py lalu ekspor-app.py) ada di
+// Maskot gambar beranimasi (PERCOBAAN; keempat asisten memakai karakter yang sama). Gaya ketiga, chibi piksel, ada di maskot-chibi.js. Aset dari docs/maskot (olah-klip.py lalu ekspor-app.py) ada di
 // /maskot/<tokoh>/: tiap pose punya potongan masuk (diam -> pose), ulang (bertahan, diputar terus), dan keluar (pose -> diam);
 // idle hanya punya ulang. Gaya maskot (piksel atau gambar) dipilih per perangkat dan tersimpan di localStorage.
 import { h } from 'preact';
@@ -10,12 +10,17 @@ const html = htm.bind(h);
 export const KUNCI_GAYA = 'atz.gayaMaskot';
 const PERISTIWA_GAYA = 'atz:gaya-maskot';
 
-/** @returns {'piksel' | 'gambar'} */
+/** @typedef {'piksel' | 'gambar' | 'chibi'} Gaya */
+
+/** Nilai tak dikenal jatuh ke 'piksel' (bawaan). @param {unknown} v @returns {Gaya} */
+export const gayaDari = (v) => (v === 'gambar' || v === 'chibi' ? v : 'piksel');
+
+/** @returns {Gaya} */
 export function ambilGaya() {
-  try { return globalThis.localStorage?.getItem(KUNCI_GAYA) === 'gambar' ? 'gambar' : 'piksel'; } catch { return 'piksel'; }
+  try { return gayaDari(globalThis.localStorage?.getItem(KUNCI_GAYA)); } catch { return 'piksel'; }
 }
 
-/** @param {'piksel' | 'gambar'} g */
+/** @param {Gaya} g */
 export function aturGaya(g) {
   try { globalThis.localStorage?.setItem(KUNCI_GAYA, g); } catch { /* diabaikan */ }
   globalThis.dispatchEvent?.(new CustomEvent(PERISTIWA_GAYA));
