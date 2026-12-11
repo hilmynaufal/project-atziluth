@@ -1,0 +1,77 @@
+/* Tema "chibi": krem, biru, dan emas seperti karakter maskot. Hanya menimpa variabel dan font; bentuk komponen menyusul di langkah berikutnya.
+   Dipasang lewat <html data-tema="chibi"> (lihat tema.js). Spesifisitas :root[data-tema] mengalahkan :root biasa dan aturan mode gelapnya. */
+
+/* Font judul bergaya piksel: Pixelify Sans (SIL OFL 1.1, lisensi di public/fonts/OFL-PixelifySans.txt), dibundel supaya sama di semua HP. */
+@font-face {
+  font-family: "Piksel Atz";
+  src: url("/fonts/PixelifySans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root[data-tema="chibi"] {
+  --font-judul: "Piksel Atz", var(--mono);
+  --bg: #f1e9d6; --kartu: #fbf5e6; --tx: #2a3350; --mut: #5f6985; --gar: #c5d3e6; --lembut: #e7edf6;
+  --aksen: #3f64a0; --aksen-tx: #fff; --ok: #3a9468; --tunggu: #c08a28; --gagal: #c0434f;
+  --emas: #c9a24b; --biru-muda: #a9c4e4; --biru-tua: #3a4a6b;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema="chibi"] {
+    --bg: #12151c; --kartu: #1b2030; --tx: #f1e9d6; --mut: #a3adc6; --gar: #36425f; --lembut: #232a3f;
+    --aksen: #a9c4e4; --aksen-tx: #12151c; --ok: #6bcf9a; --tunggu: #e3b95a; --gagal: #ff8f98;
+    --emas: #d8b45c; --biru-muda: #a9c4e4; --biru-tua: #3a4a6b;
+  }
+}
+
+/* judul dan label pendek berhuruf piksel; isi pesan tetap huruf biasa supaya mudah dibaca */
+:root[data-tema="chibi"] h1,
+:root[data-tema="chibi"] h2,
+:root[data-tema="chibi"] .chip,
+:root[data-tema="chibi"] .pil,
+:root[data-tema="chibi"] .nav button { font-family: var(--font-judul); letter-spacing: .02em; }
+:root[data-tema="chibi"] h1 { font-size: 22px; }
+:root[data-tema="chibi"] .nav button { font-size: 10.5px; }
+
+/* aksen emas tipis: garis penanda tab aktif dan fokus */
+:root[data-tema="chibi"] .nav button[aria-current="page"]::before { background: var(--emas); border-radius: 0; height: 4px; }
+:root[data-tema="chibi"] :focus-visible { outline-color: var(--emas); }
+:root[data-tema="chibi"] .chip { border-color: var(--biru-muda); }
+:root[data-tema="chibi"] .nav { border-top: 2px solid var(--biru-muda); }
+
+/* ---- balon obrolan (tab Perintah): bingkai dari docs/tema-chibi (9-slice dengan border-image) ----
+   Bingkai bot krem selalu terang dan balon pengguna selalu gelap, jadi warna di dalamnya dikunci (bukan mengikuti mode gelap). */
+:root[data-tema="chibi"] .gl {
+  border-style: solid; border-radius: 0; background: none; image-rendering: pixelated;
+  border-image-repeat: stretch;
+  /* Sambungan antar-potongan 9-slice bisa menyisakan garis tipis (skala pecahan): alas sewarna isi balon, menjorok ke dalam
+     (di atas tepi luar, di bawah ekor), menutupi sambungan itu. */
+  background-repeat: no-repeat; background-origin: border-box;
+}
+:root[data-tema="chibi"] .gl.as {
+  --tx: #2a3350; --mut: #5f6985; --aksen: #3f64a0; --lembut: #e7edf6; --gar: #c5d3e6; --kartu: #fbf5e6;
+  color: #2a3350;
+  border-image-source: url("/tema/chibi/bot-polos-lebar.png");
+  border-image-slice: 36 30 50 80 fill; border-width: 13px 11px 18px 28px;
+  padding: 2px 6px 8px 4px;
+  background-image: linear-gradient(#f9f2e0, #f9f2e0); background-size: calc(100% - 20px) calc(100% - 18px); background-position: 14px 6px;
+}
+:root[data-tema="chibi"] .gl.saya {
+  color: #f1e9d6;
+  border-image-source: url("/tema/chibi/pengguna.png");
+  border-image-slice: 50 110 55 50 fill; border-width: 18px 40px 20px 18px;   /* sisi kanan lebar: ekor balon ikut di potongan sudut */
+  padding: 4px 2px 14px 18px; min-width: 120px;
+  background-image: linear-gradient(#3b3d50, #3b3d50); background-size: calc(100% - 16px) calc(100% - 22px); background-position: 8px 8px;
+}
+:root[data-tema="chibi"] .gl.mengetik {
+  border-image-source: url("/tema/chibi/mengetik.png");
+  border-image-slice: 36 36 56 80 fill; border-width: 13px 13px 20px 28px;
+  padding: 4px 6px; gap: 5px; min-width: 64px; justify-content: center;
+  background-image: linear-gradient(#d3e4ee, #d3e4ee); background-size: calc(100% - 20px) calc(100% - 18px); background-position: 14px 6px;
+}
+:root[data-tema="chibi"] .gl.mengetik i { background: #4a6fa5; border-radius: 0; width: 6px; height: 6px; }
+
+/* teks obrolan juga berhuruf piksel (balon dan kolom ketik); kode tetap monospace supaya jelas */
+:root[data-tema="chibi"] .gl,
+:root[data-tema="chibi"] .ketik textarea { font-family: var(--font-judul); font-size: 15px; line-height: 1.4; letter-spacing: .01em; }
+:root[data-tema="chibi"] .gl time { font-size: 11px; }
+:root[data-tema="chibi"] .gl code, :root[data-tema="chibi"] .gl pre { font-family: var(--mono); }

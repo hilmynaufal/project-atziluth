@@ -9,6 +9,7 @@ import htm from 'htm';
 import { fasePakaiAlat, modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { MaskotGambar, aturGaya, useGayaMaskot } from './maskot-gambar.js';
+import { aturTema, useTema } from './tema.js';
 import { MaskotChibi } from './maskot-chibi.js';
 import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
@@ -147,6 +148,17 @@ function Notifikasi({ klien }) {
 }
 
 const GAYA_MASKOT = /** @type {['piksel' | 'gambar' | 'chibi', string][]} */ ([['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan)'], ['chibi', 'Chibi piksel (percobaan)']]);
+
+const TEMA = /** @type {['standar' | 'chibi', string][]} */ ([['standar', 'Standar'], ['chibi', 'Chibi']]);
+
+/** Pilihan tema tampilan di perangkat ini (warna dan huruf judul). */
+function PilihTema() {
+  const t = useTema();
+  return html`<div class="gaya-maskot">
+    <p><b>Tema</b><small>${t === 'chibi' ? 'Krem, biru, dan emas seperti karakter chibi; mengikuti mode terang atau gelap perangkat.' : 'Hijau dan oranye bawaan.'}</small></p>
+    <div class="segmen kecil" role="radiogroup" aria-label="Tema">${TEMA.map(([id, nama]) => html`<button key=${id} role="radio" aria-checked=${t === id} onClick=${() => aturTema(id)}>${nama}</button>`)}</div>
+  </div>`;
+}
 
 /** Pilihan gaya maskot di perangkat ini. Laptop punya pilihannya sendiri di menu baki. */
 function PilihGayaMaskot() {
@@ -322,6 +334,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
     <section class="kartu perangkat">
       <p><b>${status.perangkat?.nama ?? 'Perangkat ini'}</b><small>${status.perangkat?.lingkup === 'lihat' ? 'hanya melihat' : 'kendali penuh'}</small></p>
       ${status.perangkat?.lingkup === 'lihat' ? null : html`<${Notifikasi} klien=${klien} />`}
+      <${PilihTema} />
       <${PilihGayaMaskot} />
       <div class="baris-tombol">
         <button class="bahaya" onClick=${() => { if (confirm('Hentikan semua tugas sekarang?')) klien.berhentiDarurat(); }}>Berhenti darurat</button>

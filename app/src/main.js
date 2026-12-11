@@ -2,6 +2,10 @@ import { h, render } from 'preact';
 import { buatKlien } from './klien.js';
 import { App } from './ui.js';
 import './gaya.css';
+import './tema-chibi.css';
+import { ambilTema, terapkanTema } from './tema.js';
+
+terapkanTema(ambilTema());
 
 const simpan = {
   get: (/** @type {string} */ k) => { try { return localStorage.getItem(k); } catch { return null; } },

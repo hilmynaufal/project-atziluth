@@ -3,7 +3,7 @@
 // untuk aset statis yang ditangani. Obrolan, token, dan peristiwa tidak lewat cache.
 const VERSI = 'atz-cangkang-v1';
 const CANGKANG = ['/', '/manifest.webmanifest', '/ikon-192.png'];
-const ASET_STATIS = /^\/(assets\/|ikon-|manifest\.webmanifest$)/;
+const ASET_STATIS = /^\/(assets\/|fonts\/|ikon-|manifest\.webmanifest$)/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSI).then((c) => c.addAll(CANGKANG)).then(() => self.skipWaiting()));
