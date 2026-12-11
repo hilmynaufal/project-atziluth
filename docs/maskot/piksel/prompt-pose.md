@@ -39,6 +39,17 @@ Using the attached image as the exact reference (same character, same pixel art 
 Pose: happy, task done. One hand raised next to her face making a V sign, the other hand relaxed at her side. Eyes closed in happy "^ ^" arcs, open smiling mouth, cheeks slightly blushed as in the reference.
 ```
 
+## Menyusun jawaban (pose baru: `menyusun`)
+
+Dipakai saat asisten menyusun jawaban, keadaan yang paling sering. Dibuat berbeda dari membaca (buku terbuka dengan dua tangan) dan mengetik (laptop): di sini dia menulis di buku catatan kecil.
+
+```
+Using the attached image as the exact reference (same character, same pixel art style, same pixel grid size, same colors, same outfit, same hair), redraw her in a new pose. Keep the framing identical: full-body chibi, centered, same scale, head top and feet at exactly the same height as the reference, same portrait canvas, plain pure black background, no floor shadow. Keep her face, head size and eye position exactly as in the reference. Crisp pixel edges, no blur, no anti-aliasing, same limited palette. Absolutely no symbols, no text, no speech bubbles, no question marks, no exclamation marks, no ellipsis dots, no sweat drops, no sparkles.
+Pose: composing a reply. She holds a small closed-spine notepad (plain cream pages, no writing visible, no cover art) against her left forearm in front of her chest, and writes on it with a pen held in her right hand, the pen tip touching the page. Head tilted very slightly down toward the notepad, eyes open and looking down at the page, calm focused expression with a very small closed smile.
+```
+
+Kalau hasilnya mirip pose membaca, tambahkan: "The notepad is small and held with one hand, not an open book held with two hands."
+
 ## Opsional
 
 Mendengar (mikrofon aktif):
@@ -56,5 +67,6 @@ Edit the attached image. Change ONLY her mouth: [pilih satu: slightly open small
 
 ## Catatan untuk kode
 
+- Peta pose ke keadaan: berpikir = meminta izin atau bertanya ke pengguna (tanda tanya digambar kode), menyusun = menyusun jawaban (sementara memakai `menunggu` sampai gambarnya ada), membaca = alat yang hanya melihat, mengetik = alat yang bertindak.
 - `galat` dan `selesai` memakai mata berbentuk simbol, jadi tidak ada kedip untuk dua pose itu (kode yang menonaktifkannya).
 - Tanda tanya, tanda seru, centang, keringat, dan kilau digambar oleh kode, bukan oleh gambar.

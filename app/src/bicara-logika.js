@@ -1,6 +1,6 @@
 // Logika Mode Bicara (tanpa tampilan, jadi bisa diuji di Node): tahap dan teks status di bawah maskot, serta
 // teks balasan yang layak diucapkan (Markdown dibersihkan).
-import { modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
+import { fasePakaiAlat, modeTampil, turunkanPose } from '@atziluth/bersama/reducer';
 import { urai } from './markdown.js';
 
 /** @typedef {'putus' | 'siap' | 'mendengar' | 'mengirim' | 'bekerja' | 'izin' | 'selesai' | 'galat'} Tahap */
@@ -19,15 +19,15 @@ import { urai } from './markdown.js';
 export function tahapBicara({ keadaan, fase, mendengar, mengirim, galat, sekarang }) {
   if (fase !== 'terhubung') return { tahap: 'putus', teks: fase === 'terputus' ? 'Laptop tidak terjangkau…' : 'Menyambung ke laptop…', pose: 'diam' };
   const mode = modeTampil(keadaan, sekarang);
-  if (mode === 'izin') return { tahap: 'izin', teks: 'Menunggu persetujuanmu', pose: 'menunggu' };
+  if (mode === 'izin') return { tahap: 'izin', teks: 'Menunggu persetujuanmu', pose: 'berpikir' };
   if (mode === 'jalan') {
     const langkah = keadaan.tugas?.langkah?.[keadaan.tugas.idx];
     const jejak = keadaan.jejak?.at(-1);
-    const teks = jejak && langkah?.fase === 'membaca' ? `${jejak.ringkas}…` : (langkah?.judul ?? 'Bekerja…');
+    const teks = jejak && fasePakaiAlat(langkah?.fase) ? `${jejak.ringkas}…` : (langkah?.judul ?? 'Bekerja…');
     return { tahap: 'bekerja', teks, pose: turunkanPose(keadaan, sekarang) };
   }
-  if (mendengar) return { tahap: 'mendengar', teks: 'Mendengarkan…', pose: 'menunggu' };
-  if (mengirim) return { tahap: 'mengirim', teks: 'Mengirim…', pose: 'berpikir' };
+  if (mendengar) return { tahap: 'mendengar', teks: 'Mendengarkan…', pose: 'mendengar' };
+  if (mengirim) return { tahap: 'mengirim', teks: 'Mengirim…', pose: 'menyusun' };
   if (galat) return { tahap: 'galat', teks: galat, pose: 'galat' };
   if (mode === 'galat') return { tahap: 'galat', teks: 'Ada kendala saat bekerja.', pose: 'galat' };
   if (mode === 'selesai') return { tahap: 'selesai', teks: 'Selesai. Ketuk untuk bicara lagi.', pose: 'selesai' };

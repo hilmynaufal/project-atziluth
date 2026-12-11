@@ -60,9 +60,9 @@ export function keadaanTepi(keadaan, sekarang, terhubung) {
   const pose = turunkanPose(keadaan, sekarang);
   if (pose === 'galat') return { kead: 'galat', warna: WARNA_GALAT, asisten };
   if (pose === 'selesai') return { kead: 'selesai', warna: WARNA_SELESAI, asisten };
-  if (pose === 'menunggu') return { kead: 'izin', warna: WARNA_IZIN, asisten };
+  if (keadaan.izin.length) return { kead: 'izin', warna: WARNA_IZIN, asisten };   // pose izin dan pose menyusun jawaban berbeda
   if (pose === 'membaca' || pose === 'mengetik') return { kead: 'alat', warna: aksen, asisten };
-  if (pose === 'berpikir') return { kead: 'berpikir', warna: aksen, asisten };
+  if (pose === 'berpikir' || pose === 'menyusun') return { kead: 'berpikir', warna: aksen, asisten };
   return { kead: 'siaga', warna: aksen, asisten };
 }
 

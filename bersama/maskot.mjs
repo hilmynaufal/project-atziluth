@@ -180,7 +180,7 @@ export const TOKOH = {
  */
 export function gambarMaskot(id, pose, bingkai = 0, kedip = false) {
   const t = TOKOH[id] ?? TOKOH.atz;
-  return kucing(t.fur, t.gear, bingkai ? 1 : 0, kedip, pose);
+  return kucing(t.fur, t.gear, bingkai ? 1 : 0, kedip, pose === 'menyusun' ? 'berpikir' : pose === 'mendengar' ? 'menunggu' : pose);
 }
 
 /**

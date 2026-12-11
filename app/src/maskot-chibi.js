@@ -18,9 +18,27 @@ export const FPS = 8;
 const POTONG_NAPAS = 165;
 
 // Pose aplikasi -> pose aset (sekarang satu lawan satu; yang tak dikenal jatuh ke diam).
-export const POSE_ASET = ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'galat', 'selesai'];
+export const POSE_ASET = ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'menyusun', 'mendengar', 'galat', 'selesai'];
 /** Pose yang matanya terbuka dengan tata letak yang sama, jadi boleh berkedip memakai satu lapisan bersama. */
-const BISA_KEDIP = new Set(['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu']);
+const BISA_KEDIP = new Set(['melambai', 'diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'menyusun', 'mendengar']);
+
+/** Pose sapaan: bukan pose tugas (tidak diturunkan dari keadaan), hanya dipicu pewaktu di MaskotChibi bila `sapaAcak` menyala. */
+const SAPA = 'melambai';
+/** Sudut lambaian (kelipatan sudut maksimum), satu siklus 8 ketukan; tiga siklus per sapaan. */
+const LAMBAI = [0, -0.6, -1, -0.6, 0, 0.35, 0.6, 0.35];
+const SUDUT_LAMBAI = 14;
+const SIKLUS_SAPA = 3;
+/** Poros tangan yang melambai (pergelangan). */
+const PIVOT = { x: 134, y: 117 };
+/** Lama satu sapaan (detik). */
+export const LAMA_SAPA = (SIKLUS_SAPA * LAMBAI.length) / FPS;
+/** Jeda sebelum sapaan berikutnya: 60 sampai 120 detik. @param {number} acak 0..1 */
+export const jedaSapa = (acak) => 60 + Math.min(1, Math.max(0, acak)) * 60;
+/** Sudut tangan (derajat) dan geseran y pada ketukan ke-`i` sejak sapaan mulai. @param {number} i */
+export function lambaiKe(i) {
+  const k = LAMBAI[((i % LAMBAI.length) + LAMBAI.length) % LAMBAI.length];
+  return { derajat: k * SUDUT_LAMBAI, dy: k === -1 ? -1 : 0 };
+}
 
 /** @param {string} pose */
 export function poseChibi(pose) {
@@ -89,7 +107,7 @@ const TETES = ['..#..', '.###.', '#####', '#####', '.###.'];
 let asetPromise = null;
 function muatAset() {
   if (!asetPromise) {
-    const nama = [...POSE_ASET, 'kedip', 'kedip-mengetik'];
+    const nama = [...POSE_ASET, 'melambai', 'tangan', 'kedip', 'kedip-mengetik', 'kedip-melambai'];
     asetPromise = Promise.all(nama.map((n) => new Promise((res, rej) => {
       const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('maskot chibi ' + n)); i.src = `/maskot/chibi/${n}.png`;
     }))).then((l) => Object.fromEntries(nama.map((n, i) => [n, /** @type {HTMLImageElement} */ (l[i])])));
@@ -109,9 +127,9 @@ function lukisSimbol(c, pola, x, y, isi, tepi) {
 
 /**
  * Melukis satu bingkai (di kanvas grid asli `buf`, lalu `hasil`, lalu diperbesar ke `layar`).
- * @param {{ aset: Record<string, HTMLImageElement>, pose: string, t: number, langkah: number, gerak: boolean, tutupMata: boolean, buf: CanvasRenderingContext2D, hasil: CanvasRenderingContext2D, layar: CanvasRenderingContext2D }} p
+ * @param {{ aset: Record<string, HTMLImageElement>, pose: string, t: number, langkah: number, gerak: boolean, tutupMata: boolean, buf: CanvasRenderingContext2D, hasil: CanvasRenderingContext2D, layar: CanvasRenderingContext2D, lambai?: number }} p
  */
-function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar }) {
+function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar, lambai = 0 }) {
   const plate = aset[pose];
   buf.clearRect(0, 0, LEBAR, TINGGI);
   buf.drawImage(plate, 0, 0);
@@ -134,6 +152,13 @@ function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar }) 
     }
   }
   if (tutupMata && bisaKedip(pose)) buf.drawImage(aset['kedip-' + pose] ?? aset.kedip, 0, 0);
+  if (pose === SAPA) {
+    const { derajat, dy: naik } = gerak ? lambaiKe(lambai) : { derajat: 0, dy: 0 };
+    buf.save();
+    buf.translate(PIVOT.x, PIVOT.y); buf.rotate(derajat * Math.PI / 180); buf.translate(-PIVOT.x, -PIVOT.y);
+    buf.drawImage(aset.tangan, 0, naik);
+    buf.restore();
+  }
 
   const s = gerak ? napasNaik(t) : 0;
   const { dx, dy } = gerak ? gerakBadan(pose, langkah) : { dx: 0, dy: 0 };
@@ -153,9 +178,9 @@ function lukis({ aset, pose, t, langkah, gerak, tutupMata, buf, hasil, layar }) 
 /**
  * Maskot chibi piksel. Sebelum aset termuat, atau bila gerak dikurangi, yang tampil gambar diam tanpa gerak.
  * Berganti pose: mata menutup di pose lama, gambar ditukar, lalu mata membuka (menyamarkan beda helai rambut antar-pose).
- * @param {{ pose: string, kelas?: string, label: string }} p
+ * @param {{ pose: string, kelas?: string, label: string, sapaAcak?: boolean }} p   sapaAcak: sesekali melambai sendiri saat diam (overlay laptop)
  */
-export function MaskotChibi({ pose, kelas = '', label }) {
+export function MaskotChibi({ pose, kelas = '', label, sapaAcak = false }) {
   const cv = useRef(/** @type {HTMLCanvasElement | null} */ (null));
   const poseKini = useRef(poseChibi(pose));
   poseKini.current = poseChibi(pose);
@@ -172,18 +197,28 @@ export function MaskotChibi({ pose, kelas = '', label }) {
     /** @type {Record<string, HTMLImageElement> | null} */ let aset = null;
     const L = 2 / FPS; // lama setengah pergantian pose
 
+    /** Sapaan acak: hanya saat diam; berhenti begitu ada pose lain. @type {{ mulai: number } | null} */ let sapa = null;
+    let sapaBerikut = jedaSapa(Math.random()) * 0.6;   // yang pertama lebih cepat
+    const sasaran = () => (sapa ? SAPA : poseKini.current);
+
     const gambar = (/** @type {number} */ langkah, /** @type {boolean} */ tutupPaksa) => {
       if (!aset) return;
       const t = langkah / FPS;
-      lukis({ aset, pose: tampil, t, langkah, gerak, tutupMata: tutupPaksa || (gerak && sedangKedip(t)), buf, hasil, layar });
+      const lambai = sapa ? Math.max(0, langkah - Math.floor(sapa.mulai * FPS) - Math.round(2 * L * FPS)) : 0;
+      lukis({ aset, pose: tampil, t, langkah, gerak, tutupMata: tutupPaksa || (gerak && sedangKedip(t)), buf, hasil, layar, lambai });
     };
     const putar = (/** @type {number} */ ms) => {
       if (!hidup) return;
       const detik = ms / 1000, langkah = Math.floor(detik * FPS);
-      if (!tukar && poseKini.current !== tampil) tukar = { mulai: detik, ditukar: false };
+      if (sapaAcak && gerak) {
+        if (sapa && (poseKini.current !== 'diam' || detik >= sapa.mulai + 2 * L + LAMA_SAPA)) { sapa = null; sapaBerikut = detik + jedaSapa(Math.random()); }
+        else if (!sapa && poseKini.current === 'diam' && tampil === 'diam' && !tukar && detik >= sapaBerikut) sapa = { mulai: detik };
+        if (!sapa && poseKini.current !== 'diam') sapaBerikut = Math.max(sapaBerikut, detik + 20);   // tugas baru saja: jangan langsung menyapa
+      }
+      if (!tukar && sasaran() !== tampil) tukar = { mulai: detik, ditukar: false };
       if (tukar) {
         const dt = detik - tukar.mulai;
-        if (!tukar.ditukar && dt >= L) { tampil = poseKini.current; tukar.ditukar = true; langkahTerakhir = -1; }
+        if (!tukar.ditukar && dt >= L) { tampil = sasaran(); tukar.ditukar = true; langkahTerakhir = -1; }
         if (dt >= 2 * L) tukar = null;
       }
       if (langkah !== langkahTerakhir) { langkahTerakhir = langkah; gambar(langkah, tukar !== null); }
@@ -197,7 +232,7 @@ export function MaskotChibi({ pose, kelas = '', label }) {
       else gambar(0, false);
     }).catch(() => { /* kanvas dibiarkan kosong */ });
     return () => { hidup = false; cancelAnimationFrame(raf); };
-  }, [gerak]);
+  }, [gerak, sapaAcak]);
 
   // Tanpa gerak: gambar ulang sekali tiap pose berganti.
   useEffect(() => {

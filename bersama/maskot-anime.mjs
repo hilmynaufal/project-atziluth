@@ -292,10 +292,10 @@ function rakit(t, f, kedip, pose) {
 /**
  * Satu bingkai maskot (kontrak sama dengan gambarMaskot di maskot.mjs, tetapi grid 64x64).
  * @param {'atz'|'ber'|'yet'|'ass'} id
- * @param {'diam'|'berpikir'|'membaca'|'mengetik'|'menunggu'|'galat'|'selesai'} pose
+ * @param {'diam'|'berpikir'|'membaca'|'mengetik'|'menunggu'|'menyusun'|'mendengar'|'galat'|'selesai'} pose
  * @param {number} [bingkai] 0 atau 1
  * @param {boolean} [kedip]
  */
 export function gambarMaskotAnime(id, pose, bingkai = 0, kedip = false) {
-  return rakit(TOKOH_ANIME[id] ?? TOKOH_ANIME.atz, bingkai ? 1 : 0, kedip, pose);
+  return rakit(TOKOH_ANIME[id] ?? TOKOH_ANIME.atz, bingkai ? 1 : 0, kedip, pose === 'menyusun' ? 'berpikir' : pose === 'mendengar' ? 'menunggu' : pose);
 }

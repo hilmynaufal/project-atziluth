@@ -92,6 +92,21 @@ export function catatanTugasTakSelesai(akhir, langkah) {
   return `[Catatan sistem, bukan jawaban sebelumnya: tugas untuk pesan di atas tidak selesai (${sebab}). Langkah alat yang sudah dijalankan:\n${daftar}\n${saran}${catatanIzinLama(langkah)}]`;
 }
 
+/** Alat yang bertindak (klik, ketik, tulis, atur presentasi, bangun di Rakit): langkahnya berfase 'menjalankan', jadi maskot mengetik. */
+const ALAT_BERTINDAK = new Set([
+  ...Object.entries(SIFAT_ALAT_KERJA).filter(([, s]) => s === 'tulis').map(([n]) => n),
+  'presentasikan', 'tombol_presentasi', 'halaman_presentasi', 'tutup_presentasi', 'tutup_browser',
+  'tampilkan_rakit', 'pesan_dashboard', 'ubah_proyek_rakit', 'rakit_impor_terapkan', 'rakit_simpan_halaman', 'rakit_pasang_menu',
+]);
+
+/**
+ * Fase langkah untuk satu putaran pemanggilan alat: 'menjalankan' bila ada alat yang bertindak, selain itu 'membaca' (melihat,
+ * mencari, membaca). Maskot memakai pose mengetik untuk yang pertama dan membaca untuk yang kedua.
+ * @param {string[]} nama
+ * @returns {'menjalankan' | 'membaca'}
+ */
+export function faseAlat(nama) { return nama.some((n) => ALAT_BERTINDAK.has(n)) ? 'menjalankan' : 'membaca'; }
+
 /** Judul langkah yang generik (tidak memuat nama berkas, kueri, atau URL). @param {string[]} nama */
 function judulLangkah(nama) {
   if (nama.some((n) => ['baca_layar', 'klik_layar', 'ketik_layar', 'gulir_layar'].includes(n))) return 'Berinteraksi dengan layar laptop';
@@ -312,7 +327,7 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
       /** Alat yang bekerja lama (mis. Yetzirah) melaporkan langkahnya sendiri; judulnya generik dan dipotong. @param {string} judul */
       /** @type {Kabar} */
       const kabar = (judul, kerja) => {
-        if (judul) { idx++; catatBila('langkah.mulai', { idx, judul: String(judul).slice(0, 80), fase: 'membaca' }); }
+        if (judul) { idx++; catatBila('langkah.mulai', { idx, judul: String(judul).slice(0, 80), fase: 'menjalankan' }); }
         if (kerja) catatBila('kerja.sinyal', { alat: String(kerja.alat).slice(0, 60), sifat: kerja.sifat, status: kerja.status });
       };
       /** @type {TanyaPengguna} */
@@ -343,7 +358,7 @@ export function buatAgen({ catat, penyimpanan, llm, ambilPersona, alat = null, b
         // Model meminta alat. Setiap tool_call wajib dijawab (juga yang melebihi batas) agar riwayat sah.
         pesan = [...pesan, { role: 'assistant', content: hasil.teks || null, tool_calls: panggilan.map((p) => ({ id: p.id, type: /** @type {const} */ ('function'), function: { name: p.nama, arguments: p.argumenMentah } })) }];
         idx++;
-        catatBila('langkah.mulai', { idx, judul: judulLangkah(panggilan.map((p) => p.nama)), fase: 'membaca' });
+        catatBila('langkah.mulai', { idx, judul: judulLangkah(panggilan.map((p) => p.nama)), fase: faseAlat(panggilan.map((p) => p.nama)) });
         for (const [i, p] of panggilan.entries()) {
           if (i >= MAKS_PANGGILAN_PER_PUTARAN) { pesan.push({ role: 'tool', tool_call_id: p.id, content: 'Terlalu banyak panggilan sekaligus; abaikan.' }); continue; }
           /** @type {unknown} */

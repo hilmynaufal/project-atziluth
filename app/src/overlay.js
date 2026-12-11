@@ -85,7 +85,7 @@ function Akar() {
   const teks = fase !== 'terhubung' ? '' : bekerja ? (mode === 'izin' ? TEKS.izin : (langkah?.judul ?? TEKS.jalan)) : TEKS[mode];
   return html`<div class="overlay" aria-hidden="true">
     ${teks ? html`<div class="gel"><b>${namaDari(id)}</b> ${teks}</div>` : null}
-    <${Maskot} id=${id} pose=${pose} bingkai=${bingkai} gaya=${gaya} kelas=${'maskot' + (fase === 'terhubung' ? '' : ' redup')} />
+    <${Maskot} id=${id} pose=${pose} bingkai=${bingkai} gaya=${gaya} sapaAcak=${fase === 'terhubung'} kelas=${'maskot' + (fase === 'terhubung' ? '' : ' redup')} />
   </div>`;
 }
 

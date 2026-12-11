@@ -11,7 +11,7 @@
  * @typedef {{ panggilId: string, alat: string, ringkas?: string, ok?: boolean, hasil?: string }} Jejak
  * @typedef {{ seq: number, alat: string, sifat: 'baca' | 'tulis' | 'tanya', status: 'ok' | 'galat' }} SinyalKerja
  * @typedef {'siaga' | 'jalan' | 'izin' | 'selesai' | 'galat' | 'berhenti'} Mode
- * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'galat' | 'selesai'} Pose
+ * @typedef {'diam' | 'berpikir' | 'membaca' | 'mengetik' | 'menunggu' | 'menyusun' | 'mendengar' | 'galat' | 'selesai'} Pose
  * @typedef {{ berkas: string, halaman: number, total: number, jenis: 'pdf' | 'url', url?: string, perintah?: { n: number, tombol: string, t: number } }} Presentasi
  * @typedef {{ mode: Mode, tugas: Tugas | null, izin: Izin[], jejak: Jejak[], kerja: SinyalKerja[], seqTerakhir: number, selesaiT: number | null, gagalT: number | null, sistem: any, presentasi: Presentasi | null, presentasiPer: Record<string, Presentasi> }} Keadaan
  */
@@ -122,6 +122,9 @@ export function terapkan(keadaan, p) {
   }
 }
 
+/** Langkah yang sedang memakai alat (membaca, menulis, atau menjalankan): panel menampilkan ringkasan panggilannya, bukan judul langkah. @param {string | undefined} fase */
+export const fasePakaiAlat = (fase) => fase === 'membaca' || fase === 'menulis' || fase === 'menjalankan';
+
 /**
  * Pose diturunkan dari keadaan dan waktu sekarang (ms), dengan urutan prioritas dari spesifikasi.
  * @param {Keadaan} k
@@ -131,10 +134,10 @@ export function terapkan(keadaan, p) {
 export function turunkanPose(k, sekarang) {
   if (k.gagalT !== null && sekarang - k.gagalT < JENDELA_MS) return 'galat';
   if (k.selesaiT !== null && sekarang - k.selesaiT < JENDELA_MS) return 'selesai';
-  if (k.izin.length) return 'menunggu';
+  if (k.izin.length) return 'berpikir';          // bertanya ke pengguna: jari di dagu dan tanda tanya
   if (k.mode !== 'jalan' || !k.tugas) return 'diam';
   const fase = k.tugas.langkah[k.tugas.idx]?.fase;
-  if (fase === 'berpikir') return 'berpikir';
+  if (fase === 'berpikir') return 'menyusun';     // menyusun jawaban: menulis di buku catatan kecil
   if (fase === 'membaca') return 'membaca';
   if (fase === 'menulis' || fase === 'menjalankan') return 'mengetik';
   return 'diam';

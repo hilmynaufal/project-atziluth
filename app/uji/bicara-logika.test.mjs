@@ -9,7 +9,7 @@ const bekerja = (fase = 'berpikir', judul = 'Menyusun jawaban', jejak = []) => (
 
 test('siap, mendengar, mengirim: urutan prioritas dan pose', () => {
   assert.deepEqual(tahapBicara(dasar()), { tahap: 'siap', teks: 'Ketuk maskot untuk bicara', pose: 'diam' });
-  assert.deepEqual(tahapBicara(dasar({ mendengar: true })), { tahap: 'mendengar', teks: 'Mendengarkan…', pose: 'menunggu' });
+  assert.deepEqual(tahapBicara(dasar({ mendengar: true })), { tahap: 'mendengar', teks: 'Mendengarkan…', pose: 'mendengar' });
   assert.equal(tahapBicara(dasar({ mengirim: true })).tahap, 'mengirim');
   assert.equal(tahapBicara(dasar({ mendengar: true, mengirim: true })).tahap, 'mendengar');
 });
@@ -20,12 +20,12 @@ test('tidak terhubung mengalahkan semuanya', () => {
 });
 
 test('bekerja: judul langkah, atau ringkasan alat saat membaca; izin meminta persetujuan', () => {
-  assert.deepEqual(tahapBicara(dasar({ keadaan: bekerja('berpikir', 'Menyusun jawaban') })), { tahap: 'bekerja', teks: 'Menyusun jawaban', pose: 'berpikir' });
+  assert.deepEqual(tahapBicara(dasar({ keadaan: bekerja('berpikir', 'Menyusun jawaban') })), { tahap: 'bekerja', teks: 'Menyusun jawaban', pose: 'menyusun' });
   const k = bekerja('membaca', 'Melihat halaman', [{ panggilId: 'p1', alat: 'baca_layar', ringkas: 'Membaca elemen di layar' }]);
   assert.equal(tahapBicara(dasar({ keadaan: k })).teks, 'Membaca elemen di layar…');
   assert.equal(tahapBicara(dasar({ keadaan: k })).pose, 'membaca');
   const iz = { ...bekerja(), mode: 'izin', izin: [{ izinId: 'i1' }] };
-  assert.deepEqual(tahapBicara(dasar({ keadaan: iz })), { tahap: 'izin', teks: 'Menunggu persetujuanmu', pose: 'menunggu' });
+  assert.deepEqual(tahapBicara(dasar({ keadaan: iz })), { tahap: 'izin', teks: 'Menunggu persetujuanmu', pose: 'berpikir' });
   assert.equal(tahapBicara(dasar({ keadaan: bekerja(), mendengar: true })).tahap, 'bekerja', 'bekerja tidak tertimpa mikrofon');
 });
 

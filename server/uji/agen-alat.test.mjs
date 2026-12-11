@@ -146,3 +146,15 @@ test('layar eksternal (lihat) menerima jejak alat, tanpa isi berkas, dan nama be
   await tungguSampai(() => tvPrivat.pesan.filter((p) => p.jenis === 'tugas.selesai').length === 1);
   assert.ok(!JSON.stringify(tvPrivat.pesan).includes('halo.txt'), 'nama berkas tidak boleh bocor saat privat');
 });
+
+test('fase langkah alat: alat yang bertindak berfase menjalankan (maskot mengetik), sisanya membaca', async () => {
+  const { faseAlat } = await import('../src/agen.js');
+  for (const n of ['klik_layar', 'ketik_layar', 'klik', 'ketik', 'tekan_tombol', 'tulis_berkas', 'hapus_berkas', 'presentasikan', 'tampilkan_rakit', 'pesan_dashboard', 'ubah_proyek_rakit', 'rakit_simpan_halaman']) {
+    assert.equal(faseAlat([n]), 'menjalankan', n);
+  }
+  for (const n of ['baca_layar', 'gulir_layar', 'baca_halaman', 'baca_berkas', 'cari_web', 'daftar_folder', 'buka_halaman', 'screenshot_halaman', 'pse_ringkasan', 'rakit_baca_halaman']) {
+    assert.equal(faseAlat([n]), 'membaca', n);
+  }
+  assert.equal(faseAlat(['baca_layar', 'klik_layar']), 'menjalankan', 'satu alat yang bertindak cukup untuk satu putaran');
+  assert.equal(faseAlat([]), 'membaca');
+});

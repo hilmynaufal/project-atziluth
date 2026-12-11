@@ -112,7 +112,8 @@ kedip = kedip_diam2
 
 # --- ujung pita hitam yang menjuntai di antara helai rambut dibuang (diganti warna rambut terdekat); pita di atas kepala dibiarkan
 KOTAK_RAMBUT = [(24, 62, 88, 136), (138, 168, 88, 136)]   # (x0, x1, y0, y1) kiri dan kanan
-DIKECUALIKAN = {'plate-mengetik': [(41, 62, 110, 150)]}   # laptop di sisi kiri
+DIKECUALIKAN = {'plate-mengetik': [(41, 62, 110, 150)],   # laptop di sisi kiri
+                'plate-mendengar': [(48, 66, 84, 100), (106, 150, 84, 100)]}   # bantalan headset dan lengan mikrofon
 def bersihkan_rambut(arr, nama):
     a = arr.copy()
     r, g, b, al = (a[:, :, i].astype(int) for i in range(4))
@@ -138,7 +139,9 @@ def bersihkan_rambut(arr, nama):
     print(nama, 'pita hitam dibuang:', int((dist > 0).sum()))
     return a
 
-for nama, arr in (('plate-mengetik', mt), ('kedip-mengetik', kedip_mt), ('plate-menunggu', mn), ('kedip-menunggu', kedip_mb), ('plate-selesai', sl), ('plate-galat', gl), ('plate-berpikir', bp), ('kedip-berpikir', kedip_mb), ('plate', plate), ('tangan', tangan), ('kedip', kedip), ('plate-membaca', mb), ('kedip-membaca', kedip_mb), ('plate-diam', dm), ('kedip-diam', kedip_mb)):
+my = np.asarray(Image.open(D / 'sprite-menyusun.png').convert('RGBA')).copy()   # mata sejajar pose membaca: kedip-membaca dipakai bersama
+md = np.asarray(Image.open(D / 'sprite-mendengar.png').convert('RGBA')).copy()   # mata sejajar pose membaca
+for nama, arr in (('plate-mendengar', md), ('plate-menyusun', my), ('plate-mengetik', mt), ('kedip-mengetik', kedip_mt), ('plate-menunggu', mn), ('kedip-menunggu', kedip_mb), ('plate-selesai', sl), ('plate-galat', gl), ('plate-berpikir', bp), ('kedip-berpikir', kedip_mb), ('plate', plate), ('tangan', tangan), ('kedip', kedip), ('plate-membaca', mb), ('kedip-membaca', kedip_mb), ('plate-diam', dm), ('kedip-diam', kedip_mb)):
     if nama.startswith('plate'):
         arr = bersihkan_rambut(arr, nama)
     Image.fromarray(arr, 'RGBA').save(D / f'{nama}.png')

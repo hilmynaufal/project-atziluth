@@ -43,7 +43,7 @@
     <div>
       <div class="kartu">
         <h2 style="margin-top:0">Pose</h2>
-        <div class="baris"><button class="utama" id="pDiam" data-pose="diam">Diam</button><button id="pMelambai" data-pose="melambai">Melambai</button><button id="pMembaca" data-pose="membaca">Membaca</button><button id="pBerpikir" data-pose="berpikir">Berpikir</button><button id="pMenunggu" data-pose="menunggu">Menunggu</button><button id="pGalat" data-pose="galat">Galat</button><button id="pSelesai" data-pose="selesai">Selesai</button></div>
+        <div class="baris"><button class="utama" id="pDiam" data-pose="diam">Diam</button><button id="pMelambai" data-pose="melambai">Melambai</button><button id="pMembaca" data-pose="membaca">Membaca</button><button id="pBerpikir" data-pose="berpikir">Berpikir</button><button id="pMenunggu" data-pose="menunggu">Menunggu</button><button id="pMenyusun" data-pose="menyusun">Menyusun</button><button id="pMengetik" data-pose="mengetik">Mengetik</button><button id="pMendengar" data-pose="mendengar">Mendengar</button><button id="pGalat" data-pose="galat">Galat</button><button id="pSelesai" data-pose="selesai">Selesai</button></div>
         <h2>Gerak</h2>
         <label><input type="checkbox" id="napas" checked> Napas (badan atas naik-turun 1 piksel)</label>
         <label><input type="checkbox" id="kedip" checked> Kedip (acak tiap 2–5 detik)</label>
@@ -147,8 +147,9 @@ function bingkai(ms) {
   // rambut: geser tiap baris beberapa piksel, makin ke ujung makin jauh
   if (opsi.rambut && amp > 0) {
     for (const [x0, x1a, y0, y1, fase] of RAMBUT) {
-      const x1 = x0 < 100 && P.rambutKiri ? P.rambutKiri : x1a;
       for (let y = y0; y < y1; y++) {
+        let x1 = x0 < 100 && P.rambutKiri ? P.rambutKiri : x1a;
+        if (x0 < 100 && P.kiriBawah && y >= P.kiriBawah[0]) x1 = P.kiriBawah[1];   // laptop menutupi sisi kiri bawah
         const bobot = Math.pow((y - y0) / (y1 - y0), 1.2);
         const d = Math.round(bobot * amp * Math.sin(t * Math.PI * 2 / 2.6 + y * 0.07 + fase));
         if (!d) continue;
@@ -163,6 +164,9 @@ function bingkai(ms) {
     const [dx, dy] = BACA[Math.floor(t * 2) % BACA.length];
     for (const [x, y, w, h] of MATA) cb.drawImage(P.plate, x - dx, y - dy, w, h, x, y, w, h);
   }
+
+  // mengetik: tangan kanan di papan ketik turun 1 piksel pada ketukan ganjil
+  if (pose === 'mengetik' && !ganti && Math.floor(t * fps) % 2) cb.drawImage(P.plate, 86, 128, 22, 12, 86, 129, 22, 12);
 
   // kedip
   let tutup = tutupPaksa;
@@ -217,7 +221,7 @@ function bingkai(ms) {
   requestAnimationFrame(bingkai);
 }
 
-Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip-membaca.png', 'plate-diam.png', 'kedip-diam.png', 'plate-berpikir.png', 'kedip-berpikir.png', 'plate-menunggu.png', 'kedip-menunggu.png', 'plate-selesai.png', 'plate-galat.png'].map(muat)).then(([plate, tangan, kedip, plateM, kedipM, plateD, kedipD, plateB, kedipB, plateU, kedipU, plateS, plateG]) => {
+Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip-membaca.png', 'plate-diam.png', 'kedip-diam.png', 'plate-berpikir.png', 'kedip-berpikir.png', 'plate-menunggu.png', 'kedip-menunggu.png', 'plate-selesai.png', 'plate-galat.png', 'plate-menyusun.png', 'plate-mengetik.png', 'kedip-mengetik.png', 'plate-mendengar.png'].map(muat)).then(([plate, tangan, kedip, plateM, kedipM, plateD, kedipD, plateB, kedipB, plateU, kedipU, plateS, plateG, plateY, plateT, kedipT, plateH]) => {
   // 'rambut' menggeser wilayah rambut kiri-kanan bila lengan menutupi sebagian wilayah standar; 'gerak' = getar atau lompat
   POSE.menunggu = { plate: plateU, kedip: kedipU };
   POSE.selesai = { plate: plateS, rambutKiri: 49, gerak: 'lompat' };
@@ -226,6 +230,9 @@ Promise.all(['plate.png', 'tangan.png', 'kedip.png', 'plate-membaca.png', 'kedip
   POSE.diam = { plate: plateD, kedip: kedipD };
   POSE.melambai = { plate, tangan, kedip };
   POSE.membaca = { plate: plateM, kedip: kedipM };
+  POSE.mengetik = { plate: plateT, kedip: kedipT, kiriBawah: [108, 36] };
+  POSE.mendengar = { plate: plateH, kedip: kedipM };
+  POSE.menyusun = { plate: plateY, kedip: kedipM };
   tandai(); requestAnimationFrame(bingkai);
 });
 </script>

@@ -49,7 +49,7 @@ test('disetujui: berkas baru tertulis hanya setelah izin, urutan peristiwa sesua
   const semua = s.penyimpanan.sejak(0);
   assert.ok(semua.every((p) => p.tugas === tugas));
   assert.deepEqual(semua.find((p) => p.jenis === 'izin.putus').data, { izinId: iz.izinId, keputusan: 'ya', dari: 'hp' });
-  assert.deepEqual(semua.filter((p) => p.jenis === 'langkah.mulai').map((p) => [p.data.idx, p.data.fase]), [[0, 'berpikir'], [1, 'membaca'], [2, 'menunggu'], [3, 'berpikir']]);
+  assert.deepEqual(semua.filter((p) => p.jenis === 'langkah.mulai').map((p) => [p.data.idx, p.data.fase]), [[0, 'berpikir'], [1, 'menjalankan'], [2, 'menunggu'], [3, 'berpikir']]);
   assert.equal(semua.find((p) => p.jenis === 'alat.hasil').data.ok, true);
   assert.deepEqual(llm.panggilan[1].pesan.at(-1).role, 'tool');
   assert.equal(s.keadaan().izin.length, 0);

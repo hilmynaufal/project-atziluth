@@ -21,10 +21,10 @@
   ],
   "cek": [
     { "setelahSeq": 1,  "sekarang": "2026-12-02T09:00:00.500Z", "mode": "jalan",   "pose": "diam" },
-    { "setelahSeq": 2,  "sekarang": "2026-12-02T09:00:01.500Z", "mode": "jalan",   "pose": "berpikir" },
+    { "setelahSeq": 2,  "sekarang": "2026-12-02T09:00:01.500Z", "mode": "jalan",   "pose": "menyusun" },
     { "setelahSeq": 3,  "sekarang": "2026-12-02T09:00:03.100Z", "mode": "jalan",   "pose": "membaca" },
     { "setelahSeq": 7,  "sekarang": "2026-12-02T09:00:08.500Z", "mode": "jalan",   "pose": "mengetik" },
-    { "setelahSeq": 9,  "sekarang": "2026-12-02T09:00:11.000Z", "mode": "izin",    "pose": "menunggu", "izinMenunggu": 1 },
+    { "setelahSeq": 9,  "sekarang": "2026-12-02T09:00:11.000Z", "mode": "izin",    "pose": "berpikir", "izinMenunggu": 1 },
     { "setelahSeq": 10, "sekarang": "2026-12-02T09:00:20.500Z", "mode": "jalan",   "pose": "diam", "izinMenunggu": 0, "catatan": "izin sudah diputuskan; fase langkah masih 'menunggu' dan tidak punya pose sendiri, jadi diam" },
     { "setelahSeq": 11, "sekarang": "2026-12-02T09:00:21.000Z", "mode": "jalan",   "izinMenunggu": 0, "catatan": "keputusan kedua ('tidak') harus diabaikan, mode tetap jalan" },
     { "setelahSeq": 12, "sekarang": "2026-12-02T09:00:23.000Z", "mode": "selesai", "pose": "selesai" },

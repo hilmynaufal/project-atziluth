@@ -85,3 +85,13 @@ test('aksiKerja: alat Beriah/Assiah dikenal dengan kalimat pendek; alat lain ata
   assert.equal(aksiKerja('screenshot_halaman')?.aksi, 'foto');
   for (const x of ['rakit_skema', 'toString', '__proto__', '', 'constructor']) assert.equal(aksiKerja(x), null, x);
 });
+
+test('keadaanTepi: izin diambil dari daftar izin (bukan pose), dan menyusun jawaban tetap berpikir walau posenya menunggu', () => {
+  // menyusun jawaban: pose 'menunggu', tetapi efek tepinya berpikir, bukan izin
+  assert.equal(keadaanTepi(jalan('berpikir'), T, true).kead, 'berpikir');
+  // meminta izin dengan fase langkah apa pun: efek izin
+  for (const f of ['berpikir', 'membaca', 'menunggu']) {
+    const izin = { ...jalan(f), mode: 'izin', izin: [{ izinId: 'i', risiko: 'sedang', judul: 'x' }] };
+    assert.equal(keadaanTepi(izin, T, true).kead, 'izin', f);
+  }
+});

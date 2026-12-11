@@ -43,3 +43,22 @@ test('sistem.status tidak mengubah seqTerakhir', () => {
   assert.equal(k.seqTerakhir, 0);
   assert.equal(k.sistem.cpu, 5);
 });
+
+test('fasePakaiAlat dan pose: membaca membaca, menulis dan menjalankan mengetik', async () => {
+  const { fasePakaiAlat } = await import('../reducer.mjs');
+  for (const f of ['membaca', 'menulis', 'menjalankan']) assert.equal(fasePakaiAlat(f), true, f);
+  for (const f of ['berpikir', 'menunggu', undefined]) assert.equal(fasePakaiAlat(f), false, String(f));
+  const mulai = (fase) => terapkan(terapkan(keadaanAwal(), { v: 1, seq: 1, t: '2026-12-02T09:00:00.000Z', asisten: 'atz', tugas: 'tg_1', jenis: 'tugas.mulai', data: { judul: 'x', langkahTotal: 1 } }), { v: 1, seq: 2, t: '2026-12-02T09:00:01.000Z', asisten: 'atz', tugas: 'tg_1', jenis: 'langkah.mulai', data: { idx: 0, judul: 'l', fase } });
+  const now = Date.parse('2026-12-02T09:00:02.000Z');
+  assert.equal(turunkanPose(mulai('membaca'), now), 'membaca');
+  assert.equal(turunkanPose(mulai('menjalankan'), now), 'mengetik');
+  assert.equal(turunkanPose(mulai('menulis'), now), 'mengetik');
+});
+
+test('pose: meminta izin berpikir, menyusun jawaban menyusun, tugas selesai mengalahkan keduanya', () => {
+  const dasar = { ...keadaanAwal(), mode: 'jalan', tugas: { id: 't', asisten: 'atz', judul: 'x', langkahTotal: 1, idx: 0, langkah: [{ judul: 'l', fase: 'berpikir' }] } };
+  const now = 1_000_000;
+  assert.equal(turunkanPose(dasar, now), 'menyusun');
+  assert.equal(turunkanPose({ ...dasar, mode: 'izin', izin: [{ izinId: 'i', risiko: 'sedang', judul: 'x' }] }, now), 'berpikir');
+  assert.equal(turunkanPose({ ...dasar, mode: 'selesai', selesaiT: now - 100 }, now), 'selesai');
+});

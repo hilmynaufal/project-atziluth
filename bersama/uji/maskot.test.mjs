@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gambarMaskot, N, TOKOH } from '../maskot.mjs';
 
-const POSE = ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'galat', 'selesai'];
+const POSE = ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'menyusun', 'mendengar', 'galat', 'selesai'];
 const terisi = (g) => g.flat().filter(Boolean).length;
 const warna = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
 

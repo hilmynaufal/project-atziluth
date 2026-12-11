@@ -6,7 +6,7 @@ import { Markdown } from './markdown.js';
 import { tahapBicara, teksUcapan } from './bicara-logika.js';
 import { gabungLampiran, ikonLampiran, MAKS_LAMPIRAN, pisahLampiran } from './lampiran.js';
 import htm from 'htm';
-import { modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
+import { fasePakaiAlat, modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { MaskotGambar, aturGaya, useGayaMaskot } from './maskot-gambar.js';
 import { MaskotChibi } from './maskot-chibi.js';
@@ -37,13 +37,13 @@ export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'at
  * `gaya` boleh diberikan dari luar (overlay laptop memakai pilihan dari menu baki); bila tidak, pilihan di perangkat ini.
  * @param {{ id?: string, pose: any, bingkai: number, kelas?: string, gaya?: 'piksel' | 'gambar' | 'chibi' }} p
  */
-export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya }) {
+export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya, sapaAcak = false }) {
   const pilihan = useGayaMaskot();
   const dipakai = gaya ?? pilihan;
   if (dipakai !== 'piksel' && !/\bkecil\b/.test(kelas)) {
     const label = 'Maskot ' + namaDari(id) + ', ' + pose;
     return dipakai === 'chibi'
-      ? html`<${MaskotChibi} pose=${pose} kelas=${kelas} label=${label} />`
+      ? html`<${MaskotChibi} pose=${pose} kelas=${kelas} label=${label} sapaAcak=${sapaAcak} />`
       : html`<${MaskotGambar} pose=${pose} kelas=${kelas} label=${label} />`;
   }
   return html`<${MaskotPiksel} id=${id} pose=${pose} bingkai=${bingkai} kelas=${kelas} />`;
@@ -304,7 +304,7 @@ export function Rumah({ klien, status, pindah, aktif = 'atz' }) {
     </section>
     ${keadaan.izin.length ? html`<div class="banner izin-banner" role="alert"><span>${keadaan.izin.length} permintaan menunggu persetujuanmu</span><button onClick=${() => pindah('izin')}>Buka ›</button></div>` : null}
     ${bekerja && keadaan.tugas ? html`<section class="kartu tugas">
-      <div><b>${keadaan.tugas.judul}</b><small>${jejak && langkah?.fase === 'membaca' ? jejak.ringkas : langkah ? langkah.judul : 'Memulai…'}</small></div>
+      <div><b>${keadaan.tugas.judul}</b><small>${jejak && fasePakaiAlat(langkah?.fase) ? jejak.ringkas : langkah ? langkah.judul : 'Memulai…'}</small></div>
       <button class="bahaya" onClick=${() => klien.hentikan()}>Hentikan</button></section>` : null}
     <h3 class="sub">Laptop <span>${sistem ? 'langsung' : 'menunggu data'}</span></h3>
     <section class="kartu status">
@@ -417,7 +417,7 @@ export function Perintah({ klien, status, pindah, aktif = 'atz', setAktif = () =
       ${bekerjaDiSini ? html`<div class="asisten-baris"><span class="ava"><${Maskot} id=${aktif} pose=${turunkanPose(keadaan, Date.now())} bingkai=${bingkai} kelas="kecil" /></span><div class="gl as mengetik" aria-label=${namaDari(aktif) + ' sedang menyusun jawaban'}><i></i><i></i><i></i></div></div>` : null}
       ${keadaan.izin.length ? html`<div class="catatan izin-tunggu" role="status"><b>Menunggu persetujuanmu</b><span>${keadaan.izin[0].judul}</span><button onClick=${() => pindah?.('izin')}>Tinjau ›</button></div>` : null}
       ${bekerjaLain ? html`<div class="catatan" role="status">${namaDari(bekerjaDi)} sedang bekerja. Tunggu sampai selesai atau hentikan dulu.</div>` : null}
-      ${bekerjaDiSini && keadaan.jejak.length && keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase === 'membaca' ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
+      ${bekerjaDiSini && keadaan.jejak.length && fasePakaiAlat(keadaan.tugas?.langkah[keadaan.tugas.idx]?.fase) ? html`<div class="catatan alat" aria-live="polite">${keadaan.jejak.at(-1)?.ringkas}…</div>` : null}
       <div ref=${bawah}></div>
     </div>
     ${galat ? html`<p class="galat bar-galat" role="alert">${galat}</p>` : null}

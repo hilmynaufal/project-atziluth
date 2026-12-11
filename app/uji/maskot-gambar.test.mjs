@@ -109,3 +109,8 @@ test('henti menghentikan semua pergantian yang tertunda', () => {
   jam.maju(60_000);
   assert.equal(diputar.length, 1);
 });
+
+test('pose menyusun memakai klip berpikir bila klip menyusun belum ada', () => {
+  assert.equal(poseAset('menyusun', MANIFEST.pose), 'berpikir');
+  assert.equal(poseAset('menyusun', { idle: { ulang: 24 } }), 'idle');
+});

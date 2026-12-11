@@ -39,7 +39,7 @@ export function useGayaMaskot() {
 }
 
 // Pose aplikasi yang belum punya klip memakai pose terdekat yang sudah ada.
-const PENGGANTI = /** @type {Record<string, string>} */ ({ diam: 'idle', mengetik: 'berpikir', menunggu: 'idle', galat: 'idle', selesai: 'idle' });
+const PENGGANTI = /** @type {Record<string, string>} */ ({ diam: 'idle', mengetik: 'berpikir', menunggu: 'idle', menyusun: 'berpikir', mendengar: 'idle', galat: 'idle', selesai: 'idle' });
 
 /**
  * Pose aplikasi -> pose aset yang tersedia.

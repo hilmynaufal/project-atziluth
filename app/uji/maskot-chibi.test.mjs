@@ -4,7 +4,7 @@ import { poseChibi, bisaKedip, geseranRambut, napasNaik, sedangKedip, geseranMat
 import { gayaDari } from '../src/maskot-gambar.js';
 
 test('tiap pose aplikasi punya pose aset sendiri; yang tak dikenal jatuh ke diam', () => {
-  for (const p of ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'galat', 'selesai']) assert.ok(POSE_ASET.includes(p) && poseChibi(p) === p, p);
+  for (const p of ['diam', 'berpikir', 'membaca', 'mengetik', 'menunggu', 'menyusun', 'mendengar', 'galat', 'selesai']) assert.ok(POSE_ASET.includes(p) && poseChibi(p) === p, p);
   assert.equal(poseChibi('entah'), 'diam');
 });
 
@@ -66,4 +66,16 @@ test('gayaDari: nilai tak dikenal jatuh ke piksel', () => {
   assert.equal(gayaDari('gambar'), 'gambar');
   assert.equal(gayaDari('apa saja'), 'piksel');
   assert.equal(gayaDari(null), 'piksel');
+});
+
+test('sapaan acak: jeda 60 sampai 120 detik, lambaian tiga siklus, sudut dan bisa berkedip', async () => {
+  const { jedaSapa, lambaiKe, LAMA_SAPA } = await import('../src/maskot-chibi.js');
+  assert.equal(jedaSapa(0), 60); assert.equal(jedaSapa(1), 120); assert.equal(jedaSapa(5), 120); assert.equal(jedaSapa(-1), 60);
+  assert.equal(LAMA_SAPA, 3, '3 siklus x 8 ketukan pada 8 fps');
+  assert.deepEqual(lambaiKe(0), { derajat: 0, dy: 0 });
+  assert.deepEqual(lambaiKe(2), { derajat: -14, dy: -1 });
+  assert.equal(lambaiKe(8).derajat, lambaiKe(0).derajat, 'siklus berulang');
+  assert.equal(lambaiKe(-1).derajat, lambaiKe(7).derajat);
+  assert.equal(poseChibi('melambai'), 'diam', 'melambai bukan pose tugas');
+  assert.equal(bisaKedip('melambai'), true);
 });
