@@ -17,6 +17,7 @@ for p in POSE:
     shutil.copyfile(SUMBER / f'plate-{p}.png', TUJUAN / f'{p}.png')
 shutil.copyfile(SUMBER / 'plate.png', TUJUAN / 'melambai.png')   # sapaan acak di overlay laptop
 shutil.copyfile(SUMBER / 'tangan.png', TUJUAN / 'tangan.png')
+shutil.copyfile(SUMBER / 'plate-hp.png', TUJUAN / 'hp.png')   # pose idle cek HP (overlay laptop)
 shutil.copyfile(SUMBER / 'kedip.png', TUJUAN / 'kedip-melambai.png')
 shutil.copyfile(SUMBER / 'kedip-membaca.png', TUJUAN / 'kedip.png')
 shutil.copyfile(SUMBER / 'kedip-mengetik.png', TUJUAN / 'kedip-mengetik.png')  # mata mengetik lebih rendah

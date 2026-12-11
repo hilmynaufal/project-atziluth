@@ -75,3 +75,16 @@
 :root[data-tema="chibi"] .ketik textarea { font-family: var(--font-judul); font-size: 15px; line-height: 1.4; letter-spacing: .01em; }
 :root[data-tema="chibi"] .gl time { font-size: 11px; }
 :root[data-tema="chibi"] .gl code, :root[data-tema="chibi"] .gl pre { font-family: var(--mono); }
+
+/* ---- tombol balasan cepat di kartu izin dan pertanyaan (Tolak/Setujui, Lewati/Kirim jawaban) ----
+   Bingkai pil biru dari aset; warna di dalamnya dikunci karena pil selalu biru muda. Alas sewarna isi menutup sambungan 9-slice. */
+:root[data-tema="chibi"] .kartu.izin .baris-tombol button {
+  border: solid; border-radius: 0; image-rendering: pixelated;
+  border-image: url("/tema/chibi/balasan.png") 36 40 36 40 fill / 13px 14px 13px 14px stretch;
+  background-color: transparent; background-image: linear-gradient(#a2c1de, #a2c1de);
+  background-repeat: no-repeat; background-origin: border-box; background-size: calc(100% - 12px) calc(100% - 10px); background-position: 6px 5px;
+  min-height: 48px; padding: 0 6px; margin-top: 0;   /* button.utama bawaan punya margin atas */
+  font-family: var(--font-judul); font-size: 15px; font-weight: 700; color: #2a3350;
+}
+:root[data-tema="chibi"] .kartu.izin .baris-tombol button.utama { color: #1c5a40; }
+:root[data-tema="chibi"] .kartu.izin .baris-tombol button:active:not(:disabled) { transform: translateY(1px); }

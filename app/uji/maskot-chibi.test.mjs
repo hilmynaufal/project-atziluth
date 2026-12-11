@@ -68,14 +68,14 @@ test('gayaDari: nilai tak dikenal jatuh ke piksel', () => {
   assert.equal(gayaDari(null), 'piksel');
 });
 
-test('sapaan acak: jeda 60 sampai 120 detik, lambaian tiga siklus, sudut dan bisa berkedip', async () => {
-  const { jedaSapa, lambaiKe, LAMA_SAPA } = await import('../src/maskot-chibi.js');
-  assert.equal(jedaSapa(0), 60); assert.equal(jedaSapa(1), 120); assert.equal(jedaSapa(5), 120); assert.equal(jedaSapa(-1), 60);
+test('lambaian: tiga siklus, sudut berulang, dan bisa berkedip', async () => {
+  const { lambaiKe, LAMA_SAPA } = await import('../src/maskot-chibi.js');
   assert.equal(LAMA_SAPA, 3, '3 siklus x 8 ketukan pada 8 fps');
   assert.deepEqual(lambaiKe(0), { derajat: 0, dy: 0 });
   assert.deepEqual(lambaiKe(2), { derajat: -14, dy: -1 });
   assert.equal(lambaiKe(8).derajat, lambaiKe(0).derajat, 'siklus berulang');
   assert.equal(lambaiKe(-1).derajat, lambaiKe(7).derajat);
   assert.equal(poseChibi('melambai'), 'diam', 'melambai bukan pose tugas');
-  assert.equal(bisaKedip('melambai'), true);
+  assert.equal(poseChibi('hp'), 'diam', 'hp bukan pose tugas');
+  for (const p of ['melambai', 'hp']) assert.equal(bisaKedip(p), true, p);
 });

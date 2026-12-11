@@ -38,13 +38,13 @@ export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'at
  * `gaya` boleh diberikan dari luar (overlay laptop memakai pilihan dari menu baki); bila tidak, pilihan di perangkat ini.
  * @param {{ id?: string, pose: any, bingkai: number, kelas?: string, gaya?: 'piksel' | 'gambar' | 'chibi' }} p
  */
-export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya, sapaAcak = false }) {
+export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya, idleAcak = false }) {
   const pilihan = useGayaMaskot();
   const dipakai = gaya ?? pilihan;
   if (dipakai !== 'piksel' && !/\bkecil\b/.test(kelas)) {
     const label = 'Maskot ' + namaDari(id) + ', ' + pose;
     return dipakai === 'chibi'
-      ? html`<${MaskotChibi} pose=${pose} kelas=${kelas} label=${label} sapaAcak=${sapaAcak} />`
+      ? html`<${MaskotChibi} pose=${pose} kelas=${kelas} label=${label} idleAcak=${idleAcak} />`
       : html`<${MaskotGambar} pose=${pose} kelas=${kelas} label=${label} />`;
   }
   return html`<${MaskotPiksel} id=${id} pose=${pose} bingkai=${bingkai} kelas=${kelas} />`;
