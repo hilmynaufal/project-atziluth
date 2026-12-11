@@ -275,5 +275,10 @@ img.maskot-gambar { display: block; width: auto; user-select: none; pointer-even
 img.maskot-gambar.besar { height: 220px; margin: 2px auto 0; }
 img.maskot-gambar.bicara-kanvas { height: 214px; position: relative; z-index: 1; margin-top: 8px; }
 @media (max-height: 640px) { img.maskot-gambar.bicara-kanvas { height: 160px; } }
+/* Maskot chibi piksel (percobaan): kanvas tegak 3:4, tinggi diatur di sini, lebar mengikuti. */
+canvas.maskot-chibi { display: block; width: auto; user-select: none; pointer-events: none; }
+canvas.maskot-chibi.besar { height: 220px; margin: 2px auto 0; }
+canvas.maskot-chibi.bicara-kanvas { height: 214px; position: relative; z-index: 1; margin-top: 8px; }
+@media (max-height: 640px) { canvas.maskot-chibi.bicara-kanvas { height: 160px; } }
 .gaya-maskot { margin: 10px 0; display: grid; gap: 8px; }
 .gaya-maskot p { margin: 0; } .gaya-maskot small { display: block; color: var(--mut); font-size: 12px; font-weight: 500; }

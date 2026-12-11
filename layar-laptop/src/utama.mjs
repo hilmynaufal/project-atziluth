@@ -52,7 +52,7 @@ let token = '';
 /** Tinggi gambar maskot di mode Gambar (percobaan), menurut pilihan ukuran di menu baki. */
 const TINGGI_GAMBAR = /** @type {Record<string, number>} */ ({ kecil: 240, sedang: 340, besar: 460 });
 const NAMA_UKURAN = { kecil: 'Kecil', sedang: 'Sedang', besar: 'Besar' };
-const tinggiGambar = () => (pilihan.gayaMaskot === 'gambar' ? TINGGI_GAMBAR[pilihan.ukuranMaskot] ?? TINGGI_GAMBAR.sedang : 0);
+const tinggiGambar = () => (pilihan.gayaMaskot !== 'piksel' ? TINGGI_GAMBAR[pilihan.ukuranMaskot] ?? TINGGI_GAMBAR.sedang : 0);
 
 /** Ukuran jendela maskot: tetap untuk piksel; untuk gambar mengikuti tingginya, ditambah ruang gelembung teks di atasnya. */
 function ukuranJendela() {
@@ -340,9 +340,9 @@ function buatBaki() {
       ...Object.entries(INTENSITAS).map(([id, { nama }]) => ({ label: `Intensitas ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), checked: pilihan.intensitas === id, click: () => { pilihan.intensitas = id; simpanPilihan(); perbaruiTepi(); } })),
     ] },
     { label: 'Gaya maskot', submenu: [
-      ...[['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan, semua asisten)']].map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.gayaMaskot === id, click: () => { pilihan.gayaMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); segarkanMenu(); } })),
+      ...[['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan, semua asisten)'], ['chibi', 'Chibi piksel (percobaan, semua asisten)']].map(([id, nama]) => ({ label: nama, type: /** @type {const} */ ('radio'), checked: pilihan.gayaMaskot === id, click: () => { pilihan.gayaMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); segarkanMenu(); } })),
       { type: 'separator' },
-      ...Object.entries(NAMA_UKURAN).map(([id, nama]) => ({ label: `Ukuran gambar: ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), enabled: pilihan.gayaMaskot === 'gambar', checked: pilihan.ukuranMaskot === id, click: () => { pilihan.ukuranMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })),
+      ...Object.entries(NAMA_UKURAN).map(([id, nama]) => ({ label: `Ukuran gambar: ${nama.toLowerCase()}`, type: /** @type {const} */ ('radio'), enabled: pilihan.gayaMaskot !== 'piksel', checked: pilihan.ukuranMaskot === id, click: () => { pilihan.ukuranMaskot = id; simpanPilihan(); letakkan(); perbaruiTepi(); } })),
     ] },
     { label: 'Suara halus', type: 'checkbox', checked: pilihan.suara, click: (m) => { pilihan.suara = m.checked; simpanPilihan(); perbaruiTepi(); } },
     { label: 'Jeda otomatis di layar penuh', type: 'checkbox', checked: pilihan.jedaOtomatis, click: (m) => { pilihan.jedaOtomatis = m.checked; simpanPilihan(); perbaruiTepi(); } },
@@ -368,7 +368,7 @@ app.whenReady().then(async () => {
   if (typeof simpan.layarPresentasi === 'string') pilihan.layarPresentasi = simpan.layarPresentasi;
   if (typeof simpan.tampakDiRekaman === 'boolean') pilihan.tampakDiRekaman = simpan.tampakDiRekaman;
   pilihan.izinLihatLayar = simpan.izinLihatLayar === true;   // mati kecuali pemilik laptop menyalakannya di menu baki
-  pilihan.gayaMaskot = simpan.gayaMaskot === 'gambar' ? 'gambar' : 'piksel';
+  pilihan.gayaMaskot = simpan.gayaMaskot === 'gambar' || simpan.gayaMaskot === 'chibi' ? simpan.gayaMaskot : 'piksel';
   if (typeof simpan.ukuranMaskot === 'string' && simpan.ukuranMaskot in TINGGI_GAMBAR) pilihan.ukuranMaskot = simpan.ukuranMaskot;
 
   Object.assign(pilihan, bacaTampilan(simpan));

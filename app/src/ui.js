@@ -9,6 +9,7 @@ import htm from 'htm';
 import { modeTampil, presentasiUntuk, turunkanPose } from '@atziluth/bersama/reducer';
 import { gambarMaskot, lukisKeCanvas } from '@atziluth/bersama/maskot';
 import { MaskotGambar, aturGaya, useGayaMaskot } from './maskot-gambar.js';
+import { MaskotChibi } from './maskot-chibi.js';
 import { NILAI_LAIN, isianAwal, ketuk, susunJawaban } from './tanya.js';
 import { aktifkanPush, matikanPush, statusPush } from './dorong.js';
 import { formatLama, lamaDetik, offsetItem } from './rekap-logika.js';
@@ -30,15 +31,20 @@ const NAMA = Object.fromEntries(ASISTEN_ADA.map(([id, nama]) => [id, nama]));
 export const namaDari = (/** @type {string | undefined} */ id) => NAMA[id ?? 'atz'] ?? 'Atziluth';
 
 /**
- * Maskot: piksel (bawaan) atau gambar beranimasi (percobaan, hanya ukuran besar; avatar kecil tetap piksel supaya asisten
- * masih bisa dibedakan). Di mode gambar keempat asisten memakai karakter yang sama (aset /maskot/atz/).
+ * Maskot: piksel (bawaan), gambar beranimasi, atau chibi piksel (dua yang terakhir percobaan, hanya ukuran besar; avatar kecil
+ * tetap piksel supaya asisten masih bisa dibedakan). Di dua mode itu keempat asisten memakai karakter yang sama
+ * (aset /maskot/atz/ untuk gambar, /maskot/chibi/ untuk chibi).
  * `gaya` boleh diberikan dari luar (overlay laptop memakai pilihan dari menu baki); bila tidak, pilihan di perangkat ini.
- * @param {{ id?: string, pose: any, bingkai: number, kelas?: string, gaya?: 'piksel' | 'gambar' }} p
+ * @param {{ id?: string, pose: any, bingkai: number, kelas?: string, gaya?: 'piksel' | 'gambar' | 'chibi' }} p
  */
 export function Maskot({ id = 'atz', pose, bingkai, kelas = '', gaya }) {
   const pilihan = useGayaMaskot();
-  if ((gaya ?? pilihan) === 'gambar' && !/\bkecil\b/.test(kelas)) {
-    return html`<${MaskotGambar} pose=${pose} kelas=${kelas} label=${'Maskot ' + namaDari(id) + ', ' + pose} />`;
+  const dipakai = gaya ?? pilihan;
+  if (dipakai !== 'piksel' && !/\bkecil\b/.test(kelas)) {
+    const label = 'Maskot ' + namaDari(id) + ', ' + pose;
+    return dipakai === 'chibi'
+      ? html`<${MaskotChibi} pose=${pose} kelas=${kelas} label=${label} />`
+      : html`<${MaskotGambar} pose=${pose} kelas=${kelas} label=${label} />`;
   }
   return html`<${MaskotPiksel} id=${id} pose=${pose} bingkai=${bingkai} kelas=${kelas} />`;
 }
@@ -140,13 +146,13 @@ function Notifikasi({ klien }) {
   </div>`;
 }
 
-const GAYA_MASKOT = /** @type {['piksel' | 'gambar', string][]} */ ([['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan)']]);
+const GAYA_MASKOT = /** @type {['piksel' | 'gambar' | 'chibi', string][]} */ ([['piksel', 'Piksel'], ['gambar', 'Gambar (percobaan)'], ['chibi', 'Chibi piksel (percobaan)']]);
 
 /** Pilihan gaya maskot di perangkat ini. Laptop punya pilihannya sendiri di menu baki. */
 function PilihGayaMaskot() {
   const g = useGayaMaskot();
   return html`<div class="gaya-maskot">
-    <p><b>Gaya maskot</b><small>${g === 'gambar' ? 'Percobaan: semua asisten memakai karakter yang sama; diam, berpikir, dan membaca beranimasi, pose lain memakai yang terdekat. Avatar kecil tetap piksel.' : 'Kucing piksel, beda tiap asisten.'}</small></p>
+    <p><b>Gaya maskot</b><small>${g === 'gambar' ? 'Percobaan: semua asisten memakai karakter yang sama; diam, berpikir, dan membaca beranimasi, pose lain memakai yang terdekat. Avatar kecil tetap piksel.' : g === 'chibi' ? 'Percobaan: semua asisten memakai karakter chibi piksel yang sama; gerak dihitung kode (napas, kedip, rambut). Avatar kecil tetap piksel.' : 'Kucing piksel, beda tiap asisten.'}</small></p>
     <div class="segmen kecil" role="radiogroup" aria-label="Gaya maskot">${GAYA_MASKOT.map(([id, nama]) => html`<button key=${id} role="radio" aria-checked=${g === id} onClick=${() => aturGaya(id)}>${nama}</button>`)}</div>
   </div>`;
 }
